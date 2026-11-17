@@ -30,10 +30,10 @@ const make = (fetchFn: typeof fetch, delays: number[] = []) =>
 describe('createServiceDeskClient', () => {
   it('envia chave, ator e marca de agent nos cabeçalhos', async () => {
     const { fn, calls } = fakeFetch([jsonResponse(200, { tickets: [] })]);
-    await make(fn).forActor('emp-ana', { viaAgent: true }).listTickets({ status: 'all' });
+    await make(fn).forActor('emp-laura', { viaAgent: true }).listTickets({ status: 'all' });
     const headers = calls[0]?.init?.headers as Record<string, string>;
     expect(calls[0]?.url).toBe('http://sd.test/tickets?status=all');
-    expect(headers).toMatchObject({ 'x-api-key': 'k'.repeat(20), 'x-actor-id': 'emp-ana', 'x-actor-via': 'agent' });
+    expect(headers).toMatchObject({ 'x-api-key': 'k'.repeat(20), 'x-actor-id': 'emp-laura', 'x-actor-via': 'agent' });
   });
 
   it('GET repete em 503 com backoff exponencial, respeitando Retry-After', async () => {
@@ -43,7 +43,7 @@ describe('createServiceDeskClient', () => {
       new TypeError('fetch failed'),
       jsonResponse(200, { tickets: [] }),
     ]);
-    await make(fn, delays).forActor('emp-ana').listTickets();
+    await make(fn, delays).forActor('emp-laura').listTickets();
     expect(calls).toHaveLength(3);
     expect(delays).toEqual([2000, 600]);
   });
@@ -55,7 +55,7 @@ describe('createServiceDeskClient', () => {
       }),
     ]);
     const err = await make(fn)
-      .forActor('emp-ana')
+      .forActor('emp-laura')
       .createTicket(
         {
           type: 'INC',
@@ -83,7 +83,7 @@ describe('createServiceDeskClient', () => {
       priorityReason: null,
       impact: 'individual',
       status: 'aguardando_analista',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
       assigneeId: null,
       source: 'agent',
@@ -95,7 +95,7 @@ describe('createServiceDeskClient', () => {
       canReopen: false,
     };
     const { fn, calls } = fakeFetch([jsonResponse(503, {}), jsonResponse(201, { ticket })]);
-    const created = await make(fn).forActor('emp-ana').createTicket(
+    const created = await make(fn).forActor('emp-laura').createTicket(
       {
         type: 'INC',
         category: 'outros',
@@ -116,7 +116,7 @@ describe('createServiceDeskClient', () => {
   it('valida o contrato da resposta', async () => {
     const { fn } = fakeFetch([jsonResponse(200, { tickets: [{ id: 'X' }] })]);
     const err = await make(fn)
-      .forActor('emp-ana')
+      .forActor('emp-laura')
       .listTickets()
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ServiceDeskError);
@@ -127,7 +127,7 @@ describe('createServiceDeskClient', () => {
     const timeout = Object.assign(new Error('timeout'), { name: 'TimeoutError' });
     const { fn, calls } = fakeFetch([timeout, timeout, timeout, timeout]);
     const err = await make(fn)
-      .forActor('emp-ana')
+      .forActor('emp-laura')
       .listTickets()
       .catch((e: unknown) => e);
     expect(err).toMatchObject({ kind: 'unavailable' });

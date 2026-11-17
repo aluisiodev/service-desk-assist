@@ -28,7 +28,7 @@ const QUEUE_POLL_MS = 5_000;
 const CONVERSATION_POLL_MS = 3_000;
 const TICKETS_POLL_MS = 30_000;
 
-const FILTER_KEY = 'nexo.console.filter';
+const FILTER_KEY = 'deskmate.console.filter';
 
 function mergeMessages(current: readonly ChatMessage[], incoming: readonly ChatMessage[]): ChatMessage[] {
   const byId = new Map(current.map((m) => [m.id, m]));
@@ -138,7 +138,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     [items, viewer],
   );
   useEffect(() => {
-    document.title = `${waitingForMe > 0 ? `(${waitingForMe}) ` : ''}Console do analista · Nexo Assist`;
+    document.title = `${waitingForMe > 0 ? `(${waitingForMe}) ` : ''}Console do analista · Deskmate`;
   }, [waitingForMe]);
 
   const select = useCallback(

@@ -33,12 +33,12 @@ export default async function ProfilePage() {
               </span>
               <div className="flex flex-1 flex-col gap-0.5">
                 <h2 className="text-[14.5px] font-semibold text-ink">Senha</h2>
-                <p className="text-[13.5px] text-ink-3">É a mesma senha da rede Nexo.</p>
+                <p className="text-[13.5px] text-ink-3">É a mesma senha da rede corporativa.</p>
               </div>
             </div>
             <p className="flex items-center gap-2 border-t border-rule bg-desk px-6 py-3 text-[13px] text-ink-3">
               <Info className="size-3.5 shrink-0" aria-hidden="true" />
-              Para trocar, use o autoatendimento em senha.nexo.com.br ou peça ajuda ao Nexo Assist.
+              Para trocar, use o autoatendimento em senha.empresa.example ou peça ajuda ao Deskmate.
             </p>
           </section>
         </div>

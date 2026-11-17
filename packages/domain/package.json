@@ -1,9 +1,10 @@
 {
-  "name": "@nexo/domain",
+  "name": "@deskmate/domain",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Tipos e regras do service desk da Nexo (Anexo A do PRD), sem dependência de LLM ou banco.",
+  "description": "Tipos e regras de um service desk de TI, sem dependência de LLM ou banco.",
+  "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
   },

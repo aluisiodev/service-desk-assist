@@ -1,9 +1,10 @@
 {
-  "name": "@nexo/service-desk",
+  "name": "@deskmate/service-desk",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Serviço de chamados e central de ajuda simulados (o 'sistema legado' da Nexo), separado do agent.",
+  "description": "Serviço de chamados e central de ajuda simulados (o 'sistema legado' de exemplo), separado do agent.",
+  "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -18,11 +19,11 @@
     "@hono/node-server": "^1.19.17",
     "@hono/zod-validator": "^0.9.1",
     "@libsql/client": "^0.18.0",
-    "@nexo/domain": "*",
+    "@deskmate/domain": "*",
     "hono": "^4.13.14",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@nexo/service-desk-client": "*"
+    "@deskmate/service-desk-client": "*"
   }
 }

@@ -5,7 +5,7 @@ import { cache } from 'react';
 import { container } from '../container';
 import type { SessionUser } from './sessions';
 
-export const SESSION_COOKIE = 'nexo_session';
+export const SESSION_COOKIE = 'deskmate_session';
 
 /** Usuário da requisição atual (memorizado por requisição). */
 export const currentUser = cache(async (): Promise<SessionUser | null> => {

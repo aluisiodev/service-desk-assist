@@ -43,17 +43,17 @@ describe('central de ajuda', () => {
 
 describe('diretório de funcionários', () => {
   it('encontra pelo e-mail corporativo, sem diferenciar maiúsculas', async () => {
-    const res = await s.call('/employees/lookup?email=Ana.Souza@nexo.com.br');
-    expect(((await res.json()) as Json).employee).toMatchObject({ id: 'emp-ana', role: 'employee' });
+    const res = await s.call('/employees/lookup?email=laura.martins@empresa.example');
+    expect(((await res.json()) as Json).employee).toMatchObject({ id: 'emp-laura', role: 'employee' });
   });
 
   it('404 para e-mail desconhecido', async () => {
-    expect((await s.call('/employees/lookup?email=fulano@nexo.com.br')).status).toBe(404);
+    expect((await s.call('/employees/lookup?email=fulano@empresa.example')).status).toBe(404);
   });
 
   it('funcionário só vê o próprio perfil', async () => {
-    expect((await s.call('/employees/emp-bruno', { actor: 'emp-ana' })).status).toBe(403);
-    expect((await s.call('/employees/emp-ana', { actor: 'emp-ana' })).status).toBe(200);
-    expect((await s.call('/employees/emp-ana', { actor: 'ana-rafael' })).status).toBe(200);
+    expect((await s.call('/employees/emp-marcos', { actor: 'emp-laura' })).status).toBe(403);
+    expect((await s.call('/employees/emp-laura', { actor: 'emp-laura' })).status).toBe(200);
+    expect((await s.call('/employees/emp-laura', { actor: 'laura-gustavo' })).status).toBe(200);
   });
 });

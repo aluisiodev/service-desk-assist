@@ -24,7 +24,7 @@ export interface TestServer {
 }
 
 export async function createTestServer(opts: { chaos?: ChaosOptions; now?: Date } = {}): Promise<TestServer> {
-  const dir = mkdtempSync(join(tmpdir(), 'nexo-sd-'));
+  const dir = mkdtempSync(join(tmpdir(), 'deskmate-sd-'));
   const db = await openDatabase(`file:${join(dir, 'test.db')}`);
   const now = opts.now ?? NOW;
   await seed(db, now);
@@ -47,10 +47,10 @@ export async function createTestServer(opts: { chaos?: ChaosOptions; now?: Date 
   };
 }
 
-export const ANA = 'emp-ana';
-export const BRUNO = 'emp-bruno';
-export const DIEGO = 'emp-diego';
-export const RAFAEL = 'ana-rafael';
+export const LAURA = 'emp-laura';
+export const MARCOS = 'emp-marcos';
+export const THIAGO = 'emp-thiago';
+export const GUSTAVO = 'laura-gustavo';
 
 export const vpnTicket = {
   type: 'INC',

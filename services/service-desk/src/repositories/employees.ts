@@ -1,5 +1,5 @@
 import type { Client, Row } from '@libsql/client';
-import { EmployeeSchema, type Employee } from '@nexo/domain';
+import { EmployeeSchema, type Employee } from '@deskmate/domain';
 import { nullableText, text } from '../db/rows';
 
 const COLUMNS = 'id, name, email, department, role, support_group';

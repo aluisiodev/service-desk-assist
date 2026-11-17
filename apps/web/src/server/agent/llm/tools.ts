@@ -12,15 +12,15 @@ import {
   type HandoffReason,
   type SupportGroup,
   type TicketView,
-} from '@nexo/domain';
-import { ServiceDeskError } from '@nexo/service-desk-client';
+} from '@deskmate/domain';
+import { ServiceDeskError } from '@deskmate/service-desk-client';
 import { z } from 'zod';
 import { formatDateTime, formatRelative } from '../../../lib/format';
 import type { FinalAnswer, TurnState } from './turn';
 
 /**
- * Ferramentas do Nexo Assist. Cada uma lê o turno atual do RequestContext: o id do
- * funcionário vem da sessão (nunca do modelo), e as regras do Anexo A (prioridade,
+ * Ferramentas do Deskmate. Cada uma lê o turno atual do RequestContext: o id do
+ * funcionário vem da sessão (nunca do modelo), e as regras de atendimento (prioridade,
  * prazo, duplicidade, confirmação) são aplicadas aqui, em código.
  */
 
@@ -92,8 +92,8 @@ export const consultarChamados = createTool({
 
 export const consultarChamado = createTool({
   id: 'consultar_chamado',
-  description: 'Detalhes de um chamado do funcionário pelo número (ex.: INC-20311), com prazo e histórico recente.',
-  inputSchema: z.object({ id: z.string().describe('Número do chamado, ex.: INC-20311 ou REQ-10442') }),
+  description: 'Detalhes de um chamado do funcionário pelo número (ex.: INC-40311), com prazo e histórico recente.',
+  inputSchema: z.object({ id: z.string().describe('Número do chamado, ex.: INC-40311 ou REQ-30442') }),
   execute: async ({ id }, context) => {
     const turn = turnOf(context);
     try {
@@ -186,7 +186,7 @@ export const prepararRascunhoChamado = createTool({
     const turn = turnOf(context);
     const now = turn.ctx.now;
 
-    // Regra "sem duplicidade" (Anexo A), aplicada pelo código.
+    // Regra "sem duplicidade", aplicada pelo código.
     if (!input.e_outro_problema) {
       try {
         const matches = await turn.sd.findSimilar({
@@ -430,7 +430,7 @@ export const responder = createTool({
   },
 });
 
-export const NEXO_TOOLS = {
+export const AGENT_TOOLS = {
   consultar_chamados: consultarChamados,
   consultar_chamado: consultarChamado,
   buscar_central_ajuda: buscarCentralAjuda,

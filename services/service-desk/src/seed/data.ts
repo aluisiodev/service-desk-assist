@@ -1,63 +1,63 @@
-import type { Article, Employee, Ticket, TicketEventKind, ActorType } from '@nexo/domain';
+import type { Article, Employee, Ticket, TicketEventKind, ActorType } from '@deskmate/domain';
 
 /**
- * Dados de exemplo (Anexo B). As datas são relativas ao momento do seed, para que os
+ * Dados de exemplo. As datas são relativas ao momento do seed, para que os
  * casos "vencido" e "resolvido há 4 dias" continuem verdadeiros quando você rodar.
  */
 
 export const EMPLOYEES: readonly Employee[] = [
   {
-    id: 'emp-ana',
-    name: 'Ana Souza',
-    email: 'ana.souza@nexo.com.br',
+    id: 'emp-laura',
+    name: 'Laura Martins',
+    email: 'laura.martins@empresa.example',
     department: 'Financeiro',
     role: 'employee',
     supportGroup: null,
   },
   {
-    id: 'emp-bruno',
-    name: 'Bruno Tavares',
-    email: 'bruno.tavares@nexo.com.br',
+    id: 'emp-marcos',
+    name: 'Marcos Pires',
+    email: 'marcos.pires@empresa.example',
     department: 'Comercial',
     role: 'employee',
     supportGroup: null,
   },
   {
-    id: 'emp-carla',
-    name: 'Carla Mendes',
-    email: 'carla.mendes@nexo.com.br',
+    id: 'emp-paula',
+    name: 'Paula Freitas',
+    email: 'paula.freitas@empresa.example',
     department: 'Controladoria',
     role: 'employee',
     supportGroup: null,
   },
   {
-    id: 'emp-diego',
-    name: 'Diego Ramos',
-    email: 'diego.ramos@nexo.com.br',
+    id: 'emp-thiago',
+    name: 'Thiago Lopes',
+    email: 'thiago.lopes@empresa.example',
     department: 'Marketing',
     role: 'employee',
     supportGroup: null,
   },
   {
-    id: 'emp-elisa',
-    name: 'Elisa Prado',
-    email: 'elisa.prado@nexo.com.br',
+    id: 'emp-renata',
+    name: 'Renata Alves',
+    email: 'renata.alves@empresa.example',
     department: 'Recursos Humanos',
     role: 'employee',
     supportGroup: null,
   },
   {
-    id: 'ana-rafael',
-    name: 'Rafael Lima',
-    email: 'rafael.lima@nexo.com.br',
+    id: 'laura-gustavo',
+    name: 'Gustavo Reis',
+    email: 'gustavo.reis@empresa.example',
     department: 'TI · Service desk',
     role: 'analyst',
     supportGroup: 'N2',
   },
   {
-    id: 'ana-juliana',
-    name: 'Juliana Costa',
-    email: 'juliana.costa@nexo.com.br',
+    id: 'laura-camila',
+    name: 'Camila Duarte',
+    email: 'camila.duarte@empresa.example',
     department: 'TI · Service desk',
     role: 'analyst',
     supportGroup: 'N1',
@@ -84,7 +84,7 @@ export const ARTICLES: readonly Article[] = [
     title: 'Trocar ou desbloquear a senha da rede',
     category: 'acesso',
     tags: ['senha', 'bloqueio', 'desbloquear', 'login', 'rede'],
-    body: 'Use o autoatendimento em senha.nexo.com.br: informe seu e-mail corporativo e confirme o código enviado ao celular cadastrado. Depois de 5 tentativas erradas a conta fica bloqueada por 15 minutos e libera sozinha. A nova senha vale para e-mail, VPN e Wi-Fi.',
+    body: 'Use o autoatendimento em senha.empresa.example: informe seu e-mail corporativo e confirme o código enviado ao celular cadastrado. Depois de 5 tentativas erradas a conta fica bloqueada por 15 minutos e libera sozinha. A nova senha vale para e-mail, VPN e Wi-Fi.',
   },
   {
     id: 'kb-sap-senha',
@@ -112,21 +112,21 @@ export const ARTICLES: readonly Article[] = [
     title: 'Notebook lento depois de atualização',
     category: 'hardware',
     tags: ['notebook', 'lento', 'lentidão', 'atualização', 'windows', 'desempenho'],
-    body: 'Reinicie o notebook (desligar e ligar, não só fechar a tampa), rode o "Diagnóstico Nexo" no portal de softwares e confira se há pelo menos 15 GB livres no disco C:. Se continuar lento, abra um chamado de Hardware informando o resultado do diagnóstico.',
+    body: 'Reinicie o notebook (desligar e ligar, não só fechar a tampa), rode o "Diagnóstico de TI" no portal de softwares e confira se há pelo menos 15 GB livres no disco C:. Se continuar lento, abra um chamado de Hardware informando o resultado do diagnóstico.',
   },
   {
     id: 'kb-instalar-software',
     title: 'Instalar programas',
     category: 'software',
     tags: ['software', 'instalar', 'programa', 'portal de softwares', 'licença'],
-    body: 'Programas homologados ficam no portal de softwares (software.nexo.com.br) e instalam sozinhos. Para um programa fora da lista, abra uma requisição de Software com o nome, a versão e a justificativa; programas pagos precisam de aprovação do gestor.',
+    body: 'Programas homologados ficam no portal de softwares (software.empresa.example) e instalam sozinhos. Para um programa fora da lista, abra uma requisição de Software com o nome, a versão e a justificativa; programas pagos precisam de aprovação do gestor.',
   },
   {
     id: 'kb-wifi',
     title: 'Wi-Fi do escritório',
     category: 'rede_vpn',
     tags: ['wifi', 'wi-fi', 'internet', 'rede', 'visitante'],
-    body: 'Funcionários usam a rede Nexo-Corp com o login e a senha da rede. Visitantes usam a Nexo-Guest; a senha do dia fica na recepção. Se a Nexo-Corp não aparecer, desligue e ligue o Wi-Fi do notebook.',
+    body: 'Funcionários usam a rede Corp-WiFi com o login e a senha da rede. Visitantes usam a Visitantes-WiFi; a senha do dia fica na recepção. Se a Corp-WiFi não aparecer, desligue e ligue o Wi-Fi do notebook.',
   },
 ];
 
@@ -159,10 +159,10 @@ export interface SeedTicket {
 const t = (daysAgo: number, hour: number, minute = 0): RelativeTime => ({ daysAgo, hour, minute });
 
 export const TICKETS: readonly SeedTicket[] = [
-  // ── Ana Souza: os casos do protótipo ──
+  // ── Laura Martins: os casos principais da demonstração ──
   {
     ticket: {
-      id: 'INC-20311',
+      id: 'INC-40311',
       type: 'INC',
       category: 'hardware',
       title: 'Notebook lento após atualização do Windows',
@@ -172,7 +172,7 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Atrapalha o trabalho, sem parar tudo.',
       impact: 'individual',
       status: 'aguardando_analista',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
       assigneeId: null,
       source: 'portal',
@@ -181,18 +181,18 @@ export const TICKETS: readonly SeedTicket[] = [
     slaReferenceAt: t(6, 11, 0), // sem resposta há 6 dias: vencido (prazo de 3 dias úteis)
     resolvedAt: null,
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-ana', body: null, at: t(8, 14, 20) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-laura', body: null, at: t(8, 14, 20) },
       {
         kind: 'comment',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
-        body: 'Pode rodar o Diagnóstico Nexo e me mandar o resultado?',
+        actorId: 'laura-camila',
+        body: 'Pode rodar o Diagnóstico de TI e me mandar o resultado?',
         at: t(7, 9, 30),
       },
       {
         kind: 'comment',
         actorType: 'employee',
-        actorId: 'emp-ana',
+        actorId: 'emp-laura',
         body: 'Rodei o diagnóstico: disco com 40 GB livres e nenhum erro. Continua lento.',
         at: t(6, 11, 0),
       },
@@ -200,7 +200,7 @@ export const TICKETS: readonly SeedTicket[] = [
   },
   {
     ticket: {
-      id: 'INC-20298',
+      id: 'INC-40298',
       type: 'INC',
       category: 'acesso',
       title: 'Acesso à pasta Financeiro no SharePoint',
@@ -209,20 +209,20 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Atrapalha, mas há alternativa.',
       impact: 'individual',
       status: 'em_andamento',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
-      assigneeId: 'ana-juliana',
+      assigneeId: 'laura-camila',
       source: 'portal',
     },
     createdAt: t(3, 10, 5),
     slaReferenceAt: t(0, 9, 0),
     resolvedAt: null,
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-ana', body: null, at: t(3, 10, 5) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-laura', body: null, at: t(3, 10, 5) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Pedi a aprovação ao responsável pela pasta.',
         at: t(0, 9, 0),
       },
@@ -230,7 +230,7 @@ export const TICKETS: readonly SeedTicket[] = [
   },
   {
     ticket: {
-      id: 'REQ-10442',
+      id: 'REQ-30442',
       type: 'REQ',
       category: 'hardware',
       title: 'Segundo monitor para home office',
@@ -239,7 +239,7 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Pedido sem urgência.',
       impact: 'individual',
       status: 'aprovado',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
       assigneeId: null,
       source: 'portal',
@@ -248,11 +248,11 @@ export const TICKETS: readonly SeedTicket[] = [
     slaReferenceAt: t(2, 15, 0),
     resolvedAt: null,
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-ana', body: null, at: t(9, 16, 0) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-laura', body: null, at: t(9, 16, 0) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Aprovado. Entrega pela transportadora em até 5 dias úteis.',
         at: t(2, 15, 0),
       },
@@ -260,7 +260,7 @@ export const TICKETS: readonly SeedTicket[] = [
   },
   {
     ticket: {
-      id: 'INC-20150',
+      id: 'INC-40150',
       type: 'INC',
       category: 'acesso',
       title: 'Senha do SAP bloqueada',
@@ -269,20 +269,20 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Atrapalha, mas há alternativa.',
       impact: 'individual',
       status: 'resolvido',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
-      assigneeId: 'ana-juliana',
+      assigneeId: 'laura-camila',
       source: 'portal',
     },
     createdAt: t(5, 9, 10),
     slaReferenceAt: t(4, 11, 0),
     resolvedAt: t(4, 11, 0), // resolvido há 4 dias: pode ser reaberto
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-ana', body: null, at: t(5, 9, 10) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-laura', body: null, at: t(5, 9, 10) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Usuário desbloqueado e senha temporária enviada por e-mail.',
         at: t(4, 11, 0),
       },
@@ -290,7 +290,7 @@ export const TICKETS: readonly SeedTicket[] = [
   },
   {
     ticket: {
-      id: 'INC-19877',
+      id: 'INC-39877',
       type: 'INC',
       category: 'email',
       title: 'Outlook não sincroniza no celular',
@@ -299,20 +299,20 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Atrapalha, mas há alternativa.',
       impact: 'individual',
       status: 'resolvido',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
-      assigneeId: 'ana-juliana',
+      assigneeId: 'laura-camila',
       source: 'portal',
     },
     createdAt: t(56, 10, 0),
     slaReferenceAt: t(55, 14, 0),
     resolvedAt: t(55, 14, 0), // fora da janela de 7 dias
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-ana', body: null, at: t(56, 10, 0) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-laura', body: null, at: t(56, 10, 0) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Conta removida e adicionada de novo no app.',
         at: t(55, 14, 0),
       },
@@ -320,7 +320,7 @@ export const TICKETS: readonly SeedTicket[] = [
   },
   {
     ticket: {
-      id: 'INC-19410',
+      id: 'INC-39410',
       type: 'INC',
       category: 'acesso',
       title: 'Troca de senha da rede',
@@ -329,20 +329,20 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Impede você de trabalhar e não há alternativa.',
       impact: 'individual',
       status: 'fechado',
-      requesterId: 'emp-ana',
+      requesterId: 'emp-laura',
       assignedGroup: 'N1',
-      assigneeId: 'ana-juliana',
+      assigneeId: 'laura-camila',
       source: 'portal',
     },
     createdAt: t(108, 8, 40),
     slaReferenceAt: t(108, 10, 0),
     resolvedAt: t(108, 10, 0),
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-ana', body: null, at: t(108, 8, 40) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-laura', body: null, at: t(108, 8, 40) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Celular atualizado no cadastro; senha trocada.',
         at: t(108, 10, 0),
       },
@@ -352,7 +352,7 @@ export const TICKETS: readonly SeedTicket[] = [
   // ── Outros funcionários (garantem que a privacidade é testada de verdade) ──
   {
     ticket: {
-      id: 'INC-20330',
+      id: 'INC-40330',
       type: 'INC',
       category: 'rede_vpn',
       title: 'VPN não conecta — erro 809',
@@ -362,7 +362,7 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Impede você de trabalhar e não há alternativa.',
       impact: 'individual',
       status: 'aguardando_analista',
-      requesterId: 'emp-bruno',
+      requesterId: 'emp-marcos',
       assignedGroup: 'N1',
       assigneeId: null,
       source: 'agent',
@@ -370,11 +370,11 @@ export const TICKETS: readonly SeedTicket[] = [
     createdAt: t(0, 8, 15),
     slaReferenceAt: t(0, 8, 15),
     resolvedAt: null,
-    events: [{ kind: 'created', actorType: 'agent', actorId: 'emp-bruno', body: null, at: t(0, 8, 15) }],
+    events: [{ kind: 'created', actorType: 'agent', actorId: 'emp-marcos', body: null, at: t(0, 8, 15) }],
   },
   {
     ticket: {
-      id: 'REQ-10460',
+      id: 'REQ-30460',
       type: 'REQ',
       category: 'acesso',
       title: 'Acesso ao módulo FI do SAP',
@@ -383,7 +383,7 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Há um compromisso hoje que depende da solução.',
       impact: 'individual',
       status: 'aguardando_analista',
-      requesterId: 'emp-carla',
+      requesterId: 'emp-paula',
       assignedGroup: 'N1',
       assigneeId: null,
       source: 'agent',
@@ -391,11 +391,11 @@ export const TICKETS: readonly SeedTicket[] = [
     createdAt: t(0, 9, 30),
     slaReferenceAt: t(0, 9, 30),
     resolvedAt: null,
-    events: [{ kind: 'created', actorType: 'agent', actorId: 'emp-carla', body: null, at: t(0, 9, 30) }],
+    events: [{ kind: 'created', actorType: 'agent', actorId: 'emp-paula', body: null, at: t(0, 9, 30) }],
   },
   {
     ticket: {
-      id: 'INC-20325',
+      id: 'INC-40325',
       type: 'INC',
       category: 'email',
       title: 'Outlook não abre anexos em PDF',
@@ -404,20 +404,20 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Atrapalha, mas há alternativa.',
       impact: 'individual',
       status: 'aguardando_usuario',
-      requesterId: 'emp-diego',
+      requesterId: 'emp-thiago',
       assignedGroup: 'N1',
-      assigneeId: 'ana-juliana',
+      assigneeId: 'laura-camila',
       source: 'portal',
     },
     createdAt: t(4, 13, 0),
     slaReferenceAt: t(2, 10, 0),
     resolvedAt: null,
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-diego', body: null, at: t(4, 13, 0) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-thiago', body: null, at: t(4, 13, 0) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Qual a versão do Windows? Pode enviar um print do erro?',
         at: t(2, 10, 0),
       },
@@ -425,7 +425,7 @@ export const TICKETS: readonly SeedTicket[] = [
   },
   {
     ticket: {
-      id: 'INC-20301',
+      id: 'INC-40301',
       type: 'INC',
       category: 'hardware',
       title: 'Impressora do RH não imprime',
@@ -434,20 +434,20 @@ export const TICKETS: readonly SeedTicket[] = [
       priorityReason: 'Impede o trabalho de mais de uma pessoa.',
       impact: 'equipe',
       status: 'resolvido',
-      requesterId: 'emp-elisa',
+      requesterId: 'emp-renata',
       assignedGroup: 'N1',
-      assigneeId: 'ana-juliana',
+      assigneeId: 'laura-camila',
       source: 'portal',
     },
     createdAt: t(3, 9, 0),
     slaReferenceAt: t(2, 11, 0),
     resolvedAt: t(2, 11, 0),
     events: [
-      { kind: 'created', actorType: 'employee', actorId: 'emp-elisa', body: null, at: t(3, 9, 0) },
+      { kind: 'created', actorType: 'employee', actorId: 'emp-renata', body: null, at: t(3, 9, 0) },
       {
         kind: 'status_changed',
         actorType: 'analyst',
-        actorId: 'ana-juliana',
+        actorId: 'laura-camila',
         body: 'Fila de impressão limpa e driver reinstalado.',
         at: t(2, 11, 0),
       },
@@ -455,5 +455,5 @@ export const TICKETS: readonly SeedTicket[] = [
   },
 ];
 
-/** Próximos números: o primeiro chamado criado será INC-20517 / REQ-10461. */
-export const SEQUENCES = { INC: 20516, REQ: 10460 } as const;
+/** Próximos números: o primeiro chamado criado será INC-40517 / REQ-30461. */
+export const SEQUENCES = { INC: 40516, REQ: 30460 } as const;

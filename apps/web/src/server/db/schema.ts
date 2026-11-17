@@ -61,7 +61,7 @@ CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages (conversation_i
 -- Rascunhos de chamado/atualização aguardando confirmação do funcionário.
 CREATE TABLE IF NOT EXISTS ticket_drafts (
   seq             INTEGER PRIMARY KEY AUTOINCREMENT,
-  id              TEXT UNIQUE,              -- "D-381"
+  id              TEXT UNIQUE,              -- "D-581"
   conversation_id TEXT NOT NULL REFERENCES conversations(id),
   employee_id     TEXT NOT NULL,
   message_id      TEXT,                     -- mensagem do agent que mostra o rascunho

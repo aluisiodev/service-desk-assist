@@ -1,11 +1,11 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 
-export const ANA = 'ana.souza@nexo.com.br';
-export const DIEGO = 'diego.ramos@nexo.com.br';
-export const RAFAEL = 'rafael.lima@nexo.com.br'; // analista N2
-export const JULIANA = 'juliana.costa@nexo.com.br'; // analista N1
+export const LAURA = 'laura.martins@empresa.example';
+export const THIAGO = 'thiago.lopes@empresa.example';
+export const GUSTAVO = 'gustavo.reis@empresa.example'; // analista N2
+export const CAMILA = 'camila.duarte@empresa.example'; // analista N1
 
-/** Entra com o e-mail (o desafio pede que a senha não seja verificada). */
+/** Entra com o e-mail (a senha não é verificada neste ambiente de demonstração). */
 export async function login(page: Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.getByLabel('E-mail corporativo').fill(email);

@@ -10,7 +10,7 @@ import {
 
 const agent: ConversationState = { status: 'agent', assignedAnalystId: null };
 const waiting: ConversationState = { status: 'waiting_analyst', assignedAnalystId: null };
-const withRafael: ConversationState = { status: 'with_analyst', assignedAnalystId: 'rafael' };
+const withRafael: ConversationState = { status: 'with_analyst', assignedAnalystId: 'gustavo' };
 const closed: ConversationState = { status: 'closed', assignedAnalystId: null };
 
 describe('máquina de estados da conversa', () => {
@@ -28,34 +28,34 @@ describe('máquina de estados da conversa', () => {
   });
 
   it('analista assume da fila ou direto do agent', () => {
-    expect(transition(waiting, { type: 'assume', analystId: 'rafael' })).toMatchObject({ ok: true, next: withRafael });
-    expect(transition(agent, { type: 'assume', analystId: 'rafael' })).toMatchObject({ ok: true, next: withRafael });
+    expect(transition(waiting, { type: 'assume', analystId: 'gustavo' })).toMatchObject({ ok: true, next: withRafael });
+    expect(transition(agent, { type: 'assume', analystId: 'gustavo' })).toMatchObject({ ok: true, next: withRafael });
   });
 
   it('dois analistas não assumem a mesma conversa', () => {
-    expect(transition(withRafael, { type: 'assume', analystId: 'juliana' })).toMatchObject({
+    expect(transition(withRafael, { type: 'assume', analystId: 'camila' })).toMatchObject({
       ok: false,
       code: 'not_assigned',
     });
-    expect(transition(withRafael, { type: 'assume', analystId: 'rafael' })).toMatchObject({ ok: true });
+    expect(transition(withRafael, { type: 'assume', analystId: 'gustavo' })).toMatchObject({ ok: true });
   });
 
   it('só quem assumiu devolve ou encerra', () => {
-    expect(transition(withRafael, { type: 'return_to_agent', analystId: 'juliana' })).toMatchObject({ ok: false });
-    expect(transition(withRafael, { type: 'return_to_agent', analystId: 'rafael' })).toMatchObject({
+    expect(transition(withRafael, { type: 'return_to_agent', analystId: 'camila' })).toMatchObject({ ok: false });
+    expect(transition(withRafael, { type: 'return_to_agent', analystId: 'gustavo' })).toMatchObject({
       ok: true,
       next: { status: 'agent', assignedAnalystId: null },
     });
-    expect(transition(withRafael, { type: 'close', by: 'analyst', analystId: 'juliana' })).toMatchObject({ ok: false });
-    expect(transition(withRafael, { type: 'close', by: 'analyst', analystId: 'rafael' })).toMatchObject({ ok: true });
+    expect(transition(withRafael, { type: 'close', by: 'analyst', analystId: 'camila' })).toMatchObject({ ok: false });
+    expect(transition(withRafael, { type: 'close', by: 'analyst', analystId: 'gustavo' })).toMatchObject({ ok: true });
   });
 
   it('devolver da fila também é permitido (analista decide que o agent resolve)', () => {
-    expect(transition(waiting, { type: 'return_to_agent', analystId: 'juliana' })).toMatchObject({ ok: true });
+    expect(transition(waiting, { type: 'return_to_agent', analystId: 'camila' })).toMatchObject({ ok: true });
   });
 
   it('conversa encerrada não muda mais', () => {
-    expect(transition(closed, { type: 'assume', analystId: 'rafael' })).toMatchObject({
+    expect(transition(closed, { type: 'assume', analystId: 'gustavo' })).toMatchObject({
       ok: false,
       code: 'already_closed',
     });
@@ -77,8 +77,8 @@ describe('máquina de estados da conversa', () => {
   });
 
   it('só o analista que assumiu escreve', () => {
-    expect(analystCanWrite(withRafael, 'rafael')).toBe(true);
-    expect(analystCanWrite(withRafael, 'juliana')).toBe(false);
-    expect(analystCanWrite(waiting, 'rafael')).toBe(false);
+    expect(analystCanWrite(withRafael, 'gustavo')).toBe(true);
+    expect(analystCanWrite(withRafael, 'camila')).toBe(false);
+    expect(analystCanWrite(waiting, 'gustavo')).toBe(false);
   });
 });

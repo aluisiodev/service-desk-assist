@@ -1,4 +1,4 @@
-import { textSimilarity, type ArticleHit } from '@nexo/domain';
+import { textSimilarity, type ArticleHit } from '@deskmate/domain';
 import type { Repositories } from '../context';
 
 export const ARTICLE_MIN_SCORE = 0.34;

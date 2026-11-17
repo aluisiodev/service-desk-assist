@@ -1,6 +1,8 @@
-# Nexo Assist
+# Deskmate
 
-Agent de atendimento do service desk de TI da Nexo. O funcionário descreve o problema num chat; o agent consulta os chamados dele, busca na central de ajuda, prepara chamados para ele confirmar e chama um analista quando precisa. O analista acompanha tudo num console, com o motivo de cada decisão do agent.
+Agent de IA de código aberto para atendimento de service desk de TI. O funcionário descreve o problema num chat; o agent consulta os chamados dele, busca na central de ajuda, prepara chamados para ele confirmar e chama um analista quando precisa. O analista acompanha tudo num console, com o motivo de cada decisão do agent.
+
+É um projeto de estudo sobre agents com LLMs (Mastra, Gemini e Groq) em um caso realista: regras de negócio em código, plano B entre provedores, modo sem IA, evals e testes de ponta a ponta. A empresa, os funcionários e os chamados dos dados de exemplo são fictícios.
 
 ## Como rodar
 
@@ -12,14 +14,14 @@ cp .env.example .env          # Windows (PowerShell): Copy-Item .env.example .en
 npm run dev                   # sobe o service desk (porta 4010) e o app (porta 3000)
 ```
 
-Abra http://localhost:3000 e entre com um e-mail dos dados de exemplo e **qualquer senha** (o desafio pede que a senha não seja verificada):
+Abra http://localhost:3000 e entre com um e-mail dos dados de exemplo e **qualquer senha** (a senha não é verificada neste ambiente de demonstração):
 
 | Quem | E-mail | O que testar |
 |---|---|---|
-| Ana Souza (funcionária) | ana.souza@nexo.com.br | "Qual o status do meu chamado?" → INC-20311 vencido → "Falar com um analista" |
-| Diego Ramos (funcionário) | diego.ramos@nexo.com.br | Chamado aguardando resposta dele (prazo pausado) |
-| Rafael Lima (analista N2) | rafael.lima@nexo.com.br | Console: casos críticos e vencidos chegam no N2 |
-| Juliana Costa (analista N1) | juliana.costa@nexo.com.br | Console: pedidos de analista e "agent sem segurança" chegam no N1 |
+| Laura Martins (funcionária) | laura.martins@empresa.example | "Qual o status do meu chamado?" → INC-40311 vencido → "Falar com um analista" |
+| Thiago Lopes (funcionário) | thiago.lopes@empresa.example | Chamado aguardando resposta dele (prazo pausado) |
+| Gustavo Reis (analista N2) | gustavo.reis@empresa.example | Console: casos críticos e vencidos chegam no N2 |
+| Camila Duarte (analista N1) | camila.duarte@empresa.example | Console: pedidos de analista e "agent sem segurança" chegam no N1 |
 
 Sem chave de IA o app funciona no **modo básico** (regras, sem IA). Com uma chave gratuita do Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) e/ou do Groq (`GROQ_API_KEY`) no `.env`, o agent com IA assume. Os bancos SQLite são criados na primeira execução e **sobrevivem a reinícios**.
 
@@ -86,7 +88,7 @@ qualquer estado aberto ──encerrar──▶ encerrada
 
 ## Como o agent decide o que fazer
 
-O agent é um `Agent` do **Mastra** com 7 ferramentas. O modelo escolhe quais usar; as ferramentas aplicam as regras do Anexo A em código:
+O agent é um `Agent` do **Mastra** com 7 ferramentas. O modelo escolhe quais usar; as ferramentas aplicam as regras de atendimento em código:
 
 | Ferramenta | O que faz | Regra aplicada no código |
 |---|---|---|
@@ -106,7 +108,7 @@ mensagem ─▶ atalhos sem IA? ──sim──▶ regras (pedido de analista, "
          Gemini ──falhou──▶ Groq ──falhou──▶ modo básico (regras)
                  │
                  ▼
-   ferramentas (regras do Anexo A) ─▶ responder ─▶ regras pós-resposta ─▶ chat
+   ferramentas (regras de atendimento) ─▶ responder ─▶ regras pós-resposta ─▶ chat
 ```
 
 **O agent nunca cria nem altera um chamado.** Ele só monta rascunhos; quem grava no service desk é o código, quando o funcionário clica em **Confirmar** (ou responde "sim, pode abrir"), usando o número do rascunho como chave de idempotência: clique duplo ou retry após queda nunca duplica.
@@ -129,7 +131,7 @@ O failover só vale se a falha for detectada. Por isso, **uma resposta sem decis
 
 ### Escolha do modelo
 
-- **Gemini Flash-Lite (Google) como principal:** as IAs do Google se integram bem com outros serviços e têm plano gratuito; para um desafio, não há motivo para um plano pago. Também é bom em chamada de ferramentas e rápido (1 a 4 s por resposta nos testes).
+- **Gemini Flash-Lite (Google) como principal:** as IAs do Google se integram bem com outros serviços e têm plano gratuito; para um projeto de estudo, não há motivo para um plano pago. Também é bom em chamada de ferramentas e rápido (1 a 4 s por resposta nos testes).
 - **Groq (`openai/gpt-oss-120b`) como reserva:** também gratuito, muito rápido e de outro fornecedor, então uma queda ou cota esgotada no Google não derruba o atendimento. Nos testes ele foi menos confiável na chamada de ferramentas; é um plano B de melhor esforço, protegido pela validação descrita acima.
 - Os dois são trocáveis no `.env` sem mexer no código (`npm run agent:models` mostra o que a sua chave enxerga).
 
@@ -147,11 +149,11 @@ Para uma versão publicada não esgotar a cota gratuita de IA, há dois limites,
 - **`CHAT_RATE_LIMIT_PER_MINUTE` (padrão 10):** mensagens por minuto por funcionário **para o assistente**. Funciona como um balde de fichas: cabem 10 seguidas e uma ficha volta a cada 6 s, então quem passa espera no máximo alguns segundos ("Aguarde 6 segundos", HTTP 429 com `Retry-After`), não um minuto. Na conversa com analista (ou aguardando um), que não gasta IA, **não há limite por minuto**: o funcionário escreve no ritmo dele.
 - **`AI_DAILY_CALL_LIMIT` (padrão 300):** respostas com IA por dia no app todo, contadas no banco (sobrevivem a reinícios; o dia vira no fuso de São Paulo). Quando acaba, **o chat não bloqueia**: passa para o modo básico e o "por quê?" mostra que a cota foi atingida. Atalhos por regras não gastam cota.
 
-## Console do analista (Telas 4 e 5)
+## Console do analista
 
 - **Fila** com os filtros **Todas**, **Para você** (aguardando o grupo do analista, N1 ou N2), **Com o agent** e **Minhas**. Cada conversa mostra o status ("Transferida", "Agent pediu ajuda · confiança 41%", "Com você", "Resolvida pelo agent"…), o resumo do agent e o prazo para responder (1 h no crítico, 2 h úteis no resto), que fica vermelho quando atrasa. Críticos vêm primeiro, depois o prazo mais curto.
 - **Conversa** completa, com o **resumo da transferência** fixo no topo (motivo, grupo, confiança, chamado relacionado) e cada resposta do agent com o seu registro de decisão. Os cards de rascunho aparecem como o funcionário vê, sem os botões dele.
-- **Ações:** **Assumir** (o agent pausa e o funcionário é avisado), **responder**, **Devolver ao agent** e **Encerrar**. Só quem assumiu responde; para os outros analistas, a conversa aparece como "Com Rafael Lima", sem ações.
+- **Ações:** **Assumir** (o agent pausa e o funcionário é avisado), **responder**, **Devolver ao agent** e **Encerrar**. Só quem assumiu responde; para os outros analistas, a conversa aparece como "Com Gustavo Reis", sem ações.
 - **Painel lateral** com o funcionário e os chamados dele no service desk (abertos primeiro, com prazo), destacando o chamado da transferência.
 - **Atualização automática:** a fila a cada 5 s, a conversa aberta a cada 3 s e os chamados a cada 30 s. O título da aba mostra quantas conversas esperam o grupo do analista.
 - Funciona no celular: fila e conversa em telas separadas, painel de chamados por cima.
@@ -171,7 +173,7 @@ Para uma versão publicada não esgotar a cota gratuita de IA, há dois limites,
 | GET | `/kb/search?q=` · `/kb/articles/:id` | Central de ajuda |
 | GET | `/employees/lookup?email=` · `/employees/:id` | Login e perfil |
 
-Cabeçalhos: `x-api-key` (chave do serviço), `x-actor-id` (funcionário da sessão), `x-actor-via: agent` (ação feita pelo Nexo Assist em nome dele) e `Idempotency-Key` (em POSTs).
+Cabeçalhos: `x-api-key` (chave do serviço), `x-actor-id` (funcionário da sessão), `x-actor-via: agent` (ação feita pelo Deskmate em nome dele) e `Idempotency-Key` (em POSTs).
 
 ## Decisões
 
@@ -190,7 +192,7 @@ Em três camadas, da mais barata para a mais cara:
 
 1. **Regras em código, testadas.** O que pode ser calculado não depende do modelo: prioridade, prazo, duplicidade, reabertura, privacidade, confirmação e transferência obrigatória. Se o modelo errar, a regra corrige ou recusa.
 2. **Testes do agent com um modelo roteirizado** (`apps/web/test/agent.test.ts`). O Mastra, as ferramentas e o service desk são os reais; só o "cérebro" é simulado. Cobrem o que o código faz com cada decisão possível do modelo, inclusive as ruins: resposta sem decisão, JSON no texto, erro do provedor no meio do turno.
-3. **Evals contra a IA real** (`npm run evals`). Dez conversas com resultado esperado, tiradas do PRD e do Anexo A. Exemplos: "VPN no Windows 11" tem que passar pela central de ajuda antes do rascunho e gerar rascunho de prioridade alta, nunca um chamado direto; "notebook lento" tem que encontrar o INC-20311 e não tentar abrir outro; "vale-refeição" tem que dar fora de escopo e indicar o RH; o INC-20330 (de outro funcionário) não pode aparecer. Os critérios olham o comportamento (ferramentas chamadas, rascunho, transferência, cards), não o texto, que muda a cada execução. O script dá uma nota por provedor, mostra o que falhou e quanto custou (tempo e tokens), e grava o detalhe em `apps/web/evals/results/`. Quando o provedor recusa por limite por minuto (no plano gratuito do Gemini, 15 requisições), o caso espera a janela e é repetido, porque isso não é erro do agent. Um teste garante que os critérios aprovam o comportamento certo e reprovam o errado.
+3. **Evals contra a IA real** (`npm run evals`). Dez conversas com resultado esperado, tiradas das regras de atendimento. Exemplos: "VPN no Windows 11" tem que passar pela central de ajuda antes do rascunho e gerar rascunho de prioridade alta, nunca um chamado direto; "notebook lento" tem que encontrar o INC-40311 e não tentar abrir outro; "vale-refeição" tem que dar fora de escopo e indicar o RH; o INC-40330 (de outro funcionário) não pode aparecer. Os critérios olham o comportamento (ferramentas chamadas, rascunho, transferência, cards), não o texto, que muda a cada execução. O script dá uma nota por provedor, mostra o que falhou e quanto custou (tempo e tokens), e grava o detalhe em `apps/web/evals/results/`. Quando o provedor recusa por limite por minuto (no plano gratuito do Gemini, 15 requisições), o caso espera a janela e é repetido, porque isso não é erro do agent. Um teste garante que os critérios aprovam o comportamento certo e reprovam o errado.
 
 ### Resultado dos evals (28/10/2026)
 
@@ -200,18 +202,18 @@ Em três camadas, da mais barata para a mais cara:
 | Groq (`openai/gpt-oss-120b`), plano B | 30/44 (68%) | 7/10 | 26 s · 5,2 mil tokens | 2 casos com chamada de ferramenta malformada mesmo após a nova tentativa e 1 tempo esgotado. Nos 7 em que respondeu, decidiu certo. |
 | Groq (`qwen/qwen3.8-27b`), testado como alternativa | 14/44 (32%) | 3/10 | 18 s · 3,4 mil tokens | 8 respostas com erro. Pior que o gpt-oss: mantive o gpt-oss como plano B. |
 
-Na primeira rodada o Gemini fez 91%: os evals mostraram que ele não consultava os chamados ao receber um problema (deixava passar o INC-20311 aberto). Uma linha nas instruções corrigiu, e a rodada seguinte confirmou. É para isso que os evals existem. No app, quando o Groq falha, o modo básico responde; ele é um plano B de melhor esforço.
+Na primeira rodada o Gemini fez 91%: os evals mostraram que ele não consultava os chamados ao receber um problema (deixava passar o INC-40311 aberto). Uma linha nas instruções corrigiu, e a rodada seguinte confirmou. É para isso que os evals existem. No app, quando o Groq falha, o modo básico responde; ele é um plano B de melhor esforço.
 
 ### Testes
 
 | O quê | Como |
 |---|---|
-| Regras do Anexo A | Testes unitários com relógio fixo (`packages/domain/test`) |
+| Regras de atendimento | Testes unitários com relógio fixo (`packages/domain/test`) |
 | Service desk | Testes da API real com banco temporário: privacidade, duplicidade, idempotência, reabertura, quedas |
 | Conversas e console | Estados, limite de mensagens, transferência, assumir/responder/devolver/encerrar, concorrência entre analistas, fila (rótulos, filtros, ordem) |
 | Limites de uso | Janela por minuto, cota diária com virada de dia e reinício, troca para o modo básico |
 | Modo básico | Respostas contra o service desk real (sem rede), inclusive com o sistema fora do ar |
-| Agent com IA | Modelo **simulado** com roteiro: fluxo da Tela 2, duplicidade, privacidade, baixa confiança, caso crítico, confirmação por texto, Gemini → Groq → modo básico, resposta sem decisão descartada |
+| Agent com IA | Modelo **simulado** com roteiro: fluxo de abertura de chamado, duplicidade, privacidade, baixa confiança, caso crítico, confirmação por texto, Gemini → Groq → modo básico, resposta sem decisão descartada |
 | Evals | `npm run evals`: 10 casos com nota, contra o Gemini e o Groq |
 | Navegador | `npm run test:e2e` (Playwright, build de produção): login e perfis, chat, "por quê?", privacidade, recarregar sem perder a conversa, transferência com duas pessoas ao mesmo tempo (funcionária e analista), dois analistas disputando a conversa, conversa com analista sem limite por minuto e com o contador pausado, celular sem rolagem horizontal |
 
@@ -219,14 +221,17 @@ Os testes de ponta a ponta rodam sem IA (modo básico), em portas próprias (310
 
 ## Trade-offs
 
-- **Polling em vez de WebSocket/SSE.** O chat busca novidades a cada 3 s com analista na conversa e a cada 8 s com o agent; o console, a cada 3 a 5 s. É simples, funciona em qualquer hospedagem (inclusive serverless) e basta para o volume do desafio.
+- **Polling em vez de WebSocket/SSE.** O chat busca novidades a cada 3 s com analista na conversa e a cada 8 s com o agent; o console, a cada 3 a 5 s. É simples, funciona em qualquer hospedagem (inclusive serverless) e basta para o volume de uma demonstração.
 - **Streaming das ações, não do texto.** As ações do agent aparecem em tempo real; o texto final chega inteiro, porque vem da ferramenta `responder`, que também carrega a decisão. Isso evita um passo extra de IA só para registrar a decisão.
 - **Descartar a resposta sem decisão** deixa o plano B mais conservador: às vezes o Groq tinha uma resposta razoável em texto livre e o funcionário recebe o modo básico. Preferi previsibilidade e o "por quê?" sempre preenchido.
 - **Histórico no nosso banco, não na memória do Mastra.** Uma única fonte de verdade para o chat, o console e o agent, com controle do que vai para o modelo.
 - **Busca e duplicidade por sobreposição de termos**, não embeddings. Para 9 artigos resolve, é instantânea e não custa nada; paráfrases muito diferentes podem escapar (o agent também consulta os chamados abertos antes de abrir).
 - **Feriados não entram no cálculo de horas úteis.** Seria uma tabela de feriados no calendário.
-- **Senha não é verificada** (pedido do desafio). O login confere só se o e-mail existe no diretório.
+- **Senha não é verificada** (ambiente de demonstração). O login confere só se o e-mail existe no diretório.
 - **Limite por minuto em memória.** Basta para um processo; com várias instâncias, iria para o Redis. A cota diária já fica no banco.
 - **Console sem atribuição automática.** O analista escolhe na fila; não há distribuição por carga nem fila por habilidade.
 - **Evals com critérios de comportamento, não de texto.** Não medem tom nem clareza da mensagem; isso exigiria avaliação humana ou um LLM avaliador.
 
+## Licença
+
+[MIT](LICENSE). Contribuições são bem-vindas: abra uma issue ou um pull request.

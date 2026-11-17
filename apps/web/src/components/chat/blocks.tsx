@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORY_LABELS, IMPACT_LABELS, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@nexo/domain';
+import { CATEGORY_LABELS, IMPACT_LABELS, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@deskmate/domain';
 import { BookOpen, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DraftView, MessageBlock, QuickReply, TicketSummary } from '@/lib/chat';
@@ -180,7 +180,7 @@ const DRAFT_STATE: Record<DraftView['status'], { label: string; dot: string; tex
   superseded: { label: 'Substituído por outro rascunho', dot: 'bg-ink-3/40', text: 'text-ink-3' },
 };
 
-/** Card de rascunho (Tela 2): nada é gravado no service desk antes de "Confirmar". */
+/** Card de rascunho: nada é gravado no service desk antes de "Confirmar". */
 function DraftCard({ draft }: { draft: DraftView }) {
   const { draftAction, editDraft, busy, readOnly } = useChatActions();
   const state = DRAFT_STATE[draft.status];

@@ -4,7 +4,7 @@ import { formatDayMonth, formatTime } from '@/lib/format';
 
 const sameDay = (a: Date, b: Date) => formatDayMonth(a.toISOString()) === formatDayMonth(b.toISOString());
 
-/** "responder até 14:20" ou "atrasada há 12 min" (prazo da transferência, Anexo A). */
+/** "responder até 14:20" ou "atrasada há 12 min" (prazo da transferência). */
 export function HandoffDue({ handoff, now, className = '' }: { handoff: HandoffInfo; now: Date; className?: string }) {
   const due = new Date(handoff.dueAt);
   const late = due.getTime() < now.getTime();

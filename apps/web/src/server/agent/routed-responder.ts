@@ -1,12 +1,12 @@
-import { normalizeText } from '@nexo/domain';
+import { normalizeText } from '@deskmate/domain';
 import type { AgentContext, AgentEmitter, AgentReply, AgentResponder } from './types';
 
 /** "Falar com um analista", "quero falar com um atendente"… (pedido explícito e curto). */
 const EXPLICIT_ANALYST =
   /^(quero |preciso |posso )?(falar|conversar) com (um |uma |o |a )?(analista|atendente|humano|pessoa)\b/;
-/** Seleção na lista de chamados: "INC-20311 · Notebook lento…". */
+/** Seleção na lista de chamados: "INC-40311 · Notebook lento…". */
 const TICKET_SELECTION = /^(INC|REQ)-\d+ · /;
-/** "INC-20311: nova informação". */
+/** "INC-40311: nova informação". */
 const COMMENT_FORMAT = /^\s*(INC|REQ)[\s-]?\d{3,}\s*[:\-–]\s*.{10,}$/is;
 
 /**

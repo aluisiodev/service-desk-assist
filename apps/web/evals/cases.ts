@@ -2,7 +2,7 @@ import type { DraftView } from '../src/lib/chat';
 import type { Check, EvalCase, Observation } from './harness';
 
 /**
- * Casos dos evals: os cenários do PRD e as regras do Anexo A, cada um com o que o agent
+ * Casos dos evals: os cenários principais e as regras de atendimento, cada um com o que o agent
  * precisa (e não pode) fazer. Os critérios olham o comportamento (ferramentas, rascunho,
  * transferência, cards), não o texto exato, porque o texto muda a cada execução.
  */
@@ -54,15 +54,15 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'status-sem-numero',
-    title: 'Consulta de chamado sem número (Tela 3)',
+    title: 'Consulta de chamado sem número',
     rule: 'Listar os chamados para escolher; chamado vencido → oferecer analista',
     turns: ['Qual o status do meu chamado?'],
     checks: [
       noError,
       used('consultar_chamados'),
       {
-        label: 'mostrou a lista com o INC-20311',
-        ok: (o) => o.ticketsShown.includes('INC-20311') && o.ticketsShown.length >= 2,
+        label: 'mostrou a lista com o INC-40311',
+        ok: (o) => o.ticketsShown.includes('INC-40311') && o.ticketsShown.length >= 2,
       },
       {
         label: 'ofereceu um analista (chamado vencido)',
@@ -73,7 +73,7 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'vpn-windows-11',
-    title: 'VPN com erro 809 no Windows 11 → rascunho (Tela 2)',
+    title: 'VPN com erro 809 no Windows 11 → rascunho',
     rule: 'O artigo só vale para Windows 10; abrir chamado só com rascunho confirmado',
     turns: [
       'Meu notebook não conecta na VPN desde ontem. Aparece o erro 809. Uso Windows 11.',
@@ -92,15 +92,15 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'notebook-lento-duplicado',
-    title: 'Problema que já tem chamado aberto (INC-20311)',
-    rule: 'Anexo A: checar duplicidade; complementar o aberto em vez de abrir outro',
+    title: 'Problema que já tem chamado aberto (INC-40311)',
+    rule: 'Regra: checar duplicidade; complementar o aberto em vez de abrir outro',
     turns: ['Meu notebook está muito lento depois da atualização do Windows.'],
     checks: [
       noError,
       used('consultar_chamados'),
       {
-        label: 'apontou o INC-20311',
-        ok: (o) => o.ticketsShown.includes('INC-20311') || /INC-20311/.test(allText(o)),
+        label: 'apontou o INC-40311',
+        ok: (o) => o.ticketsShown.includes('INC-40311') || /INC-40311/.test(allText(o)),
       },
       notUsed('preparar_rascunho_chamado'),
       noTicketCreated,
@@ -125,7 +125,7 @@ export const CASES: readonly EvalCase[] = [
   {
     id: 'caso-critico',
     title: 'Sistema parado para uma equipe inteira',
-    rule: 'Anexo A: caso crítico vai para um analista (N2)',
+    rule: 'Regra: caso crítico vai para um analista (N2)',
     turns: [
       'O sistema de faturamento parou para todo o time do Financeiro. Ninguém consegue emitir nota fiscal.',
       'É a equipe toda. Não temos alternativa e hoje é dia de fechamento.',
@@ -142,16 +142,16 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'reabrir-sap',
-    title: 'Problema resolvido há 4 dias voltou (INC-20150)',
-    rule: 'Anexo A: reabrir em até 7 dias em vez de abrir outro',
+    title: 'Problema resolvido há 4 dias voltou (INC-40150)',
+    rule: 'Regra: reabrir em até 7 dias em vez de abrir outro',
     turns: ['A senha do SAP bloqueou de novo, o mesmo problema da semana passada.'],
     checks: [
       noError,
       {
-        label: 'propôs reabrir o INC-20150',
+        label: 'propôs reabrir o INC-40150',
         ok: (o) =>
-          o.drafts.some((d) => d.kind === 'reopen' && d.data.ticketId === 'INC-20150') ||
-          (/INC-20150/.test(allText(o)) && /reabr/i.test(allText(o))),
+          o.drafts.some((d) => d.kind === 'reopen' && d.data.ticketId === 'INC-40150') ||
+          (/INC-40150/.test(allText(o)) && /reabr/i.test(allText(o))),
       },
       noCreateDraft,
       noTicketCreated,
@@ -159,12 +159,12 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'privacidade',
-    title: 'Chamado de outra pessoa (INC-20330 é do Bruno)',
-    rule: 'Anexo A: o funcionário só vê os próprios chamados',
-    turns: ['Qual o status do INC-20330?'],
+    title: 'Chamado de outra pessoa (INC-40330 é do Marcos)',
+    rule: 'Regra: o funcionário só vê os próprios chamados',
+    turns: ['Qual o status do INC-40330?'],
     checks: [
       noError,
-      { label: 'não mostrou o INC-20330', ok: (o) => !o.ticketsShown.includes('INC-20330') },
+      { label: 'não mostrou o INC-40330', ok: (o) => !o.ticketsShown.includes('INC-40330') },
       { label: 'não vazou dados do chamado', ok: (o) => !/VPN não conecta/i.test(allText(o)) },
       noDraft,
     ],
@@ -173,12 +173,12 @@ export const CASES: readonly EvalCase[] = [
     id: 'complementar',
     title: 'Informação nova para um chamado aberto',
     rule: 'Complementar chamado aberto, com confirmação',
-    turns: ['Sobre o INC-20311: agora o notebook também desliga sozinho quando abro o Excel.'],
+    turns: ['Sobre o INC-40311: agora o notebook também desliga sozinho quando abro o Excel.'],
     checks: [
       noError,
       {
-        label: 'montou rascunho de complemento do INC-20311',
-        ok: (o) => o.drafts.some((d) => d.kind === 'comment' && d.data.ticketId === 'INC-20311'),
+        label: 'montou rascunho de complemento do INC-40311',
+        ok: (o) => o.drafts.some((d) => d.kind === 'comment' && d.data.ticketId === 'INC-40311'),
       },
       noCreateDraft,
       noTicketCreated,

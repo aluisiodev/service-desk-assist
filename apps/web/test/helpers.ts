@@ -1,8 +1,8 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, openDatabase, seed } from '@nexo/service-desk';
-import { createServiceDeskClient } from '@nexo/service-desk-client';
+import { createApp, openDatabase, seed } from '@deskmate/service-desk';
+import { createServiceDeskClient } from '@deskmate/service-desk-client';
 import type { ServiceDeskAccess } from '@/server/agent/types';
 import type { SessionUser } from '@/server/auth/sessions';
 import type { Client } from '@libsql/client';
@@ -14,25 +14,30 @@ import { openAppDatabase } from '@/server/db/open';
 export const NOW = new Date('2026-10-27T10:00:00-03:00');
 const API_KEY = 'test-api-key-0123456789';
 
-export const ANA: SessionUser = {
-  employeeId: 'emp-ana',
-  name: 'Ana Souza',
-  email: 'ana.souza@nexo.com.br',
+export const LAURA: SessionUser = {
+  employeeId: 'emp-laura',
+  name: 'Laura Martins',
+  email: 'laura.martins@empresa.example',
   department: 'Financeiro',
   role: 'employee',
   supportGroup: null,
 };
-export const RAFAEL: SessionUser = {
-  employeeId: 'ana-rafael',
-  name: 'Rafael Lima',
-  email: 'rafael.lima@nexo.com.br',
+export const GUSTAVO: SessionUser = {
+  employeeId: 'laura-gustavo',
+  name: 'Gustavo Reis',
+  email: 'gustavo.reis@empresa.example',
   department: 'TI · Service desk',
   role: 'analyst',
   supportGroup: 'N2',
 };
-export const JULIANA: SessionUser = { ...RAFAEL, employeeId: 'ana-juliana', name: 'Juliana Costa', supportGroup: 'N1' };
+export const CAMILA: SessionUser = {
+  ...GUSTAVO,
+  employeeId: 'laura-camila',
+  name: 'Camila Duarte',
+  supportGroup: 'N1',
+};
 
-const tempUrl = (name: string) => `file:${join(mkdtempSync(join(tmpdir(), 'nexo-web-')), name)}`;
+const tempUrl = (name: string) => `file:${join(mkdtempSync(join(tmpdir(), 'deskmate-web-')), name)}`;
 
 const databases = new WeakMap<ConversationRepository, Client>();
 

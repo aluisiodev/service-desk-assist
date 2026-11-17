@@ -1,6 +1,6 @@
 'use client';
 
-import { CONVERSATION_STATUS_LABELS } from '@nexo/domain';
+import { CONVERSATION_STATUS_LABELS } from '@deskmate/domain';
 import { Bot, Check, CircleCheck, Hand, Headset, LoaderCircle, RotateCcw, SendHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { AgentStep, ChatMessage, ChatSnapshot, ConversationView } from '@/lib/chat';
@@ -259,7 +259,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
                   : limitReached
                     ? 'Escreva para um analista continuar com você…'
                     : conversation.status === 'agent'
-                      ? 'Escreva para o Nexo…'
+                      ? 'Escreva para o Deskmate…'
                       : 'Escreva para o analista…'
               }
               className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none focus-visible:outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
@@ -346,7 +346,7 @@ function TeamBanner({
         role="status"
       >
         <Hand className="size-4 shrink-0" aria-hidden="true" />
-        Aguardando um analista. O Nexo Assist está em pausa; suas mensagens ficam registradas para o atendimento.
+        Aguardando um analista. O Deskmate está em pausa; suas mensagens ficam registradas para o atendimento.
       </p>
     );
   }
@@ -397,7 +397,7 @@ function EmptyState({ onSend }: { onSend: (t: string) => void }) {
 function WorkingLine({ steps }: { steps: readonly AgentStep[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]" role="status" aria-live="polite">
-      <span className="font-semibold text-ink">Nexo Assist</span>
+      <span className="font-semibold text-ink">Deskmate</span>
       {steps.map((s, i) => (
         <span
           key={i}

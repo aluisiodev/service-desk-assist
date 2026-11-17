@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addBusinessMinutes, NEXO_CALENDAR, type BusinessCalendar } from './business-time';
+import { addBusinessMinutes, DEFAULT_CALENDAR, type BusinessCalendar } from './business-time';
 
 /**
  * Estados de uma conversa do chat (não confundir com o status de um chamado).
@@ -9,7 +9,7 @@ import { addBusinessMinutes, NEXO_CALENDAR, type BusinessCalendar } from './busi
  *     └────────return───────┴──────────return──────────┘
  *   (qualquer estado aberto) ──close──▶ closed
  *
- * Regra do PRD: enquanto a conversa está com um analista (ou aguardando um), o agent
+ * Regra: enquanto a conversa está com um analista (ou aguardando um), o agent
  * não responde.
  */
 export const CONVERSATION_STATUSES = ['agent', 'waiting_analyst', 'with_analyst', 'closed'] as const;
@@ -23,7 +23,7 @@ export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
   closed: 'Encerrada',
 };
 
-/** Por que a conversa foi para um analista (Anexo A: transferência). */
+/** Por que a conversa foi para um analista. */
 export const HANDOFF_REASONS = ['employee_request', 'critical', 'overdue', 'low_confidence', 'message_limit'] as const;
 export const HandoffReasonSchema = z.enum(HANDOFF_REASONS);
 export type HandoffReason = z.infer<typeof HandoffReasonSchema>;
@@ -41,7 +41,7 @@ export const ClosedBySchema = z.enum(CLOSED_BY);
 export type ClosedBy = z.infer<typeof ClosedBySchema>;
 
 /**
- * Limite do PRD: 30 mensagens do funcionário por sessão (conversa). Conta só as mensagens
+ * Limite: 30 mensagens do funcionário por sessão (conversa). Conta só as mensagens
  * respondidas pelo assistente (o que gasta IA); a conversa com um analista não tem limite.
  */
 export const MAX_EMPLOYEE_MESSAGES_PER_SESSION = 30;
@@ -129,7 +129,7 @@ export function nextRoute(status: ConversationStatus, agentMessageCount: number)
  * Até quando um analista deve falar com o funcionário depois da transferência.
  * Crítico segue o plantão (1 hora corrida); o resto, 2 horas úteis.
  */
-export function handoffDueAt(reason: HandoffReason, at: Date, cal: BusinessCalendar = NEXO_CALENDAR): Date {
+export function handoffDueAt(reason: HandoffReason, at: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
   return reason === 'critical' ? new Date(at.getTime() + 60 * 60_000) : addBusinessMinutes(at, 120, cal);
 }
 

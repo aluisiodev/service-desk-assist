@@ -1,6 +1,6 @@
 'use client';
 
-import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@nexo/domain';
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@deskmate/domain';
 import { LoaderCircle, Mail, RefreshCw, X } from 'lucide-react';
 import type { TicketSummary } from '@/lib/chat';
 import type { QueueItem } from '@/lib/console';
@@ -27,7 +27,7 @@ interface Props {
   readonly className?: string;
 }
 
-/** Painel lateral (Tela 5): quem é o funcionário e os chamados dele no service desk. */
+/** Painel lateral do console: quem é o funcionário e os chamados dele no service desk. */
 export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, className = '' }: Props) {
   const related = c.handoff?.ticketId ?? null;
   return (

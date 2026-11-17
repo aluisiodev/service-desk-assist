@@ -20,8 +20,8 @@ export type NewDraft =
   | { readonly kind: 'create'; readonly data: NewTicketDraft }
   | { readonly kind: 'comment' | 'reopen'; readonly data: TicketUpdateDraft };
 
-/** Os números começam em D-381, como no protótipo. */
-const DRAFT_NUMBER_OFFSET = 380;
+/** Os números de rascunho começam em D-581. */
+const DRAFT_NUMBER_OFFSET = 580;
 
 function toDraft(row: Row): Draft {
   const view = DraftViewSchema.parse({

@@ -32,7 +32,7 @@ const EMPTY: Record<QueueFilter, string> = {
   minhas: 'Você não está atendendo nenhuma conversa.',
 };
 
-/** Tela 4: fila de conversas com filtros e o status de cada uma. */
+/** Fila de conversas com filtros e o status de cada uma. */
 export function QueuePane({ items, filter, onFilter, selectedId, onSelect, viewer, now, className = '' }: Props) {
   const counts = Object.fromEntries(
     QUEUE_FILTERS.map((f) => [f, items.filter((i) => matchesFilter(i, f, viewer)).length]),

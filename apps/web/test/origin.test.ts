@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isSameOrigin } from '@/server/origin';
 
-const PUBLIC = 'https://nexo-assist.onrender.com';
+const PUBLIC = 'https://deskmate.onrender.com';
 
 /** Requisição como o Next a vê atrás do proxy: URL interna, cabeçalhos do proxy opcionais. */
 const post = (headers: Record<string, string>, url = 'http://localhost:10000/api/chat/messages') =>
@@ -18,16 +18,16 @@ describe('verificação de origem (CSRF)', () => {
   });
 
   it('atrás de proxy: aceita o Origin público quando o proxy repassa X-Forwarded-Host', () => {
-    const req = post({ origin: PUBLIC, 'x-forwarded-host': 'nexo-assist.onrender.com' });
+    const req = post({ origin: PUBLIC, 'x-forwarded-host': 'deskmate.onrender.com' });
     expect(isSameOrigin(req, {})).toBe(true);
   });
 
   it('usa só o primeiro valor de X-Forwarded-Host', () => {
-    const req = post({ origin: PUBLIC, 'x-forwarded-host': 'nexo-assist.onrender.com, interno.local' });
+    const req = post({ origin: PUBLIC, 'x-forwarded-host': 'deskmate.onrender.com, interno.local' });
     expect(isSameOrigin(req, {})).toBe(true);
     const trap = post({
       origin: 'https://interno.local',
-      'x-forwarded-host': 'nexo-assist.onrender.com, interno.local',
+      'x-forwarded-host': 'deskmate.onrender.com, interno.local',
     });
     expect(isSameOrigin(trap, {})).toBe(false);
   });
@@ -38,7 +38,7 @@ describe('verificação de origem (CSRF)', () => {
   });
 
   it('recusa o Origin de outro site, mesmo com o proxy configurado', () => {
-    const req = post({ origin: 'https://site-malicioso.example', 'x-forwarded-host': 'nexo-assist.onrender.com' });
+    const req = post({ origin: 'https://site-malicioso.example', 'x-forwarded-host': 'deskmate.onrender.com' });
     expect(isSameOrigin(req, { RENDER_EXTERNAL_URL: PUBLIC })).toBe(false);
   });
 

@@ -18,7 +18,7 @@ export function AgentStatusLine({ trace, expandAll = false }: { trace: AgentTrac
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-        <span className="font-semibold text-ink">Nexo Assist</span>
+        <span className="font-semibold text-ink">Deskmate</span>
         {steps.map((s, i) => (
           <span
             key={i}

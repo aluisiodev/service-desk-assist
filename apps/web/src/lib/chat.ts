@@ -6,12 +6,12 @@ import {
   PrioritySchema,
   TicketStatusSchema,
   TicketTypeSchema,
-} from '@nexo/domain';
+} from '@deskmate/domain';
 import { z } from 'zod';
 
 /**
  * Contrato das mensagens do chat, compartilhado entre servidor e navegador.
- * Os "blocos" são os elementos ricos do protótipo (cards de chamado, seleção,
+ * Os "blocos" são os elementos ricos do chat (cards de chamado, seleção,
  * opções rápidas); são validados ao sair do banco e ao chegar no navegador.
  */
 
@@ -76,7 +76,7 @@ export type TicketUpdateDraft = z.infer<typeof TicketUpdateDraftSchema>;
 
 /**
  * Rascunho mostrado para confirmação. Nada é gravado no service desk antes de o
- * funcionário confirmar (Anexo A: "só cria ou atualiza depois da confirmação").
+ * funcionário confirmar (regra: "só cria ou atualiza depois da confirmação").
  */
 export const DraftViewSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -119,7 +119,7 @@ export type AgentStep = z.infer<typeof AgentStepSchema>;
 
 /**
  * Registro da decisão do agent para uma resposta: o que entendeu, o que fez, com que
- * segurança e por quê. É a "visibilidade das decisões" do PRD.
+ * segurança e por quê. É a "visibilidade das decisões".
  */
 export const AgentTraceSchema = z.object({
   /** Quem respondeu: o modelo de IA ou o modo básico (sem IA). */

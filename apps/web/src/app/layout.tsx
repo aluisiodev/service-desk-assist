@@ -1,14 +1,14 @@
-import '@fontsource-variable/newsreader';
-import '@fontsource-variable/schibsted-grotesk';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource-variable/fraunces';
+import '@fontsource-variable/inter';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
 import './globals.css';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: { default: 'Nexo Assist', template: '%s · Nexo Assist' },
-  description: 'Service desk de TI da Nexo: seu problema de TI, resolvido em uma conversa.',
+  title: { default: 'Deskmate', template: '%s · Deskmate' },
+  description: 'Deskmate: seu problema de TI, resolvido em uma conversa.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

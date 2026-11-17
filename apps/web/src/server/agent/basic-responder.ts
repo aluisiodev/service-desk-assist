@@ -1,5 +1,11 @@
-import { normalizeText, PRIORITY_LABELS, TICKET_STATUS_LABELS, type SupportGroup, type TicketView } from '@nexo/domain';
-import { ServiceDeskError, type RetryInfo } from '@nexo/service-desk-client';
+import {
+  normalizeText,
+  PRIORITY_LABELS,
+  TICKET_STATUS_LABELS,
+  type SupportGroup,
+  type TicketView,
+} from '@deskmate/domain';
+import { ServiceDeskError, type RetryInfo } from '@deskmate/service-desk-client';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
@@ -49,7 +55,7 @@ export class BasicResponder implements AgentResponder {
     });
 
     try {
-      // 1) Complementar um chamado: "INC-20311: agora também trava o Excel"
+      // 1) Complementar um chamado: "INC-40311: agora também trava o Excel"
       const comment = COMMENT.exec(ctx.text);
       if (comment) {
         const id = `${comment[1]!.toUpperCase()}-${comment[2]}`;
@@ -94,7 +100,7 @@ export class BasicResponder implements AgentResponder {
                 confidence: 0.95,
                 reasoning: ticket
                   ? `Pedido explícito de analista. O ${ticket.id} ${ticket.sla.overdue ? 'está vencido, então vai para o N2' : 'segue com o N1'}.`
-                  : 'Pedido explícito de analista (regra de transferência do Anexo A).',
+                  : 'Pedido explícito de analista (regra de transferência).',
               }),
             },
           ],
@@ -104,7 +110,7 @@ export class BasicResponder implements AgentResponder {
 
       // 3) Como complementar um chamado
       if (HOW_TO_COMMENT.test(t)) {
-        const id = TICKET_ID.exec(ctx.text)?.[0]?.toUpperCase().replace(/\s/, '-') ?? 'INC-20311';
+        const id = TICKET_ID.exec(ctx.text)?.[0]?.toUpperCase().replace(/\s/, '-') ?? 'INC-40311';
         return {
           messages: [
             {
@@ -232,12 +238,12 @@ export class BasicResponder implements AgentResponder {
         return {
           messages: [
             {
-              text: 'Esse assunto não é de TI, então não consigo ajudar por aqui. Para RH, financeiro ou facilities, procure a central do colaborador no portal da Nexo.',
+              text: 'Esse assunto não é de TI, então não consigo ajudar por aqui. Para RH, financeiro ou facilities, procure a central do colaborador no portal da empresa.',
               trace: trace({
                 intent: 'fora_do_escopo',
                 understood: 'Assunto de RH, financeiro ou facilities.',
                 confidence: 0.75,
-                reasoning: 'Regra de escopo do Anexo A: apenas assuntos de TI.',
+                reasoning: 'Regra de escopo: apenas assuntos de TI.',
               }),
             },
           ],
@@ -353,7 +359,7 @@ export class BasicResponder implements AgentResponder {
         understood: `Quer saber do ${ticket.id}.`,
         confidence: 0.9,
         reasoning: ticket.sla.overdue
-          ? 'Chamado vencido: o Anexo A prevê oferecer transferência.'
+          ? 'Chamado vencido: a regra prevê oferecer transferência.'
           : 'Chamado dentro do prazo.',
       }),
     };

@@ -1,6 +1,6 @@
 'use client';
 
-import { HANDOFF_REASON_LABELS } from '@nexo/domain';
+import { HANDOFF_REASON_LABELS } from '@deskmate/domain';
 import {
   ArrowLeft,
   Bot,
@@ -43,7 +43,7 @@ const READ_ONLY_ACTIONS: ChatActions = {
   readOnly: true,
 };
 
-/** Tela 5: conversa completa, com o resumo da transferência, as decisões do agent e as ações. */
+/** Conversa completa, com o resumo da transferência, as decisões do agent e as ações. */
 export function ConversationPane({
   conversation: c,
   messages,
@@ -316,9 +316,9 @@ function Composer({
     c.status === 'closed'
       ? 'Conversa encerrada.'
       : c.status === 'waiting_analyst'
-        ? 'Assuma o atendimento para responder. Enquanto isso, o Nexo Assist fica em pausa.'
+        ? 'Assuma o atendimento para responder. Enquanto isso, o Deskmate fica em pausa.'
         : c.status === 'agent'
-          ? 'O Nexo Assist está atendendo. Assuma para falar direto com o funcionário.'
+          ? 'O Deskmate está atendendo. Assuma para falar direto com o funcionário.'
           : c.assignedAnalystId !== viewer.id
             ? `${c.assignedAnalystName ?? 'Outro analista'} está atendendo esta conversa.`
             : null;

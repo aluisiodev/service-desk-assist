@@ -1,5 +1,5 @@
 import 'server-only';
-import { createServiceDeskClient, type ServiceDeskClient } from '@nexo/service-desk-client';
+import { createServiceDeskClient, type ServiceDeskClient } from '@deskmate/service-desk-client';
 import { buildResponder } from './agent/build-responder';
 import { ConsoleService } from './console/service';
 import type { AgentResponder, ServiceDeskAccess } from './agent/types';
@@ -30,7 +30,7 @@ export interface Container {
  * Monta as dependências uma única vez por processo. Fica em globalThis para sobreviver
  * ao hot reload do `next dev` sem abrir conexões novas a cada edição.
  */
-const holder = globalThis as typeof globalThis & { __nexoContainer?: Promise<Container> };
+const holder = globalThis as typeof globalThis & { __deskmateContainer?: Promise<Container> };
 
 async function build(): Promise<Container> {
   const e = env();
@@ -89,9 +89,9 @@ async function build(): Promise<Container> {
 }
 
 export function container(): Promise<Container> {
-  holder.__nexoContainer ??= build().catch((err: unknown) => {
-    holder.__nexoContainer = undefined;
+  holder.__deskmateContainer ??= build().catch((err: unknown) => {
+    holder.__deskmateContainer = undefined;
     throw err;
   });
-  return holder.__nexoContainer;
+  return holder.__deskmateContainer;
 }

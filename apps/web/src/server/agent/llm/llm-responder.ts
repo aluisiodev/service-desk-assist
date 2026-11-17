@@ -12,7 +12,7 @@ import {
 } from '../types';
 import { toModelMessages } from './history';
 import { buildInstructions } from './instructions';
-import { NEXO_TOOLS, ResponderInputSchema, toFinalAnswer, TURN_KEY } from './tools';
+import { AGENT_TOOLS, ResponderInputSchema, toFinalAnswer, TURN_KEY } from './tools';
 import { TurnState, type TurnDeps } from './turn';
 
 type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
@@ -34,7 +34,7 @@ export interface LlmResponderOptions {
   readonly providerOptions?: Record<string, Record<string, string>>;
 }
 
-/** Abaixo disso, sem outra ação, o agent pede ajuda a um analista (Anexo A). */
+/** Abaixo disso, sem outra ação, o agent pede ajuda a um analista. */
 export const LOW_CONFIDENCE = 0.35;
 
 /**
@@ -59,11 +59,11 @@ export class LlmResponder implements AgentResponder {
     this.toolChoice = opts.toolChoice ?? 'required';
     this.providerOptions = opts.providerOptions;
     this.agent = new Agent({
-      id: 'nexo-assist',
-      name: 'Nexo Assist',
+      id: 'deskmate',
+      name: 'Deskmate',
       instructions: ({ requestContext }) => buildInstructions(requestContext.get(TURN_KEY as never) as TurnState),
       model: opts.model,
-      tools: NEXO_TOOLS,
+      tools: AGENT_TOOLS,
     });
   }
 
@@ -175,7 +175,7 @@ export class LlmResponder implements AgentResponder {
     if (turn.draft) blocks.push({ type: 'ticket_draft', draft: turn.draft });
 
     const options: QuickReply[] = final.options.map((label) => ({ label }));
-    // Regra: chamado vencido → oferecer analista (Anexo A), mesmo que o modelo esqueça.
+    // Regra: chamado vencido → oferecer analista, mesmo que o modelo esqueça.
     const overdue = shown.some((t) => t.sla.overdue);
     if (overdue && !turn.handoff && !options.some((o) => /analista/i.test(o.label))) {
       options.push({ label: 'Falar com um analista' });

@@ -1,7 +1,7 @@
 import type { Impact, Priority, TicketType } from './types';
 
 /**
- * Classificação de prioridade (Anexo A): combina impacto (quantas pessoas) e urgência
+ * Classificação de prioridade: combina impacto (quantas pessoas) e urgência
  * (compromisso em risco). É determinística de propósito: o LLM extrai os fatos da
  * conversa, e esta função decide. Assim a regra é testável, barata e explicável.
  */

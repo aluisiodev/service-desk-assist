@@ -1,10 +1,10 @@
-import type { HandoffReason, SupportGroup } from '@nexo/domain';
+import type { HandoffReason, SupportGroup } from '@deskmate/domain';
 import type { ChatMessage, DraftView } from '../src/lib/chat';
 import type { TurnDeps } from '../src/server/agent/llm/turn';
 import type { AgentResponder } from '../src/server/agent/types';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationService } from '../src/server/conversations/service';
-import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
+import { LAURA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
 
 /**
  * Evals das decisões do agent: cada caso é uma conversa com o resultado esperado
@@ -52,7 +52,7 @@ export interface Check {
 export interface EvalCase {
   readonly id: string;
   readonly title: string;
-  /** Regra do Anexo A (ou do PRD) que o caso verifica. */
+  /** Regra de atendimento que o caso verifica. */
   readonly rule: string;
   readonly user?: SessionUser;
   readonly turns: readonly string[];
@@ -71,7 +71,7 @@ export type ResponderFactory = (deps: TurnDeps) => AgentResponder;
 
 /** Conversa o caso do começo ao fim, num ambiente novo (bancos temporários). */
 export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Promise<CaseResult> {
-  const user = c.user ?? ANA;
+  const user = c.user ?? LAURA;
   const repo = await createConversationRepo();
   const sd = await createServiceDesk();
   const drafts = draftsFor(repo);

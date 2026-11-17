@@ -3,19 +3,24 @@ import { allowedActions, compareQueueItems, matchesFilter, queueBadge, type Queu
 import type { AgentReply, AgentResponder } from '@/server/agent/types';
 import { ConsoleService } from '@/server/console/service';
 import { ConversationService } from '@/server/conversations/service';
-import { ANA, createConversationRepo, createServiceDesk, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
+import { LAURA, createConversationRepo, createServiceDesk, draftsFor, CAMILA, NOW, GUSTAVO } from './helpers';
 
 /**
- * Console do analista (Telas 4 e 5): rótulos e filtros da fila (funções puras) e o
+ * Console do analista : rótulos e filtros da fila (funções puras) e o
  * serviço contra o banco e o service desk reais.
  */
 
-const RAFAEL_VIEW = { id: RAFAEL.employeeId, group: RAFAEL.supportGroup };
-const JULIANA_VIEW = { id: JULIANA.employeeId, group: JULIANA.supportGroup };
+const RAFAEL_VIEW = { id: GUSTAVO.employeeId, group: GUSTAVO.supportGroup };
+const JULIANA_VIEW = { id: CAMILA.employeeId, group: CAMILA.supportGroup };
 
 const item = (over: Partial<QueueItem> = {}): QueueItem => ({
   id: 'c_1',
-  employee: { id: 'emp-ana', name: 'Ana Souza', email: 'ana.souza@nexo.com.br', department: 'Financeiro' },
+  employee: {
+    id: 'emp-laura',
+    name: 'Laura Martins',
+    email: 'laura.martins@empresa.example',
+    department: 'Financeiro',
+  },
   status: 'agent',
   assignedAnalystId: null,
   assignedAnalystName: null,
@@ -41,7 +46,7 @@ const handoff = (over: Partial<NonNullable<QueueItem['handoff']>> = {}): NonNull
   ...over,
 });
 
-describe('fila: rótulos de status (como no protótipo)', () => {
+describe('fila: rótulos de status', () => {
   it('transferida, agent pediu ajuda com a confiança, caso crítico', () => {
     expect(queueBadge(item({ status: 'waiting_analyst', handoff: handoff() }), RAFAEL_VIEW).label).toBe('Transferida');
     expect(
@@ -58,19 +63,19 @@ describe('fila: rótulos de status (como no protótipo)', () => {
   it('com você / com outro analista, com o agent e encerradas', () => {
     const withRafael = item({
       status: 'with_analyst',
-      assignedAnalystId: 'ana-rafael',
-      assignedAnalystName: 'Rafael Lima',
+      assignedAnalystId: 'laura-gustavo',
+      assignedAnalystName: 'Gustavo Reis',
     });
     expect(queueBadge(withRafael, RAFAEL_VIEW).label).toBe('Com você');
-    expect(queueBadge(withRafael, JULIANA_VIEW).label).toBe('Com Rafael Lima');
+    expect(queueBadge(withRafael, JULIANA_VIEW).label).toBe('Com Gustavo Reis');
     expect(queueBadge(item(), RAFAEL_VIEW).label).toBe('Com o agent');
     expect(queueBadge(item({ status: 'closed', closedBy: 'employee' }), RAFAEL_VIEW).label).toBe(
       'Resolvida pelo agent',
     );
     expect(
-      queueBadge(item({ status: 'closed', closedBy: 'analyst', assignedAnalystName: 'Juliana Costa' }), RAFAEL_VIEW)
+      queueBadge(item({ status: 'closed', closedBy: 'analyst', assignedAnalystName: 'Camila Duarte' }), RAFAEL_VIEW)
         .label,
-    ).toBe('Encerrada por Juliana Costa');
+    ).toBe('Encerrada por Camila Duarte');
   });
 });
 
@@ -80,8 +85,8 @@ describe('fila: filtros, ordem e ações permitidas', () => {
   const mine = item({
     id: 'm',
     status: 'with_analyst',
-    assignedAnalystId: 'ana-rafael',
-    assignedAnalystName: 'Rafael',
+    assignedAnalystId: 'laura-gustavo',
+    assignedAnalystName: 'Gustavo',
   });
   const agent = item({ id: 'a' });
 
@@ -149,16 +154,16 @@ describe('ConsoleService', () => {
         reason: 'low_confidence',
         group: 'N1',
         confidence: 0.41,
-        summary: 'Ana relata lentidão; o agent não teve segurança para decidir.',
-        ticketId: 'INC-20311',
+        summary: 'Laura relata lentidão; o agent não teve segurança para decidir.',
+        ticketId: 'INC-40311',
       },
     };
-    await conversations.sendEmployeeMessage(ANA, 'Meu notebook está estranho');
-    return (await conversations.getOrStart(ANA)).id;
+    await conversations.sendEmployeeMessage(LAURA, 'Meu notebook está estranho');
+    return (await conversations.getOrStart(LAURA)).id;
   };
 
   it('a fila traz a transferência com motivo, confiança, prazo e chamado; conversa vazia fica de fora', async () => {
-    await conversations.getOrStart(ANA); // abriu a tela e não escreveu nada
+    await conversations.getOrStart(LAURA); // abriu a tela e não escreveu nada
     expect((await consoleService.queue()).items).toHaveLength(0);
 
     const id = await transferAna();
@@ -166,8 +171,8 @@ describe('ConsoleService', () => {
     expect(entry).toMatchObject({
       id,
       status: 'waiting_analyst',
-      employee: { name: 'Ana Souza', department: 'Financeiro' },
-      handoff: { reason: 'low_confidence', group: 'N1', confidence: 0.41, ticketId: 'INC-20311' },
+      employee: { name: 'Laura Martins', department: 'Financeiro' },
+      handoff: { reason: 'low_confidence', group: 'N1', confidence: 0.41, ticketId: 'INC-40311' },
     });
     // 2 horas úteis a partir das 10:00 de terça.
     expect(entry!.handoff!.dueAt).toBe(new Date('2026-10-27T12:00:00-03:00').toISOString());
@@ -176,40 +181,40 @@ describe('ConsoleService', () => {
   it('assumir, responder, devolver ao agent e encerrar, com avisos na conversa', async () => {
     const id = await transferAna();
 
-    const assumed = await consoleService.act(JULIANA, id, 'assume');
-    expect(assumed.conversation).toMatchObject({ status: 'with_analyst', assignedAnalystName: 'Juliana Costa' });
-    expect(assumed.messages.at(-1)?.text).toMatch(/Juliana Costa assumiu · agent pausado/);
+    const assumed = await consoleService.act(CAMILA, id, 'assume');
+    expect(assumed.conversation).toMatchObject({ status: 'with_analyst', assignedAnalystName: 'Camila Duarte' });
+    expect(assumed.messages.at(-1)?.text).toMatch(/Camila Duarte assumiu · agent pausado/);
 
-    await expect(consoleService.reply(RAFAEL, id, 'Oi')).rejects.toMatchObject({ code: 'not_assigned' });
-    const reply = await consoleService.reply(JULIANA, id, 'Oi, Ana! Vou olhar o INC-20311.');
-    expect(reply).toMatchObject({ role: 'analyst', authorName: 'Juliana Costa' });
+    await expect(consoleService.reply(GUSTAVO, id, 'Oi')).rejects.toMatchObject({ code: 'not_assigned' });
+    const reply = await consoleService.reply(CAMILA, id, 'Oi, Laura! Vou olhar o INC-40311.');
+    expect(reply).toMatchObject({ role: 'analyst', authorName: 'Camila Duarte' });
 
-    const returned = await consoleService.act(JULIANA, id, 'return');
+    const returned = await consoleService.act(CAMILA, id, 'return');
     expect(returned.conversation.status).toBe('agent');
-    expect(returned.messages.at(-1)?.text).toMatch(/devolveu a conversa ao Nexo Assist/);
+    expect(returned.messages.at(-1)?.text).toMatch(/devolveu a conversa ao Deskmate/);
 
-    const closed = await consoleService.act(RAFAEL, id, 'close');
+    const closed = await consoleService.act(GUSTAVO, id, 'close');
     expect(closed.conversation).toMatchObject({
       status: 'closed',
       closedBy: 'analyst',
-      assignedAnalystName: 'Rafael Lima',
+      assignedAnalystName: 'Gustavo Reis',
     });
-    expect(queueBadge(closed.conversation, RAFAEL_VIEW).label).toBe('Encerrada por Rafael Lima');
+    expect(queueBadge(closed.conversation, RAFAEL_VIEW).label).toBe('Encerrada por Gustavo Reis');
   });
 
   it('dois analistas: o segundo a assumir recebe erro e nada muda', async () => {
     const id = await transferAna();
-    await consoleService.act(RAFAEL, id, 'assume');
-    await expect(consoleService.act(JULIANA, id, 'assume')).rejects.toMatchObject({ code: 'not_assigned' });
-    expect((await consoleService.snapshot(id)).conversation.assignedAnalystId).toBe(RAFAEL.employeeId);
+    await consoleService.act(GUSTAVO, id, 'assume');
+    await expect(consoleService.act(CAMILA, id, 'assume')).rejects.toMatchObject({ code: 'not_assigned' });
+    expect((await consoleService.snapshot(id)).conversation.assignedAnalystId).toBe(GUSTAVO.employeeId);
   });
 
   it('painel lateral: o analista vê os chamados do funcionário, abertos primeiro', async () => {
     const id = await transferAna();
-    const { tickets } = await consoleService.tickets(RAFAEL, id);
+    const { tickets } = await consoleService.tickets(GUSTAVO, id);
     const ids = tickets.map((t) => t.id);
-    expect(ids).toEqual(expect.arrayContaining(['INC-20311', 'INC-20298', 'REQ-10442']));
-    expect(tickets.find((t) => t.id === 'INC-20311')?.overdue).toBe(true);
+    expect(ids).toEqual(expect.arrayContaining(['INC-40311', 'INC-40298', 'REQ-30442']));
+    expect(tickets.find((t) => t.id === 'INC-40311')?.overdue).toBe(true);
     const firstClosed = tickets.findIndex((t) => t.status === 'resolvido' || t.status === 'fechado');
     if (firstClosed >= 0) {
       expect(tickets.slice(firstClosed).every((t) => t.status === 'resolvido' || t.status === 'fechado')).toBe(true);

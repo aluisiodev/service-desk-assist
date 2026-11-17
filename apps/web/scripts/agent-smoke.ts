@@ -5,15 +5,15 @@
  *   npm run agent:smoke -- groq    → testa só um provedor
  *
  * Roda o service desk em memória (dados de exemplo, sem tocar nos seus bancos) e
- * conversa como a Ana em alguns cenários do PRD. Mostra, para cada resposta, quem
+ * conversa como a Laura em alguns cenários principais. Mostra, para cada resposta, quem
  * respondeu, as ações, a decisão, o tempo e os tokens. As chaves nunca são exibidas.
  */
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createApp, openDatabase, seed } from '@nexo/service-desk';
-import { createServiceDeskClient } from '@nexo/service-desk-client';
+import { createApp, openDatabase, seed } from '@deskmate/service-desk';
+import { createServiceDeskClient } from '@deskmate/service-desk-client';
 import type { ChatMessage } from '../src/lib/chat';
 import { LlmResponder } from '../src/server/agent/llm/llm-responder';
 import type { ServiceDeskAccess } from '../src/server/agent/types';
@@ -27,10 +27,10 @@ import { DraftService } from '../src/server/drafts/service';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 
-const ANA: SessionUser = {
-  employeeId: 'emp-ana',
-  name: 'Ana Souza',
-  email: 'ana.souza@nexo.com.br',
+const LAURA: SessionUser = {
+  employeeId: 'emp-laura',
+  name: 'Laura Martins',
+  email: 'laura.martins@empresa.example',
   department: 'Financeiro',
   role: 'employee',
   supportGroup: null,
@@ -56,9 +56,9 @@ type Provider = keyof typeof PROVIDERS;
 
 const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = [
   { title: 'Dúvida respondida pela central de ajuda', turns: ['Qual o horário de atendimento do service desk?'] },
-  { title: 'Consulta de chamado sem número (Tela 3)', turns: ['Qual o status do meu chamado?'] },
+  { title: 'Consulta de chamado sem número', turns: ['Qual o status do meu chamado?'] },
   {
-    title: 'Abertura de chamado com confirmação (Tela 2)',
+    title: 'Abertura de chamado com confirmação',
     turns: [
       'Meu notebook não conecta na VPN desde ontem. Aparece o erro 809.',
       'Só eu. Tenho reunião com um cliente às 14h e preciso da VPN funcionando.',
@@ -69,7 +69,7 @@ const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = 
 ];
 
 async function buildService(provider: Provider) {
-  const dir = mkdtempSync(join(tmpdir(), 'nexo-smoke-'));
+  const dir = mkdtempSync(join(tmpdir(), 'deskmate-smoke-'));
   const sdDb = await openDatabase(`file:${join(dir, 'sd.db')}`);
   await seed(sdDb, new Date());
   const apiKey = 'smoke-test-key-0123456789';
@@ -118,10 +118,10 @@ function show(m: ChatMessage) {
     return;
   }
   printed.add(m.id);
-  if (m.role === 'employee') return console.log(`\n  👤 Ana: ${m.text}`);
+  if (m.role === 'employee') return console.log(`\n  👤 Laura: ${m.text}`);
   if (m.role === 'system') return console.log(`  ⚙  ${m.text}`);
   const t = m.trace;
-  console.log(`  🤖 Nexo Assist: ${m.text.replace(/\n+/g, ' ')}`);
+  console.log(`  🤖 Deskmate: ${m.text.replace(/\n+/g, ' ')}`);
   if (t) {
     for (const s of t.steps)
       console.log(`     ${s.status === 'error' ? '✗' : '✓'} ${s.label}${s.detail ? ` — ${s.detail}` : ''}`);
@@ -159,22 +159,22 @@ async function run(provider: Provider) {
   let failed = 0;
   for (const scenario of SCENARIOS) {
     console.log(`\n▶ ${scenario.title}`);
-    await service.startNew(ANA);
+    await service.startNew(LAURA);
     for (const text of scenario.turns) {
-      const { messages } = await service.sendEmployeeMessage(ANA, text);
+      const { messages } = await service.sendEmployeeMessage(LAURA, text);
       messages.forEach(show);
       const reply = messages.filter((m) => m.role === 'agent').at(-1);
       if (reply?.trace?.intent === 'erro') failed++;
       else ok++;
     }
     if (scenario.confirmDraft) {
-      const snapshot = await service.snapshotFor(ANA);
+      const snapshot = await service.snapshotFor(LAURA);
       const draft = snapshot.messages
         .flatMap((m) => m.blocks)
         .find((b) => b.type === 'ticket_draft' && b.draft.status === 'pending');
       if (draft?.type === 'ticket_draft') {
-        console.log(`\n  👤 Ana clica em Confirmar (${draft.draft.id})`);
-        (await service.confirmDraft(ANA, draft.draft.id)).messages.filter((m) => m.role !== 'employee').forEach(show);
+        console.log(`\n  👤 Laura clica em Confirmar (${draft.draft.id})`);
+        (await service.confirmDraft(LAURA, draft.draft.id)).messages.filter((m) => m.role !== 'employee').forEach(show);
       } else {
         console.log('  (o agent não montou rascunho neste cenário)');
       }

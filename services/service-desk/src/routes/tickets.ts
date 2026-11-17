@@ -6,7 +6,7 @@ import {
   ReopenTicketInputSchema,
   TicketListFilterSchema,
   TransferTicketInputSchema,
-} from '@nexo/domain';
+} from '@deskmate/domain';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv, ChaosOptions } from '../context';

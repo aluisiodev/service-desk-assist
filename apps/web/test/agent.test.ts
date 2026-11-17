@@ -6,7 +6,7 @@ import { LlmResponder, salvageFinalAnswer } from '@/server/agent/llm/llm-respond
 import { RoutedResponder } from '@/server/agent/routed-responder';
 import type { AgentResponder } from '@/server/agent/types';
 import { ConversationService, type SendEvent } from '@/server/conversations/service';
-import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
+import { LAURA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
 import { scriptedModel, type ScriptStep } from './scripted-model';
 
 /**
@@ -49,7 +49,7 @@ const block = <T extends MessageBlock['type']>(m: ChatMessage, type: T) =>
   m.blocks.find((b): b is Extract<MessageBlock, { type: T }> => b.type === type);
 const labels = (m: ChatMessage) => m.trace?.steps.map((s) => s.label) ?? [];
 
-describe('agent com IA (Tela 2: abertura de chamado)', () => {
+describe('agent com IA (abertura de chamado)', () => {
   it('consulta, pergunta quem é afetado, monta o rascunho com prioridade do código e só cria após confirmar', async () => {
     const { service, sd } = await setup({
       primary: [
@@ -95,7 +95,7 @@ describe('agent com IA (Tela 2: abertura de chamado)', () => {
     // 1º turno
     const events: SendEvent[] = [];
     const first = await service.sendEmployeeMessage(
-      ANA,
+      LAURA,
       'Meu notebook não conecta na VPN desde ontem. Erro 809.',
       (e) => events.push(e),
     );
@@ -107,25 +107,25 @@ describe('agent com IA (Tela 2: abertura de chamado)', () => {
     expect(events.map((e) => e.type)).toEqual(['message', 'step', 'step']);
 
     // 2º turno
-    const second = await service.sendEmployeeMessage(ANA, 'Só eu. Tenho reunião com cliente às 14h.');
+    const second = await service.sendEmployeeMessage(LAURA, 'Só eu. Tenho reunião com cliente às 14h.');
     const r2 = agentReply(second.messages);
     expect(labels(r2)).toEqual(['classificou a prioridade', 'consultou o SLA', 'montou o rascunho']);
     const draft = block(r2, 'ticket_draft')!.draft;
-    expect(draft).toMatchObject({ id: 'D-381', kind: 'create', status: 'pending' });
+    expect(draft).toMatchObject({ id: 'D-581', kind: 'create', status: 'pending' });
     if (draft.kind !== 'create') throw new Error('esperado rascunho de criação');
     expect(draft.data).toMatchObject({ priority: 'alta', dueAt: new Date('2026-10-27T14:00:00-03:00').toISOString() });
 
     // Nada foi criado no service desk ainda.
-    expect((await sd.client.forActor('emp-ana').listTickets()).map((t) => t.id)).not.toContain('INC-20517');
+    expect((await sd.client.forActor('emp-laura').listTickets()).map((t) => t.id)).not.toContain('INC-40517');
 
     // Confirmar: o código cria, com o número do rascunho como chave de idempotência.
-    const confirmed = await service.confirmDraft(ANA, 'D-381');
+    const confirmed = await service.confirmDraft(LAURA, 'D-581');
     const card = confirmed.messages.find((m) => block(m, 'ticket_draft'));
-    expect(block(card!, 'ticket_draft')!.draft).toMatchObject({ status: 'confirmed', ticketId: 'INC-20517' });
-    expect(agentReply(confirmed.messages).text).toMatch(/abri o INC-20517 com prioridade alta/);
-    expect((await sd.client.forActor('emp-ana').getTicket('INC-20517')).source).toBe('agent');
+    expect(block(card!, 'ticket_draft')!.draft).toMatchObject({ status: 'confirmed', ticketId: 'INC-40517' });
+    expect(agentReply(confirmed.messages).text).toMatch(/abri o INC-40517 com prioridade alta/);
+    expect((await sd.client.forActor('emp-laura').getTicket('INC-40517')).source).toBe('agent');
 
-    await expect(service.confirmDraft(ANA, 'D-381')).rejects.toMatchObject({ code: 'draft_not_pending' });
+    await expect(service.confirmDraft(LAURA, 'D-581')).rejects.toMatchObject({ code: 'draft_not_pending' });
   });
 
   it('confirma por texto ("sim, pode abrir") sem chamar a IA', async () => {
@@ -151,11 +151,11 @@ describe('agent com IA (Tela 2: abertura de chamado)', () => {
         { tools: [answer()] },
       ],
     });
-    await service.sendEmployeeMessage(ANA, 'Preciso do Power BI instalado');
+    await service.sendEmployeeMessage(LAURA, 'Preciso do Power BI instalado');
     const before = primary.prompts.length;
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Sim, pode abrir');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Sim, pode abrir');
     expect(primary.prompts.length).toBe(before);
-    expect(agentReply(messages).text).toMatch(/abri o REQ-10461 com prioridade baixa/);
+    expect(agentReply(messages).text).toMatch(/abri o REQ-30461 com prioridade baixa/);
   });
 
   it('caso crítico: depois de confirmar, transfere direto para o N2', async () => {
@@ -181,8 +181,8 @@ describe('agent com IA (Tela 2: abertura de chamado)', () => {
         { tools: [answer()] },
       ],
     });
-    await service.sendEmployeeMessage(ANA, 'O e-mail parou para todo o Financeiro');
-    const { conversation, messages } = await service.confirmDraft(ANA, 'D-381');
+    await service.sendEmployeeMessage(LAURA, 'O e-mail parou para todo o Financeiro');
+    const { conversation, messages } = await service.confirmDraft(LAURA, 'D-581');
     expect(conversation.status).toBe('waiting_analyst');
     expect(messages.at(-1)?.text).toMatch(/Transferida para Suporte N2/);
   });
@@ -209,13 +209,13 @@ describe('regras aplicadas pelo código', () => {
             },
           ],
         },
-        { tools: [answer({ mensagem: 'Você já tem um chamado sobre isso.', mostrar_chamados: ['INC-20311'] })] },
+        { tools: [answer({ mensagem: 'Você já tem um chamado sobre isso.', mostrar_chamados: ['INC-40311'] })] },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Meu notebook continua lento');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Meu notebook continua lento');
     const reply = agentReply(messages);
     expect(block(reply, 'ticket_draft')).toBeUndefined();
-    expect(block(reply, 'ticket_card')!.ticket).toMatchObject({ id: 'INC-20311', overdue: true });
+    expect(block(reply, 'ticket_card')!.ticket).toMatchObject({ id: 'INC-40311', overdue: true });
     expect(block(reply, 'quick_replies')!.options.map((o) => o.label)).toContain('Falar com um analista');
     expect(labels(reply)).toEqual(['encontrou um chamado parecido', 'ofereceu um analista']);
   });
@@ -223,14 +223,14 @@ describe('regras aplicadas pelo código', () => {
   it('privacidade: o modelo não consegue mostrar o chamado de outra pessoa', async () => {
     const { service } = await setup({
       primary: [
-        { tools: [{ name: 'consultar_chamado', args: { id: 'INC-20330' } }] },
-        { tools: [answer({ mostrar_chamados: ['INC-20330'] })] },
+        { tools: [{ name: 'consultar_chamado', args: { id: 'INC-40330' } }] },
+        { tools: [answer({ mostrar_chamados: ['INC-40330'] })] },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o status do INC-20330?');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Qual o status do INC-40330?');
     const reply = agentReply(messages);
     expect(reply.blocks).toEqual([]);
-    expect(reply.trace?.steps[0]).toMatchObject({ label: 'procurou o INC-20330', status: 'error' });
+    expect(reply.trace?.steps[0]).toMatchObject({ label: 'procurou o INC-40330', status: 'error' });
   });
 
   it('sem segurança: transfere para um analista com o motivo registrado', async () => {
@@ -239,16 +239,16 @@ describe('regras aplicadas pelo código', () => {
         { tools: [answer({ mensagem: 'Não entendi bem.', confianca: 0.2, entendimento: 'Algo sobre o ponto' })] },
       ],
     });
-    const { conversation, messages } = await service.sendEmployeeMessage(ANA, 'o negócio do sistema travou o lance');
+    const { conversation, messages } = await service.sendEmployeeMessage(LAURA, 'o negócio do sistema travou o lance');
     expect(conversation.status).toBe('waiting_analyst');
     expect(agentReply(messages).text).toMatch(/chamei um analista/);
-    const stored = await service.getOrStart(ANA);
+    const stored = await service.getOrStart(LAURA);
     expect(stored).toMatchObject({ handoffReason: 'low_confidence', handoffConfidence: 0.2 });
   });
 
   it('pedido explícito de analista vai pelas regras, sem gastar IA', async () => {
     const { service, primary } = await setup({ primary: [] });
-    const { conversation } = await service.sendEmployeeMessage(ANA, 'Quero falar com um analista');
+    const { conversation } = await service.sendEmployeeMessage(LAURA, 'Quero falar com um analista');
     expect(conversation.status).toBe('waiting_analyst');
     expect(primary.prompts).toHaveLength(0);
   });
@@ -260,7 +260,7 @@ describe('plano B', () => {
       primary: [{ error: new Error('limite de uso') }],
       backup: [{ tools: [answer({ mensagem: 'Respondido pela reserva.' })] }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Como configuro o e-mail no celular?');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Como configuro o e-mail no celular?');
     const reply = agentReply(messages);
     expect(reply.text).toBe('Respondido pela reserva.');
     expect(reply.trace?.engine).toBe('IA reserva');
@@ -275,7 +275,7 @@ describe('plano B', () => {
       primary: [{ error: new Error('fora do ar') }],
       backup: [{ error: new Error('fora do ar') }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o horário do service desk?');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Qual o horário do service desk?');
     const reply = agentReply(messages);
     expect(reply.trace?.engine).toBe('regras do service desk (sem IA)');
     expect(block(reply, 'article')).toMatchObject({ id: 'kb-horario' });
@@ -292,14 +292,14 @@ describe('plano B', () => {
       intencao: 'consultar_chamado',
       mensagem: 'Você tem três chamados abertos. Qual deles quer consultar?',
       mostrar_artigo: null,
-      mostrar_chamados: ['INC-20298', 'REQ-10442', 'INC-20311'],
+      mostrar_chamados: ['INC-40298', 'REQ-30442', 'INC-40311'],
       motivo: 'Sem número, listo os chamados e peço para escolher.',
       opcoes: null,
     });
     const { service } = await setup({
       primary: [{ tools: [{ name: 'consultar_chamados', args: {} }] }, { text: `Encontrei seus chamados. ${json}` }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o status do meu chamado?');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Qual o status do meu chamado?');
     const reply = agentReply(messages);
     expect(reply.text).toBe('Você tem três chamados abertos. Qual deles quer consultar?');
     expect(reply.trace).toMatchObject({ intent: 'consultar_chamado', confidence: 0.99 });
@@ -317,7 +317,7 @@ describe('plano B', () => {
     const { service } = await setup({
       primary: [{ tools: [{ name: 'buscar_central_ajuda', args: { consulta: 'vpn erro 809' } }] }, { text }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Minha VPN dá erro 809.');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Minha VPN dá erro 809.');
     const reply = agentReply(messages);
     expect(reply.text).toBe('Reinstale o cliente de VPN pelo portal de softwares e reinicie o notebook.');
     expect(reply.text).not.toMatch(/confian/);
@@ -327,7 +327,7 @@ describe('plano B', () => {
 
   it('texto sem decisão registrada nunca chega ao funcionário: a cadeia passa para o próximo', async () => {
     const { service } = await setup({ primary: [{ text: 'Olá! Como posso ajudar?' }] });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o horário do service desk?');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Qual o horário do service desk?');
     const reply = agentReply(messages);
     expect(reply.text).not.toBe('Olá! Como posso ajudar?');
     expect(reply.trace?.engine).toBe('regras do service desk (sem IA)');
@@ -351,7 +351,7 @@ describe('plano B', () => {
         { tools: [answer({ mensagem: 'Deu certo na segunda.' })] },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Quanto vou receber de vale-refeição?');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Quanto vou receber de vale-refeição?');
     const reply = agentReply(messages);
     expect(reply.text).toBe('Deu certo na segunda.');
     expect(reply.trace?.engine).toBe('IA principal');
@@ -362,7 +362,7 @@ describe('plano B', () => {
     const { service } = await setup({
       primary: [{ text: 'Olá! Como posso ajudar?' }, { tools: [answer({ mensagem: 'Agora com decisão.' })] }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'oi');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'oi');
     const reply = agentReply(messages);
     expect(reply.text).toBe('Agora com decisão.');
     expect(reply.trace).toMatchObject({ engine: 'IA principal', intent: 'teste' });
@@ -390,20 +390,20 @@ describe('plano B', () => {
         { tools: [draftArgs('VPN com erro 809 (de novo)')] },
         { text: 'Preparei o rascunho, confirme.' },
       ],
-      backup: [{ tools: [answer({ mensagem: 'Seu rascunho D-381 continua aguardando confirmação.' })] }],
+      backup: [{ tools: [answer({ mensagem: 'Seu rascunho D-581 continua aguardando confirmação.' })] }],
     });
-    await service.sendEmployeeMessage(ANA, 'Minha VPN dá erro 809.');
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Só eu.');
+    await service.sendEmployeeMessage(LAURA, 'Minha VPN dá erro 809.');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Só eu.');
 
     const reply = agentReply(messages);
     expect(reply.trace?.engine).toBe('IA reserva');
     expect(block(reply, 'ticket_draft')).toBeUndefined();
-    expect((await drafts.drafts.findById('D-382'))?.view.status).toBe('cancelled');
-    expect((await drafts.drafts.findById('D-381'))?.view.status).toBe('pending');
-    // O card do D-381 no chat volta a ter os botões.
-    const snapshot = await service.snapshotFor(ANA);
+    expect((await drafts.drafts.findById('D-582'))?.view.status).toBe('cancelled');
+    expect((await drafts.drafts.findById('D-581'))?.view.status).toBe('pending');
+    // O card do D-581 no chat volta a ter os botões.
+    const snapshot = await service.snapshotFor(LAURA);
     const cards = snapshot.messages.flatMap((m) => m.blocks).filter((b) => b.type === 'ticket_draft');
-    expect(cards.map((b) => [b.draft.id, b.draft.status])).toEqual([['D-381', 'pending']]);
+    expect(cards.map((b) => [b.draft.id, b.draft.status])).toEqual([['D-581', 'pending']]);
   });
 
   it('erro do provedor depois de montar um rascunho também desfaz o rascunho', async () => {
@@ -429,10 +429,10 @@ describe('plano B', () => {
         { error: new Error('Parsing failed') },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Minha VPN dá erro 809.');
+    const { messages } = await service.sendEmployeeMessage(LAURA, 'Minha VPN dá erro 809.');
     expect(agentReply(messages).trace?.engine).toBe('regras do service desk (sem IA)');
-    expect((await drafts.drafts.findById('D-381'))?.view.status).toBe('cancelled');
-    const { conversation } = await service.snapshotFor(ANA);
+    expect((await drafts.drafts.findById('D-581'))?.view.status).toBe('cancelled');
+    const { conversation } = await service.snapshotFor(LAURA);
     expect(await drafts.drafts.findPending(conversation.id)).toBeNull();
   });
 });

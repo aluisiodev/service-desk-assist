@@ -13,7 +13,7 @@ import {
   type TicketListFilter,
   type TicketView,
   type TransferTicketInput,
-} from '@nexo/domain';
+} from '@deskmate/domain';
 import type { z } from 'zod';
 import type { Actor, Repositories } from '../context';
 import { conflict, forbidden, notFound } from '../errors';
@@ -21,7 +21,7 @@ import type { EventActor, TicketChanges } from '../repositories/tickets';
 
 /**
  * Casos de uso do serviço de chamados. Cada função recebe o contexto (repositórios,
- * relógio, ator) e aplica as regras do Anexo A que pertencem ao sistema de chamados:
+ * relógio, ator) e aplica as regras de atendimento que pertencem ao sistema de chamados:
  * privacidade, duplicidade, reabertura e prazos. As rotas HTTP só traduzem entrada/saída.
  */
 export interface UseCaseContext {

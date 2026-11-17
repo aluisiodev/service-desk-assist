@@ -1,5 +1,5 @@
-import { handoffDueAt, isOpenStatus, MAX_EMPLOYEE_MESSAGES_PER_SESSION } from '@nexo/domain';
-import type { ServiceDeskClient } from '@nexo/service-desk-client';
+import { handoffDueAt, isOpenStatus, MAX_EMPLOYEE_MESSAGES_PER_SESSION } from '@deskmate/domain';
+import type { ServiceDeskClient } from '@deskmate/service-desk-client';
 import type { ChatMessage } from '../../lib/chat';
 import {
   compareQueueItems,

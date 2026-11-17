@@ -5,12 +5,12 @@ import {
   HandoffReasonSchema,
   SupportGroupSchema,
   type SupportGroup,
-} from '@nexo/domain';
+} from '@deskmate/domain';
 import { z } from 'zod';
 import { ChatMessageSchema, TicketSummarySchema } from './chat';
 
 /**
- * Contrato do console do analista (Telas 4 e 5), compartilhado entre servidor e
+ * Contrato do console do analista, compartilhado entre servidor e
  * navegador. Os rótulos da fila são derivados aqui, por funções puras e testadas.
  */
 

@@ -1,4 +1,4 @@
-import type { Priority, TicketStatus } from '@nexo/domain';
+import type { Priority, TicketStatus } from '@deskmate/domain';
 
 const TZ = 'America/Sao_Paulo';
 
@@ -34,7 +34,7 @@ export const initials = (name: string): string =>
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('');
 
-/** Cor do ponto de status (mesmas cores do protótipo). */
+/** Cor do ponto de status. */
 export const TICKET_STATUS_DOT: Record<TicketStatus, string> = {
   aguardando_analista: 'bg-warning',
   em_andamento: 'bg-primary',

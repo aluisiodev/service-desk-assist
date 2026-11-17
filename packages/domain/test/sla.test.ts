@@ -8,7 +8,7 @@ describe('computeDueAt', () => {
     expect(computeDueAt('critica', sp('2026-10-31T23:00:00'))).toEqual(sp('2026-11-01T00:00:00'));
   });
 
-  it('alta: 4 horas úteis (exemplo do protótipo: 09:43 → 13:43)', () => {
+  it('alta: 4 horas úteis (09:43 → 13:43)', () => {
     expect(computeDueAt('alta', sp('2026-10-27T09:43:00'))).toEqual(sp('2026-10-27T13:43:00'));
   });
 
@@ -20,7 +20,7 @@ describe('computeDueAt', () => {
 describe('computeSla', () => {
   const base = { priority: 'media' as const, slaReferenceAt: sp('2026-10-16T14:20:00').toISOString() };
 
-  it('marca como vencido quando passa do prazo (INC-20311 do protótipo)', () => {
+  it('marca como vencido quando passa do prazo (INC-40311 dos dados de exemplo)', () => {
     const sla = computeSla({ ...base, status: 'aguardando_analista' }, sp('2026-10-27T10:00:00'));
     expect(sla.overdue).toBe(true);
     expect(sla.target).toBe('3 dias úteis');

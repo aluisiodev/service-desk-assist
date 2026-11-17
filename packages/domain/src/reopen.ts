@@ -1,6 +1,6 @@
 import type { Ticket } from './types';
 
-/** Chamados resolvidos há até 7 dias podem ser reabertos (Anexo A). */
+/** Chamados resolvidos há até 7 dias podem ser reabertos. */
 export const REOPEN_WINDOW_DAYS = 7;
 
 export function canReopen(ticket: Pick<Ticket, 'status' | 'resolvedAt'>, now: Date): boolean {

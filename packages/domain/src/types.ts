@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Vocabulário do service desk (Anexo A do PRD).
+ * Vocabulário do service desk.
  * Os valores internos são estáveis e sem acento; os rótulos ficam nos mapas *_LABELS.
  */
 

@@ -11,8 +11,8 @@ import {
   type ConversationAction,
   type TicketView,
   type TransitionErrorCode,
-} from '@nexo/domain';
-import { ServiceDeskError } from '@nexo/service-desk-client';
+} from '@deskmate/domain';
+import { ServiceDeskError } from '@deskmate/service-desk-client';
 import type {
   AgentTrace,
   ChatActionResult,
@@ -61,7 +61,7 @@ export interface ConversationServiceDeps {
 /** Eventos de progresso de uma mensagem (para o streaming na rota). */
 export type SendEvent = { readonly type: 'message'; readonly message: ChatMessage } | Parameters<AgentEmitter>[0];
 
-const AGENT_NAME = 'Nexo Assist';
+const AGENT_NAME = 'Deskmate';
 const RULES_ENGINE = 'regras do service desk (sem IA)';
 const HISTORY_LIMIT = 16;
 
@@ -379,7 +379,7 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'return_to_agent', analystId: analyst.employeeId },
-      `${analyst.name} devolveu a conversa ao Nexo Assist · ${hhmm(this.clock())}`,
+      `${analyst.name} devolveu a conversa ao Deskmate · ${hhmm(this.clock())}`,
       { assignedAnalystName: null },
     );
   }
@@ -528,7 +528,7 @@ export class ConversationService {
       ),
     );
 
-    // Anexo A: caso crítico vai direto para um analista.
+    // Regra: caso crítico vai direto para um analista.
     if (draft.view.kind === 'create' && ticket.priority === 'critica') {
       const result = await this.handoff(await this.mustFind(conversation.id), {
         reason: 'critical',
@@ -548,7 +548,7 @@ export class ConversationService {
       intent,
       understood,
       confidence: 1,
-      reasoning: 'Ação explícita do funcionário: o código grava no service desk só depois da confirmação (Anexo A).',
+      reasoning: 'Ação explícita do funcionário: o código grava no service desk só depois da confirmação.',
       steps,
     };
   }

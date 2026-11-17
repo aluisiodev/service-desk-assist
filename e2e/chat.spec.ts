@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { ANA, freshChat, login, send } from './helpers';
+import { LAURA, freshChat, login, send } from './helpers';
 
-test.describe('chat do funcionário (Telas 2 e 3, modo básico)', () => {
+test.describe('chat do funcionário (modo básico)', () => {
   test.beforeEach(async ({ page }) => {
-    await login(page, ANA);
+    await login(page, LAURA);
     await freshChat(page);
   });
 
@@ -12,7 +12,7 @@ test.describe('chat do funcionário (Telas 2 e 3, modo básico)', () => {
 
     const list = page.getByRole('list', { name: 'Seus chamados' });
     await expect(list).toBeVisible();
-    await expect(list.getByText('INC-20311')).toBeVisible();
+    await expect(list.getByText('INC-40311')).toBeVisible();
     await expect(list.getByText('Prazo vencido')).toBeVisible();
 
     await page.getByRole('button', { name: 'por quê?' }).last().click();
@@ -27,15 +27,15 @@ test.describe('chat do funcionário (Telas 2 e 3, modo básico)', () => {
       .getByRole('list', { name: 'Seus chamados' })
       .getByText('Notebook lento após atualização do Windows')
       .click();
-    const card = page.getByRole('article', { name: 'Chamado INC-20311' });
+    const card = page.getByRole('article', { name: 'Chamado INC-40311' });
     await expect(card).toBeVisible();
     await expect(card.getByText('prazo vencido')).toBeVisible();
   });
 
   test('privacidade: chamado de outra pessoa aparece como "não encontrado"', async ({ page }) => {
-    // INC-20330 existe, mas é do Bruno: a Ana recebe a mesma resposta de um número inexistente.
-    await send(page, 'Qual o status do INC-20330?');
-    await expect(page.getByText('Não encontrei o INC-20330 entre os seus chamados')).toBeVisible();
+    // INC-40330 existe, mas é do Marcos: a Laura recebe a mesma resposta de um número inexistente.
+    await send(page, 'Qual o status do INC-40330?');
+    await expect(page.getByText('Não encontrei o INC-40330 entre os seus chamados')).toBeVisible();
   });
 
   test('a conversa sobrevive a recarregar a página', async ({ page }) => {
