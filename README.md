@@ -1,6 +1,37 @@
+<div align="center">
+
 # Nexo Assist
 
 Agent de atendimento do service desk de TI da Nexo. O funcionário descreve o problema num chat; o agent consulta os chamados dele, busca na central de ajuda, prepara chamados para ele confirmar e chama um analista quando precisa. O analista acompanha tudo num console, com o motivo de cada decisão do agent.
+
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Mastra](https://img.shields.io/badge/Mastra-agent-111827)
+![Gemini](https://img.shields.io/badge/Gemini-8E75B2?logo=googlegemini&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-F55036)
+![Hono](https://img.shields.io/badge/Hono-E36002?logo=hono&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite_(libSQL)-003B57?logo=sqlite&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
+
+<img src="docs/screenshots/chat.webp" alt="Chat do funcionário: o agent mostra o chamado INC-20311 com prazo vencido e oferece chamar um analista" width="900">
+
+</div>
+
+> Desafio técnico: construir um agent de IA para o service desk de uma empresa fictícia (a Nexo), com um sistema de
+> chamados legado simulado e instável de propósito. Princípio do projeto: **o LLM entende a conversa; o código decide as regras.**
+
+## Telas
+
+| Login | Chat: transferência para um analista |
+|---|---|
+| ![Tela de login do Nexo Assist](docs/screenshots/login.webp) | ![Funcionária pede um analista e a conversa vai para o Suporte N2](docs/screenshots/chat-handoff.webp) |
+
+**Console do analista**, com a fila, a conversa, o resumo da transferência, o registro de decisões do agent ("Decisões") e os chamados da funcionária:
+
+![Console do analista com o registro de decisões aberto](docs/screenshots/console.webp)
+
+<sub>Capturas no modo básico (sem chave de IA). Com a chave do Gemini ou do Groq, o agent com IA assume o mesmo chat.</sub>
 
 ## Como rodar
 
