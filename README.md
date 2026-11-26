@@ -18,8 +18,9 @@ Agent de atendimento do service desk de TI da Nexo. O funcionário descreve o pr
 
 </div>
 
-> Desafio técnico: construir um agent de IA para o service desk de uma empresa fictícia (a Nexo), com um sistema de
+> Projeto que eu construí do zero: um agent de IA para o service desk de uma empresa fictícia (a Nexo), com um sistema de
 > chamados legado simulado e instável de propósito. Princípio do projeto: **o LLM entende a conversa; o código decide as regras.**
+> O Nexo Assist é a primeira versão do [Deskmate](https://github.com/aluisiodev/Deskmate), que estou reescrevendo como open source.
 
 ## Telas
 
