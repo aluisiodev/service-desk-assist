@@ -1,6 +1,7 @@
 import type { Client, InStatement, InValue, Row } from '@libsql/client';
 import {
   OPEN_STATUSES,
+  TICKET_LIST_LIMIT,
   TicketEventSchema,
   TicketSchema,
   type ActorType,
@@ -120,7 +121,7 @@ export class TicketRepository {
       where.push(`status NOT IN (${placeholders(OPEN_STATUSES.length)})`);
       args.push(...OPEN_STATUSES);
     }
-    args.push(params.limit ?? 100);
+    args.push(params.limit ?? TICKET_LIST_LIMIT);
     const rs = await this.db.execute({
       sql: `SELECT ${COLUMNS} FROM tickets ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY updated_at DESC LIMIT ?`,

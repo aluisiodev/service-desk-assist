@@ -33,5 +33,9 @@ e2e/.data/
 e2e/.report/
 e2e/.results/
 
+# Apps Script: id do seu script e login do clasp (use .clasp.json.example como modelo)
+.clasp.json
+.clasprc.json
+
 # Resultados dos evals (gerados por npm run evals)
 apps/web/evals/results/

@@ -1,5 +1,6 @@
 'use server';
 
+import { isServiceAccount } from '@sda/domain';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -41,7 +42,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   } catch {
     return { email: rawEmail, error: 'O service desk está indisponível agora. Tente de novo em instantes.' };
   }
-  if (!employee) {
+  // Conta técnica de integração responde como e-mail inexistente: ninguém entra por ela.
+  if (!employee || isServiceAccount(employee)) {
     return {
       email: rawEmail,
       error: 'Não encontramos esse e-mail corporativo. Confira o endereço ou ligue no ramal 4000.',

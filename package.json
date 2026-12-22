@@ -23,7 +23,7 @@
     "start:service-desk": "npm run start -w @sda/service-desk",
     "db:seed": "npm run db:seed -w @sda/service-desk",
     "db:reset": "npm run db:reset -w @sda/service-desk",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p integrations/google-workspace",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

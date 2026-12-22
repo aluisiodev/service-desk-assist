@@ -117,6 +117,13 @@ export const EmployeeSchema = z.object({
 });
 export type Employee = z.infer<typeof EmployeeSchema>;
 
+/**
+ * Conta técnica da integração com o Google Workspace: tem papel de analista só para LER a
+ * lista de chamados (relatório). Não é uma pessoa, então não entra no app nem abre chamados.
+ */
+export const WORKSPACE_ACTOR_ID = 'svc-workspace';
+export const isServiceAccount = (employee: Pick<Employee, 'id'>): boolean => employee.id.startsWith('svc-');
+
 export const TicketSchema = z.object({
   id: z.string().regex(/^(INC|REQ)-\d+$/),
   type: TicketTypeSchema,
@@ -236,3 +243,5 @@ export type ChangeStatusInput = z.infer<typeof ChangeStatusInputSchema>;
 export const TICKET_LIST_FILTERS = ['open', 'closed', 'all'] as const;
 export const TicketListFilterSchema = z.enum(TICKET_LIST_FILTERS);
 export type TicketListFilter = z.infer<typeof TicketListFilterSchema>;
+/** Máximo de chamados por listagem (sem paginação). Quem lista usa isto para saber se veio tudo. */
+export const TICKET_LIST_LIMIT = 100;

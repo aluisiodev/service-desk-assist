@@ -21,6 +21,12 @@ test.describe('login (Tela 1)', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
+  test('conta técnica da integração não entra no app', async ({ page }) => {
+    await login(page, 'integracao.workspace@example.com');
+    await expect(page.getByText('Não encontramos esse e-mail corporativo')).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
   test('funcionário não acessa o console', async ({ page }) => {
     await login(page, ANA);
     await expect(page).toHaveURL(/\/atendimento$/);

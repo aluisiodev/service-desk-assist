@@ -10,6 +10,7 @@ import { openAppDatabase } from './db/open';
 import { DraftRepository } from './drafts/repository';
 import { DraftService } from './drafts/service';
 import { env } from './env';
+import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
 
@@ -24,6 +25,8 @@ export interface Container {
   readonly responder: AgentResponder;
   /** Mensagens por minuto por funcionário para o assistente (protege a cota de IA). */
   readonly chatRateLimit: RateLimiter;
+  /** Rotas chamadas pelo Google Apps Script (sem sessão de navegador; autenticam por chave). */
+  readonly workspace: WorkspaceApi;
 }
 
 /**
@@ -85,6 +88,11 @@ async function build(): Promise<Container> {
     serviceDeskAccess,
     responder,
     chatRateLimit: new RateLimiter(e.CHAT_RATE_LIMIT_PER_MINUTE),
+    workspace: createWorkspaceApi({
+      integrationKey: e.WORKSPACE_INTEGRATION_KEY,
+      serviceDesk,
+      rateLimit: new RateLimiter(e.WORKSPACE_RATE_LIMIT_PER_MINUTE),
+    }),
   };
 }
 

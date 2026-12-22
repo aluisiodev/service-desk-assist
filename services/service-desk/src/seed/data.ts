@@ -1,3 +1,4 @@
+import { WORKSPACE_ACTOR_ID } from '@sda/domain';
 import type { Article, Employee, Ticket, TicketEventKind, ActorType } from '@sda/domain';
 
 /**
@@ -61,6 +62,15 @@ export const EMPLOYEES: readonly Employee[] = [
     department: 'TI · Service desk',
     role: 'analyst',
     supportGroup: 'N1',
+  },
+  {
+    // Conta técnica (não é uma pessoa): lê os chamados para o relatório do Google Workspace.
+    id: WORKSPACE_ACTOR_ID,
+    name: 'Integração Google Workspace',
+    email: 'integracao.workspace@example.com',
+    department: 'TI · Integrações',
+    role: 'analyst',
+    supportGroup: null,
   },
 ];
 
