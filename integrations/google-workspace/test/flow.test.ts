@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeGoogle, FakeSheet, type Cell, type FakeReply, type FakeRequest } from './fake-google';
 import { loadGs } from './load-gs';
 
-const SOURCES = ['Config', 'Mapping', 'Api', 'Sheet', 'Mail', 'Triggers'].map((f) => `src/${f}.gs`);
+const SOURCES = ['Config', 'Mapping', 'Report', 'Api', 'Sheet', 'Mail', 'Robot', 'Triggers'].map((f) => `src/${f}.gs`);
 
 interface Script {
   onFormSubmit(e: unknown): void;
@@ -182,11 +182,11 @@ describe('Apps Script: from Forms to email', () => {
     expect(() => t.script.installTriggers()).toThrow('SERVICE_DESK_URL');
   });
 
-  it('installTriggers can run twice without creating a repeated trigger', () => {
+  it('installTriggers can run twice without creating repeated triggers', () => {
     const t = setup([created]);
     t.script.installTriggers();
     t.script.installTriggers();
-    expect(t.triggers).toEqual([{ handler: 'onFormSubmit' }]);
+    expect(t.triggers).toEqual([{ handler: 'onFormSubmit' }, { handler: 'runDailyRobot' }]);
     expect(t.sheet.rows[0]).toHaveLength(HEADERS.length + 6);
   });
 });

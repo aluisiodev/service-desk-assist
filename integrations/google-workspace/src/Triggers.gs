@@ -1,20 +1,23 @@
 /**
- * Entry points. The editor's "Run" menu shows three functions:
+ * Entry points. The editor's "Run" menu shows four functions:
  *   installTriggers        run it once, after filling in the Script properties;
  *   reprocessLastResponse  sends the last response again (proves it does not open a second ticket);
+ *   runDailyRobot          called by Google every morning (Robot.gs). It can also be run by hand;
  *   onFormSubmit           called by Google on every Forms response. Do not run it by hand.
  */
 
-/** Creates the trigger from code, so the setup is the same in any account. Safe to run again. */
+/** Creates the triggers from code, so the setup is the same in any account. Safe to run again. */
 function installTriggers() {
   getConfig_(); // fails early, with a clear message, if a property is missing
   ensureResultColumns_(findResponseSheet_());
 
   ScriptApp.getProjectTriggers()
-    .filter((trigger) => trigger.getHandlerFunction() === 'onFormSubmit')
+    .filter((trigger) => ['onFormSubmit', 'runDailyRobot'].includes(trigger.getHandlerFunction()))
     .forEach((trigger) => ScriptApp.deleteTrigger(trigger));
   ScriptApp.newTrigger('onFormSubmit').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onFormSubmit().create();
-  console.log('Trigger installed: every Forms response now opens a ticket.');
+  // Google picks the minute: "at 8" means some time between 8:00 and 9:00.
+  ScriptApp.newTrigger('runDailyRobot').timeBased().everyDays(1).atHour(8).inTimezone('America/Sao_Paulo').create();
+  console.log('Triggers installed: every Forms response opens a ticket, and the robot runs every day between 8 and 9.');
 }
 
 function onFormSubmit(e) {
@@ -28,7 +31,7 @@ function reprocessLastResponse() {
   processResponse_(sheet, sheet.getLastRow());
 }
 
-/** One Forms response, from start to finish: key → API → spreadsheet → email → log. */
+/** One Forms response, from start to finish: key → API → spreadsheet → email → log. Returns the status. */
 function processResponse_(sheet, row) {
   ensureResultColumns_(sheet);
   const answers = readRow_(sheet, row);
@@ -48,7 +51,7 @@ function processResponse_(sheet, row) {
       ticketId: result.ticketId,
       priority: result.priority,
       reason: result.reason,
-      deadline: formatDeadline_(result.slaDue),
+      deadline: formatDateTime_(result.slaDue),
       status: result.status,
     });
   }
@@ -70,6 +73,7 @@ function processResponse_(sheet, row) {
     status: result.status,
     detail: detail,
   });
+  return result.status;
 }
 
 /** Never throws: any problem becomes a status that shows up in the spreadsheet. */

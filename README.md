@@ -40,7 +40,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 
 ## Tickets from Google Forms
 
-Besides the chat, an employee can open a ticket through a Google form. A script (Apps Script) sends the response to this app's API, which decides the priority by rule, with no AI. The number, the reason and the deadline go back to the spreadsheet, and the person gets a confirmation email.
+Besides the chat, an employee can open a ticket through a Google form. A script (Apps Script) sends the response to this app's API, which decides the priority by rule, with no AI. The number, the reason and the deadline go back to the spreadsheet, and the person gets a confirmation email. Every morning, a scheduled robot sends again whatever was left pending, updates a dashboard in the spreadsheet and emails a summary to the analysts.
 
 ![Demo: the Google Forms response lands in the spreadsheet, becomes a critical ticket with a number and a deadline, and triggers a confirmation email](docs/demo-google-forms.gif)
 
@@ -83,7 +83,7 @@ packages/
 services/
   service-desk/         Simulated "legacy system" (Hono + SQLite), separate from the agent.
 integrations/
-  google-workspace/     Google Forms → ticket (Apps Script).
+  google-workspace/     Google Forms → ticket, and the daily robot (Apps Script).
 e2e/                    Browser tests (Playwright).
 ```
 
