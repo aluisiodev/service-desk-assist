@@ -1,24 +1,26 @@
 /**
- * Similaridade textual simples e determinística, usada para:
- *  - encontrar candidatos a chamado duplicado;
- *  - buscar artigos na central de ajuda.
+ * Simple, deterministic text similarity, used to:
+ *  - find candidates for a duplicate ticket;
+ *  - search help center articles.
  *
- * Para 5–10 artigos e poucos chamados por pessoa, sobreposição de termos resolve bem
- * e não custa nada. O agent ainda confirma com o funcionário antes de atualizar.
- * Embeddings ficam como evolução (ver README).
+ * For 5–10 articles and a few tickets per person, term overlap works well and costs
+ * nothing. The agent still confirms with the employee before updating a ticket.
+ * Embeddings are a possible next step (see README).
  */
 
 // prettier-ignore
 const STOPWORDS = new Set([
-  'a', 'o', 'as', 'os', 'um', 'uma', 'uns', 'umas', 'de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos',
-  'nas', 'por', 'para', 'pra', 'com', 'sem', 'que', 'e', 'ou', 'se', 'ao', 'aos', 'meu', 'minha', 'meus',
-  'minhas', 'seu', 'sua', 'seus', 'suas', 'esta', 'este', 'isso', 'isto', 'esse', 'essa', 'ele', 'ela', 'eu',
-  'me', 'mim', 'voce', 'nao', 'sim', 'mais', 'muito', 'muita', 'ja', 'tem', 'ter', 'estou', 'estao', 'foi',
-  'ser', 'sao', 'como', 'quando', 'desde', 'apos', 'depois', 'ainda', 'tambem', 'consigo', 'preciso',
-  'aparece', 'favor', 'ola', 'oi', 'bom', 'dia', 'tarde', 'noite', 'hoje', 'ontem',
+  'a', 'an', 'the', 'and', 'or', 'but', 'if', 'of', 'to', 'in', 'on', 'at', 'by', 'for', 'from', 'with', 'without',
+  'about', 'into', 'over', 'up', 'out', 'off', 'as', 'than', 'then', 'that', 'this', 'these', 'those', 'there',
+  'here', 'it', 'its', 'he', 'she', 'they', 'them', 'we', 'us', 'our', 'you', 'your', 'me', 'my', 'mine', 'is', 'am',
+  'are', 'was', 'were', 'be', 'been', 'being', 'do', 'does', 'did', 'don', 'doesn', 'didn', 'isn', 'won', 'wasn', 'hasn', 'haven', 'has', 'have',
+  'had', 'can', 'cannot', 'could', 'will', 'would', 'should', 'not', 'no', 'yes', 'so', 'just', 'very', 'more',
+  'most', 'some', 'any', 'all', 'how', 'what', 'when', 'where', 'which', 'who', 'why', 'since', 'after', 'before',
+  'again', 'still', 'also', 'get', 'gets', 'got', 'getting', 'need', 'want', 'please', 'hello', 'hey', 'thanks',
+  'morning', 'afternoon', 'today', 'yesterday',
 ]);
 
-/** Minúsculas, sem acentos, só letras/dígitos e espaços. */
+/** Lowercase, no accents, only letters/digits and spaces. */
 export function normalizeText(text: string): string {
   return text
     .normalize('NFD')
@@ -28,16 +30,17 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-/** Radical simples para português: remove plural e algumas terminações frequentes. */
+/** Simple stemmer for English: drops plurals and a few common endings, so "crashes" matches "crashing". */
 function stem(token: string): string {
   if (token.length <= 4 || /^\d+$/.test(token)) return token;
   return token
-    .replace(/(coes|soes)$/, 'cao')
-    .replace(/(mente|ando|endo|indo|ado|ido|ada|ida)$/, '')
-    .replace(/s$/, '');
+    .replace(/ies$/, 'y')
+    .replace(/(ing|ed|(?<!s)s)$/, '')
+    .replace(/e$/, '')
+    .replace(/([^aeiou])\1$/, '$1');
 }
 
-/** Termos relevantes, únicos, na ordem em que aparecem. */
+/** Relevant terms, unique, in order of appearance. */
 export function tokenize(text: string): string[] {
   const seen = new Set<string>();
   for (const raw of normalizeText(text).split(' ')) {
@@ -50,8 +53,8 @@ export function tokenize(text: string): string[] {
 }
 
 /**
- * Coeficiente de sobreposição: |A ∩ B| / min(|A|, |B|), entre 0 e 1.
- * Favorece textos curtos (a mensagem do funcionário) contidos em textos longos (o chamado).
+ * Overlap coefficient: |A ∩ B| / min(|A|, |B|), between 0 and 1.
+ * Favors short texts (the employee's message) contained in long ones (the ticket).
  */
 export function textSimilarity(a: string, b: string): number {
   const ta = new Set(tokenize(a));

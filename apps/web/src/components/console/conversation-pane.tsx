@@ -34,7 +34,7 @@ interface Props {
   readonly onTogglePanel: () => void;
 }
 
-/** O analista só vê os cards: os botões de confirmar rascunho são do funcionário. */
+/** The analyst only sees the cards: the draft confirmation buttons belong to the employee. */
 const READ_ONLY_ACTIONS: ChatActions = {
   send: () => {},
   draftAction: () => {},
@@ -43,7 +43,7 @@ const READ_ONLY_ACTIONS: ChatActions = {
   readOnly: true,
 };
 
-/** Tela 5: conversa completa, com o resumo da transferência, as decisões do agent e as ações. */
+/** Screen 5: full conversation, with the handoff summary, the agent's decisions and the actions. */
 export function ConversationPane({
   conversation: c,
   messages,
@@ -66,12 +66,12 @@ export function ConversationPane({
   }, [c.id, messages.length]);
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={`Conversa com ${c.employee.name}`}>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={`Conversation with ${c.employee.name}`}>
       <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule px-4 py-2.5 sm:px-6">
         <button
           type="button"
           onClick={onBack}
-          aria-label="Voltar para a fila"
+          aria-label="Back to the queue"
           className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-desk lg:hidden"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -90,28 +90,28 @@ export function ConversationPane({
             type="button"
             onClick={() => setExpandTraces((v) => !v)}
             aria-pressed={expandTraces}
-            aria-label="Decisões"
-            title="Abrir o registro de decisão de todas as respostas do agent"
+            aria-label="Decisions"
+            title="Open the decision record of every agent reply"
             className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ${
               expandTraces ? 'bg-primary-soft text-primary-text' : 'text-ink-2 hover:bg-desk'
             }`}
           >
             <ListTree className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Decisões</span>
+            <span className="hidden sm:inline">Decisions</span>
           </button>
           <button
             type="button"
             onClick={onTogglePanel}
-            aria-label="Chamados"
-            title="Funcionário e chamados"
+            aria-label="Tickets"
+            title="Employee and tickets"
             className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-ink-2 hover:bg-desk min-[1360px]:hidden"
           >
             <PanelRight className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Chamados</span>
+            <span className="hidden sm:inline">Tickets</span>
           </button>
           {allowed.return && (
             <ActionButton
-              label="Devolver ao agent"
+              label="Hand back to agent"
               icon={<Bot className="size-3.5" aria-hidden="true" />}
               busy={busy === 'return'}
               disabled={busy !== null}
@@ -120,7 +120,7 @@ export function ConversationPane({
           )}
           {allowed.close && (
             <ActionButton
-              label="Encerrar"
+              label="Close"
               icon={<CircleCheck className="size-3.5" aria-hidden="true" />}
               busy={busy === 'close'}
               disabled={busy !== null}
@@ -130,7 +130,7 @@ export function ConversationPane({
           {allowed.assume && (
             <ActionButton
               primary
-              label="Assumir"
+              label="Take"
               icon={<Hand className="size-3.5" aria-hidden="true" />}
               busy={busy === 'assume'}
               disabled={busy !== null}
@@ -140,7 +140,7 @@ export function ConversationPane({
         </div>
       </header>
 
-      {/* Em atendimento, o resumo fica fixo no topo; depois, vira parte do histórico. */}
+      {/* While being handled, the summary stays pinned at the top; afterwards, it becomes part of the history. */}
       {pinnedSummary && (
         <div className="shrink-0 border-b border-rule bg-paper px-4 py-3 sm:px-6">
           <div className="mx-auto w-full max-w-[860px]">
@@ -205,7 +205,7 @@ function ActionButton({
   );
 }
 
-/** O que o agent passou para o analista, para ninguém precisar perguntar tudo de novo. */
+/** What the agent passed on to the analyst, so nobody has to ask everything again. */
 function HandoffSummary({
   conversation: c,
   now,
@@ -223,15 +223,15 @@ function HandoffSummary({
       className={`flex flex-col gap-2 ${
         pinned ? '' : 'rounded-2xl border border-violet/30 bg-paper px-[18px] py-4 shadow-card'
       }`}
-      aria-label="Resumo da transferência"
+      aria-label="Handoff summary"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-3">
         <Sparkles className="size-3.5 text-violet-text" aria-hidden="true" />
-        <span className="font-semibold text-violet-text">Resumo da transferência</span>
+        <span className="font-semibold text-violet-text">Handoff summary</span>
         <span className="size-[3px] rounded-full bg-rule" />
-        <span>Suporte {h.group}</span>
+        <span>{h.group} support</span>
         <span className="size-[3px] rounded-full bg-rule" />
-        <span>às {formatTime(h.at)}</span>
+        <span>at {formatTime(h.at)}</span>
         {c.status === 'waiting_analyst' && (
           <>
             <span className="size-[3px] rounded-full bg-rule" />
@@ -240,20 +240,20 @@ function HandoffSummary({
         )}
       </div>
       <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
-        <dt className="text-ink-3">Motivo</dt>
+        <dt className="text-ink-3">Reason</dt>
         <dd className="font-medium text-ink">
           {HANDOFF_REASON_LABELS[h.reason]}
           {h.confidence !== null && h.reason === 'low_confidence' && (
-            <span className="font-normal text-ink-3"> · confiança {Math.round(h.confidence * 100)}%</span>
+            <span className="font-normal text-ink-3"> · confidence {Math.round(h.confidence * 100)}%</span>
           )}
         </dd>
         {h.ticketId && (
           <>
-            <dt className="text-ink-3">Chamado</dt>
+            <dt className="text-ink-3">Ticket</dt>
             <dd className="font-data text-[12.5px] font-medium text-ink">{h.ticketId}</dd>
           </>
         )}
-        <dt className="text-ink-3">Caso</dt>
+        <dt className="text-ink-3">Case</dt>
         <dd className="leading-normal text-ink-2">
           <span className={`whitespace-pre-wrap ${pinned && long && !expanded ? 'line-clamp-2' : ''}`}>
             {h.summary}
@@ -264,7 +264,7 @@ function HandoffSummary({
               onClick={() => setExpanded((v) => !v)}
               className="mt-0.5 text-[12.5px] font-medium text-primary-text hover:underline"
             >
-              {expanded ? 'ver menos' : 'ver resumo completo'}
+              {expanded ? 'see less' : 'see full summary'}
             </button>
           )}
         </dd>
@@ -291,7 +291,7 @@ function Composer({
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Ao assumir, o cursor já vai para a resposta.
+  // After taking it, the cursor goes straight to the reply field.
   useEffect(() => {
     if (allowedReply) inputRef.current?.focus();
   }, [allowedReply, c.id]);
@@ -314,13 +314,13 @@ function Composer({
 
   const notice =
     c.status === 'closed'
-      ? 'Conversa encerrada.'
+      ? 'Conversation closed.'
       : c.status === 'waiting_analyst'
-        ? 'Assuma o atendimento para responder. Enquanto isso, o Service-desk assist fica em pausa.'
+        ? 'Take the conversation to reply. In the meantime, Service-desk assist stays paused.'
         : c.status === 'agent'
-          ? 'O Service-desk assist está atendendo. Assuma para falar direto com o funcionário.'
+          ? 'Service-desk assist is handling it. Take it to talk directly to the employee.'
           : c.assignedAnalystId !== viewer.id
-            ? `${c.assignedAnalystName ?? 'Outro analista'} está atendendo esta conversa.`
+            ? `${c.assignedAnalystName ?? 'Another analyst'} is handling this conversation.`
             : null;
 
   return (
@@ -336,7 +336,7 @@ function Composer({
           className="flex min-h-12 items-end gap-2 rounded-xl border border-ink/12 bg-paper py-1.5 pl-4 pr-1.5 focus-within:border-cta"
         >
           <label htmlFor="analyst-composer" className="sr-only">
-            Resposta para {c.employee.name}
+            Reply to {c.employee.name}
           </label>
           <textarea
             id="analyst-composer"
@@ -346,7 +346,7 @@ function Composer({
             onKeyDown={onKeyDown}
             rows={1}
             maxLength={2000}
-            placeholder={`Responder para ${c.employee.name.split(' ')[0]}…`}
+            placeholder={`Reply to ${c.employee.name.split(' ')[0]}…`}
             className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none"
           />
           <button
@@ -359,7 +359,7 @@ function Composer({
             ) : (
               <SendHorizontal className="size-3.5" aria-hidden="true" />
             )}
-            Enviar
+            Send
           </button>
         </form>
       ) : (

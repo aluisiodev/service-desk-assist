@@ -20,9 +20,9 @@ import { conflict, forbidden, notFound } from '../errors';
 import type { EventActor, TicketChanges } from '../repositories/tickets';
 
 /**
- * Casos de uso do serviço de chamados. Cada função recebe o contexto (repositórios,
- * relógio, ator) e aplica as regras do Anexo A que pertencem ao sistema de chamados:
- * privacidade, duplicidade, reabertura e prazos. As rotas HTTP só traduzem entrada/saída.
+ * Use cases of the ticket service. Each function receives the context (repositories,
+ * clock, actor) and applies the Appendix A rules that belong to the ticket system:
+ * privacy, duplicates, reopening and deadlines. HTTP routes only translate input/output.
  */
 export interface UseCaseContext {
   readonly repos: Repositories;
@@ -31,9 +31,9 @@ export interface UseCaseContext {
   readonly calendar?: BusinessCalendar | undefined;
 }
 
-/** Acima disso, um chamado novo é considerado duplicado de um aberto. */
+/** Above this, a new ticket is considered a duplicate of an open one. */
 export const DUPLICATE_BLOCK_THRESHOLD = 0.8;
-/** Acima disso, o chamado aparece como candidato a duplicado/reabertura. */
+/** Above this, the ticket shows up as a candidate for duplicate/reopening. */
 export const SIMILAR_SUGGEST_THRESHOLD = 0.4;
 const CATEGORY_BONUS = 0.15;
 
@@ -47,24 +47,24 @@ function eventActor(actor: Actor): EventActor {
 const view = (ctx: UseCaseContext, ticket: Ticket): TicketView => toTicketView(ticket, ctx.now, ctx.calendar);
 
 /**
- * Busca um chamado respeitando a privacidade: funcionário só vê os próprios.
- * Responde "não encontrado" (e não "proibido") para não revelar que o número existe.
+ * Fetches a ticket respecting privacy: employees only see their own.
+ * Answers "not found" (instead of "forbidden") so it does not reveal that the number exists.
  */
 async function loadVisible(ctx: UseCaseContext, id: string): Promise<Ticket> {
   const ticket = await ctx.repos.tickets.findById(id.trim().toUpperCase());
   if (!ticket || (!isAnalyst(ctx.actor) && ticket.requesterId !== ctx.actor.employee.id)) {
-    throw notFound(`Chamado ${id} não encontrado.`);
+    throw notFound(`Ticket ${id} not found.`);
   }
   return ticket;
 }
 
 function resolveRequester(ctx: UseCaseContext, requesterId: string | undefined): string {
   if (requesterId === undefined || requesterId === ctx.actor.employee.id) return ctx.actor.employee.id;
-  if (!isAnalyst(ctx.actor)) throw forbidden('Você só pode consultar e abrir chamados seus.');
+  if (!isAnalyst(ctx.actor)) throw forbidden('You can only view and open your own tickets.');
   return requesterId;
 }
 
-// ─── Consultas ───────────────────────────────────────────────────────────────
+// ─── Queries ─────────────────────────────────────────────────────────────────
 
 export async function listTickets(
   ctx: UseCaseContext,
@@ -86,8 +86,8 @@ export async function getTicketEvents(ctx: UseCaseContext, id: string) {
 }
 
 /**
- * Candidatos a duplicidade para um problema descrito em texto livre: chamados abertos
- * (atualizar em vez de duplicar) e resolvidos há até 7 dias (podem ser reabertos).
+ * Duplicate candidates for a problem described in free text: open tickets (update instead
+ * of duplicating) and tickets resolved up to 7 days ago (can be reopened).
  */
 export async function findSimilarTickets(
   ctx: UseCaseContext,
@@ -108,14 +108,14 @@ export async function findSimilarTickets(
   return matches.sort((a, b) => b.score - a.score).slice(0, 5);
 }
 
-// ─── Comandos ────────────────────────────────────────────────────────────────
+// ─── Commands ────────────────────────────────────────────────────────────────
 
 export type CreateTicketCommand = z.output<typeof CreateTicketInputSchema>;
 
 export async function createTicket(ctx: UseCaseContext, input: CreateTicketCommand): Promise<TicketView> {
   const requesterId = resolveRequester(ctx, input.requesterId);
   const requester = await ctx.repos.employees.findById(requesterId);
-  if (!requester) throw notFound(`Funcionário ${requesterId} não encontrado.`);
+  if (!requester) throw notFound(`Employee ${requesterId} not found.`);
 
   if (!input.confirmedNotDuplicate) {
     const duplicates = (
@@ -129,7 +129,7 @@ export async function createTicket(ctx: UseCaseContext, input: CreateTicketComma
     if (best) {
       throw conflict(
         'possible_duplicate',
-        `Já existe o chamado ${best.ticket.id} aberto sobre um problema parecido. Atualize-o em vez de abrir outro.`,
+        `There is already an open ticket, ${best.ticket.id}, about a similar problem. Update it instead of opening another one.`,
         { ticketId: best.ticket.id, score: best.score },
       );
     }
@@ -145,7 +145,7 @@ export async function createTicket(ctx: UseCaseContext, input: CreateTicketComma
       priority: input.priority,
       priorityReason: input.priorityReason ?? null,
       impact: input.impact,
-      status: 'aguardando_analista',
+      status: 'awaiting_analyst',
       requesterId,
       assignedGroup: 'N1',
       assigneeId: null,
@@ -161,9 +161,9 @@ export async function createTicket(ctx: UseCaseContext, input: CreateTicketComma
 }
 
 /**
- * Complementa um chamado aberto. Se o suporte esperava uma resposta do funcionário,
- * o chamado volta para a fila e o prazo recomeça. Resposta de analista também reinicia
- * o prazo (o SLA vale para cada atualização).
+ * Adds information to an open ticket. If support was waiting for the employee's reply,
+ * the ticket goes back to the queue and the clock restarts. An analyst's reply also restarts
+ * the clock (the SLA applies to every update).
  */
 export async function addComment(ctx: UseCaseContext, id: string, input: AddCommentInput): Promise<TicketView> {
   const ticket = await loadVisible(ctx, id);
@@ -171,8 +171,8 @@ export async function addComment(ctx: UseCaseContext, id: string, input: AddComm
     throw conflict(
       'ticket_closed',
       canReopen(ticket, ctx.now)
-        ? `O chamado ${ticket.id} está resolvido. Ele pode ser reaberto (até 7 dias após a resolução).`
-        : `O chamado ${ticket.id} está encerrado. Abra um novo chamado.`,
+        ? `Ticket ${ticket.id} is resolved. It can be reopened (up to 7 days after it was resolved).`
+        : `Ticket ${ticket.id} is closed. Open a new ticket.`,
       { canReopen: canReopen(ticket, ctx.now) },
     );
   }
@@ -180,8 +180,8 @@ export async function addComment(ctx: UseCaseContext, id: string, input: AddComm
   const changes: TicketChanges = {};
   if (isAnalyst(ctx.actor) && !ctx.actor.viaAgent) {
     changes.slaReferenceAt = at;
-  } else if (ticket.status === 'aguardando_usuario') {
-    changes.status = 'aguardando_analista';
+  } else if (ticket.status === 'awaiting_user') {
+    changes.status = 'awaiting_analyst';
     changes.slaReferenceAt = at;
   }
   const updated = await ctx.repos.tickets.update(
@@ -195,30 +195,30 @@ export async function addComment(ctx: UseCaseContext, id: string, input: AddComm
 
 export async function reopenTicket(ctx: UseCaseContext, id: string, input: ReopenTicketInput): Promise<TicketView> {
   const ticket = await loadVisible(ctx, id);
-  if (ticket.status !== 'resolvido') {
-    throw conflict('not_resolved', `O chamado ${ticket.id} não está resolvido, então não precisa ser reaberto.`);
+  if (ticket.status !== 'resolved') {
+    throw conflict('not_resolved', `Ticket ${ticket.id} is not resolved, so it does not need to be reopened.`);
   }
   if (!canReopen(ticket, ctx.now)) {
     throw conflict(
       'reopen_window_expired',
-      `O chamado ${ticket.id} foi resolvido há mais de 7 dias. Abra um novo chamado.`,
+      `Ticket ${ticket.id} was resolved more than 7 days ago. Open a new ticket.`,
     );
   }
   const at = ctx.now.toISOString();
   const updated = await ctx.repos.tickets.update(
     ticket.id,
-    { status: 'aguardando_analista', resolvedAt: null, slaReferenceAt: at, assigneeId: null },
+    { status: 'awaiting_analyst', resolvedAt: null, slaReferenceAt: at, assigneeId: null },
     { kind: 'reopened', body: input.reason, actor: eventActor(ctx.actor) },
     at,
   );
   return view(ctx, updated);
 }
 
-/** Encaminha para um grupo de analistas, levando o resumo do caso. */
+/** Routes the ticket to an analyst group, along with the case summary. */
 export async function transferTicket(ctx: UseCaseContext, id: string, input: TransferTicketInput): Promise<TicketView> {
   const ticket = await loadVisible(ctx, id);
   if (!isOpenStatus(ticket.status)) {
-    throw conflict('ticket_closed', `O chamado ${ticket.id} não está aberto; não há o que transferir.`);
+    throw conflict('ticket_closed', `Ticket ${ticket.id} is not open; there is nothing to transfer.`);
   }
   const at = ctx.now.toISOString();
   const updated = await ctx.repos.tickets.update(
@@ -226,29 +226,29 @@ export async function transferTicket(ctx: UseCaseContext, id: string, input: Tra
     {
       assignedGroup: input.group,
       assigneeId: null,
-      ...(ticket.status === 'aguardando_usuario' ? { status: 'aguardando_analista' as const } : {}),
+      ...(ticket.status === 'awaiting_user' ? { status: 'awaiting_analyst' as const } : {}),
     },
-    { kind: 'transferred', body: `Transferido para ${input.group}. ${input.summary}`, actor: eventActor(ctx.actor) },
+    { kind: 'transferred', body: `Transferred to ${input.group}. ${input.summary}`, actor: eventActor(ctx.actor) },
     at,
   );
   return view(ctx, updated);
 }
 
-/** Mudança de status feita por analista (assumir, pedir informação, resolver…). */
+/** Status change made by an analyst (take, ask for information, resolve…). */
 export async function changeTicketStatus(
   ctx: UseCaseContext,
   id: string,
   input: ChangeStatusInput,
 ): Promise<TicketView> {
-  if (!isAnalyst(ctx.actor)) throw forbidden('Apenas analistas podem mudar o status de um chamado.');
+  if (!isAnalyst(ctx.actor)) throw forbidden('Only analysts can change the status of a ticket.');
   const ticket = await loadVisible(ctx, id);
   if (ticket.status === input.status) return view(ctx, ticket);
 
   const at = ctx.now.toISOString();
   const changes: TicketChanges = { status: input.status, slaReferenceAt: at };
-  if (input.status === 'resolvido') changes.resolvedAt = at;
+  if (input.status === 'resolved') changes.resolvedAt = at;
   else if (isOpenStatus(input.status)) changes.resolvedAt = null;
-  if (input.status === 'em_andamento') changes.assigneeId = ctx.actor.employee.id;
+  if (input.status === 'in_progress') changes.assigneeId = ctx.actor.employee.id;
 
   const updated = await ctx.repos.tickets.update(
     ticket.id,

@@ -60,11 +60,11 @@ export interface NewMessage {
   readonly text: string;
   readonly blocks?: readonly MessageBlock[];
   readonly trace?: AgentTrace | null;
-  /** Mensagem do funcionário respondida pelo assistente: conta no limite da sessão. */
+  /** Employee message answered by the assistant: counts toward the session limit. */
   readonly countsTowardLimit?: boolean;
 }
 
-/** Campos alterados numa mudança de estado. */
+/** Fields changed in a state transition. */
 export type ConversationChanges = Partial<
   Pick<
     Conversation,
@@ -154,7 +154,7 @@ export class ConversationRepository {
     return row ? toConversation(row) : null;
   }
 
-  /** A conversa em aberto mais recente do funcionário (para "continuar de onde parei"). */
+  /** The employee's most recent open conversation (to "pick up where I left off"). */
   async findActiveByEmployee(employeeId: string): Promise<Conversation | null> {
     const rs = await this.db.execute({
       sql: `SELECT * FROM conversations WHERE employee_id = ? AND status != 'closed'
@@ -166,8 +166,8 @@ export class ConversationRepository {
   }
 
   /**
-   * Conversas para o console do analista: todas as abertas com alguma mensagem e as
-   * encerradas desde `closedSince`. Conversas vazias (só abriram a tela) ficam de fora.
+   * Conversations for the analyst console: all open ones with at least one message and
+   * those closed since `closedSince`. Empty conversations (screen opened only) are left out.
    */
   async listForConsole(closedSince: Date, limit = 200): Promise<Conversation[]> {
     const rs = await this.db.execute({
@@ -189,11 +189,11 @@ export class ConversationRepository {
       args: [id, owner.id, owner.name, owner.email, owner.department, at, at, at],
     });
     const created = await this.findById(id);
-    if (!created) throw new Error('Conversa criada não encontrada');
+    if (!created) throw new Error('Created conversation not found');
     return created;
   }
 
-  /** Grava uma mensagem e atualiza o resumo da conversa, atomicamente. */
+  /** Stores a message and updates the conversation summary, atomically. */
   async appendMessage(conversationId: string, message: NewMessage, now: Date): Promise<ChatMessage> {
     const id = randomUUID();
     const at = now.toISOString();
@@ -216,7 +216,7 @@ export class ConversationRepository {
           ],
         },
         {
-          // A prévia (usada na fila do console) mostra a última fala, não os avisos do sistema.
+          // The preview (used in the console queue) shows the last thing said, not system notices.
           sql: `UPDATE conversations
                 SET last_message_at = ?, updated_at = ?,
                     last_message_preview = CASE WHEN ? = 'system' THEN last_message_preview ELSE ? END,
@@ -229,7 +229,7 @@ export class ConversationRepository {
     );
     const rs = await this.db.execute({ sql: 'SELECT * FROM messages WHERE id = ?', args: [id] });
     const row = rs.rows[0];
-    if (!row) throw new Error('Mensagem gravada não encontrada');
+    if (!row) throw new Error('Stored message not found');
     return toMessage(row);
   }
 
@@ -241,7 +241,7 @@ export class ConversationRepository {
     return rs.rows.map(toMessage);
   }
 
-  /** Últimas `limit` mensagens, em ordem cronológica (contexto enviado à IA). */
+  /** Last `limit` messages, in chronological order (context sent to the AI). */
   async listRecentMessages(conversationId: string, limit: number): Promise<ChatMessage[]> {
     const rs = await this.db.execute({
       sql: 'SELECT * FROM (SELECT * FROM messages WHERE conversation_id = ? ORDER BY seq DESC LIMIT ?) ORDER BY seq',
@@ -256,15 +256,15 @@ export class ConversationRepository {
     return row ? toMessage(row) : null;
   }
 
-  /** Atualiza os blocos de uma mensagem (ex.: rascunho que passou a "confirmado"). */
+  /** Updates the blocks of a message (e.g. a draft that became "confirmed"). */
   async replaceBlocks(id: string, blocks: readonly MessageBlock[]): Promise<ChatMessage | null> {
     await this.db.execute({ sql: 'UPDATE messages SET blocks = ? WHERE id = ?', args: [JSON.stringify(blocks), id] });
     return this.findMessage(id);
   }
 
   /**
-   * Aplica uma mudança de estado só se ninguém mudou a conversa desde que ela foi lida
-   * (controle otimista por `version`). Devolve null em caso de conflito.
+   * Applies a state change only if nobody changed the conversation since it was read
+   * (optimistic control by `version`). Returns null on conflict.
    */
   async update(current: Conversation, changes: ConversationChanges, now: Date): Promise<Conversation | null> {
     const sets = ['version = version + 1', 'updated_at = ?'];

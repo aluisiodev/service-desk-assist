@@ -8,8 +8,8 @@ import {
 } from './types';
 
 /**
- * Plano B: tenta cada responder em ordem (ex.: Gemini → Groq → modo básico).
- * Uma falha de provedor passa para o próximo e fica registrada no "por quê?".
+ * Fallback chain: tries each responder in order (e.g. Gemini → Groq → basic mode).
+ * A provider failure moves on to the next one and is recorded under "why?".
  */
 export class FallbackResponder implements AgentResponder {
   readonly name: string;
@@ -18,7 +18,7 @@ export class FallbackResponder implements AgentResponder {
     private readonly chain: readonly AgentResponder[],
     private readonly log: (message: string) => void = (m) => console.warn(`[agent] ${m}`),
   ) {
-    if (chain.length === 0) throw new Error('A cadeia de responders está vazia');
+    if (chain.length === 0) throw new Error('The responder chain is empty');
     this.name = chain[0]!.name;
   }
 
@@ -38,15 +38,15 @@ export class FallbackResponder implements AgentResponder {
         if (isLast || !(err instanceof ResponderUnavailableError)) throw err;
         const next = this.chain[i + 1]!;
         const note: AgentStep = {
-          label: `${responder.name} indisponível, usei ${next.name}`,
+          label: `${responder.name} unavailable, used ${next.name}`,
           detail: err.message,
           status: 'error',
         };
         notes.push(note);
         emit?.({ type: 'step', step: note });
-        this.log(`${responder.name} falhou (${err.message}); tentando ${next.name}`);
+        this.log(`${responder.name} failed (${err.message}); trying ${next.name}`);
       }
     }
-    throw new Error('inalcançável');
+    throw new Error('unreachable');
   }
 }

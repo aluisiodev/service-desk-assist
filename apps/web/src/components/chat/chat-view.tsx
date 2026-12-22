@@ -10,8 +10,8 @@ import { TopBar } from '../top-bar';
 import { MessageItem } from './message-item';
 
 /**
- * Com analista na conversa, buscamos mensagens novas a cada 3 s; com o agent, a cada 8 s
- * (um analista pode assumir ou encerrar pelo console a qualquer momento).
+ * With an analyst in the conversation, we fetch new messages every 3 s; with the agent, every 8 s
+ * (an analyst can take or close it from the console at any time).
  */
 const POLL_MS_WITH_TEAM = 3_000;
 const POLL_MS_IDLE = 8_000;
@@ -35,18 +35,18 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
 
   const sending = working;
   const lastSeq = messages.at(-1)?.seq ?? 0;
-  // O limite vale só para o assistente; ao acabar, a próxima mensagem vai para um analista.
+  // The limit only applies to the assistant; once it is used up, the next message goes to an analyst.
   const withAgent = conversation.status === 'agent';
   const limitReached = withAgent && conversation.employeeMessageCount >= conversation.messageLimit;
   const closed = conversation.status === 'closed';
   const canWrite = !sending && !closed;
 
-  // Rola para o fim quando chegam mensagens.
+  // Scrolls to the bottom when messages arrive.
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [messages.length, pendingText, liveSteps.length]);
 
-  // Busca mensagens novas (respostas do analista, mudanças de estado).
+  // Fetches new messages (analyst replies, state changes).
   useEffect(() => {
     if (sending || conversation.status === 'closed') return undefined;
     const withTeam = conversation.status === 'waiting_analyst' || conversation.status === 'with_analyst';
@@ -58,7 +58,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
           if (snap.conversation.id !== conversation.id) setMessages(snap.messages);
           else if (snap.messages.length) setMessages((cur) => mergeMessages(cur, snap.messages));
         } catch {
-          // Polling silencioso: a próxima tentativa resolve quedas rápidas.
+          // Silent polling: the next attempt covers short outages.
         }
       },
       withTeam ? POLL_MS_WITH_TEAM : POLL_MS_IDLE,
@@ -89,7 +89,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
         setMessages((cur) => mergeMessages(cur, result.messages));
       } catch (err) {
         if (!saved) setInput(text);
-        setError(err instanceof ChatApiError ? err.message : 'Não foi possível enviar. Tente de novo.');
+        setError(err instanceof ChatApiError ? err.message : 'Could not send it. Please try again.');
       } finally {
         setPendingText(null);
         setWorking(false);
@@ -108,7 +108,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
       setConversation(result.conversation);
       setMessages((cur) => mergeMessages(cur, result.messages));
     } catch (err) {
-      setError(err instanceof ChatApiError ? err.message : 'Não foi possível concluir. Tente de novo.');
+      setError(err instanceof ChatApiError ? err.message : 'Could not finish it. Please try again.');
     } finally {
       setWorking(false);
     }
@@ -119,7 +119,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
       send: (t) => void send(t),
       draftAction: (id, action) => void runDraftAction(id, action),
       editDraft: () => {
-        setInput('Quero alterar o rascunho: ');
+        setInput('I want to change the draft: ');
         inputRef.current?.focus();
       },
       busy: working,
@@ -127,7 +127,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
     [send, runDraftAction, working],
   );
 
-  // Ctrl/⌘ + Enter confirma o rascunho pendente da última resposta.
+  // Ctrl/⌘ + Enter confirms the pending draft of the last reply.
   const pendingDraftId = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const block = messages[i]!.blocks.find((b) => b.type === 'ticket_draft');
@@ -156,11 +156,11 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
       setMessages(snap.messages);
       inputRef.current?.focus();
     } catch (err) {
-      setError(err instanceof ChatApiError ? err.message : 'Não foi possível iniciar uma nova conversa.');
+      setError(err instanceof ChatApiError ? err.message : 'Could not start a new conversation.');
     }
   };
 
-  // Atalhos 1–4 para as opções rápidas da última resposta (com o campo vazio).
+  // Shortcuts 1–4 for the quick replies of the last answer (with the field empty).
   const lastQuickReplies = useMemo(() => {
     const last = messages.at(-1);
     const block = last?.role === 'agent' ? last.blocks.find((b) => b.type === 'quick_replies') : undefined;
@@ -168,7 +168,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
   }, [messages]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) return; // tratado no atalho global
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) return; // handled by the global shortcut
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       void send(input);
@@ -203,17 +203,17 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
 
   return (
     <ChatActionsContext.Provider value={actions}>
-      <TopBar here="Atendimento">
+      <TopBar here="Support">
         <StatusPill conversation={conversation} engine={engine} />
         <button
           type="button"
           onClick={newConversation}
           disabled={sending}
           className="flex h-8 items-center gap-1.5 rounded-lg border border-ink/12 px-2.5 text-[12.5px] font-medium text-ink-2 hover:bg-desk disabled:opacity-50"
-          title="Encerrar esta conversa e começar outra"
+          title="Close this conversation and start another"
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Nova conversa</span>
+          <span className="hidden sm:inline">New conversation</span>
         </button>
       </TopBar>
 
@@ -242,7 +242,7 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
           )}
           <div className="flex min-h-12 items-end gap-2 rounded-xl border border-ink/12 bg-paper py-1.5 pl-4 pr-1.5 focus-within:border-cta">
             <label htmlFor="composer" className="sr-only">
-              Mensagem
+              Message
             </label>
             <textarea
               id="composer"
@@ -255,12 +255,12 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
               disabled={closed}
               placeholder={
                 closed
-                  ? 'Conversa encerrada.'
+                  ? 'Conversation closed.'
                   : limitReached
-                    ? 'Escreva para um analista continuar com você…'
+                    ? 'Write and an analyst will continue with you…'
                     : conversation.status === 'agent'
-                      ? 'Escreva para o assistente…'
-                      : 'Escreva para o analista…'
+                      ? 'Write to the assistant…'
+                      : 'Write to the analyst…'
               }
               className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none focus-visible:outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
             />
@@ -274,17 +274,17 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
               ) : (
                 <SendHorizontal className="size-3.5" aria-hidden="true" />
               )}
-              Enviar
+              Send
             </button>
           </div>
           {!closed && (
             <p className={`text-right text-[12.5px] ${limitReached ? 'text-warning-text' : 'text-ink-3'}`}>
               {limitReached
-                ? 'Limite com o assistente atingido: a próxima mensagem vai para um analista'
+                ? 'Assistant limit reached: your next message goes to an analyst'
                 : withAgent
-                  ? `${conversation.employeeMessageCount}/${conversation.messageLimit} mensagens com o assistente nesta sessão`
-                  : // Com a equipe, o contador fica parado e volta a contar se a conversa voltar ao assistente.
-                    `${conversation.employeeMessageCount}/${conversation.messageLimit} com o assistente · pausado enquanto um analista atende`}
+                  ? `${conversation.employeeMessageCount}/${conversation.messageLimit} assistant messages in this session`
+                  : // With the team, the counter stops and resumes if the conversation goes back to the assistant.
+                    `${conversation.employeeMessageCount}/${conversation.messageLimit} with the assistant · paused while an analyst helps you`}
             </p>
           )}
         </form>
@@ -295,14 +295,14 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
 
 function StatusPill({ conversation, engine }: { conversation: ConversationView; engine: string }) {
   if (conversation.status === 'agent') {
-    const basic = engine.includes('sem IA');
+    const basic = engine.includes('no AI');
     return (
       <span
         className={`flex items-center gap-[7px] rounded-full px-2.5 py-[5px] text-[12.5px] font-semibold ${basic ? 'bg-warning-soft text-warning-text' : 'bg-success-soft text-success-text'}`}
-        title={`Respondendo: ${engine}`}
+        title={`Answering: ${engine}`}
       >
         <span className={`size-[7px] rounded-full ${basic ? 'bg-warning' : 'bg-success'}`} />
-        {basic ? 'Assistente em modo básico' : 'Assistente online'}
+        {basic ? 'Assistant in basic mode' : 'Assistant online'}
       </span>
     );
   }
@@ -328,13 +328,13 @@ function TeamBanner({
         role="status"
       >
         <CircleCheck className="size-4 shrink-0 text-success-text" aria-hidden="true" />
-        <span className="flex-1">Esta conversa foi encerrada. Se precisar de mais alguma coisa, comece outra.</span>
+        <span className="flex-1">This conversation has been closed. If you need anything else, start another one.</span>
         <button
           type="button"
           onClick={onNewConversation}
           className="h-8 rounded-lg bg-cta px-3 text-[12.5px] font-semibold text-white hover:bg-cta-hover"
         >
-          Começar nova conversa
+          Start new conversation
         </button>
       </div>
     );
@@ -346,8 +346,7 @@ function TeamBanner({
         role="status"
       >
         <Hand className="size-4 shrink-0" aria-hidden="true" />
-        Aguardando um analista. O Service-desk assist está em pausa; suas mensagens ficam registradas para o
-        atendimento.
+        Waiting for an analyst. Service-desk assist is paused; your messages are saved for whoever helps you.
       </p>
     );
   }
@@ -358,7 +357,7 @@ function TeamBanner({
         role="status"
       >
         <Headset className="size-4 shrink-0" aria-hidden="true" />
-        {conversation.assignedAnalystName ?? 'Um analista'} está atendendo você.
+        {conversation.assignedAnalystName ?? 'An analyst'} is helping you.
       </p>
     );
   }
@@ -366,16 +365,20 @@ function TeamBanner({
 }
 
 function EmptyState({ onSend }: { onSend: (t: string) => void }) {
-  const suggestions = ['Qual o status dos meus chamados?', 'Minha VPN dá erro 809', 'Qual o horário do service desk?'];
+  const suggestions = [
+    'What is the status of my tickets?',
+    'My VPN shows error 809',
+    'What are the service desk hours?',
+  ];
   return (
     <div className="flex flex-col items-start gap-4 pb-6">
       <span className="grid size-10 place-items-center rounded-full bg-primary-soft">
         <Bot className="size-5 text-primary-text" aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-[30px] leading-tight tracking-[-0.5px] text-ink">Como posso ajudar?</h1>
+        <h1 className="font-display text-[30px] leading-tight tracking-[-0.5px] text-ink">How can I help?</h1>
         <p className="text-[14.5px] text-ink-3">
-          Descreva o problema com suas palavras. Eu consulto seus chamados e a central de ajuda.
+          Describe the problem in your own words. I check your tickets and the help center.
         </p>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -394,7 +397,7 @@ function EmptyState({ onSend }: { onSend: (t: string) => void }) {
   );
 }
 
-/** Enquanto o agent trabalha: as ações aparecem uma a uma, em tempo real. */
+/** While the agent works: the actions show up one by one, in real time. */
 function WorkingLine({ steps }: { steps: readonly AgentStep[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]" role="status" aria-live="polite">
@@ -414,7 +417,7 @@ function WorkingLine({ steps }: { steps: readonly AgentStep[] }) {
       ))}
       <span className="flex items-center gap-1.5 text-ink-3">
         <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-        {steps.length === 0 ? 'lendo sua mensagem…' : 'trabalhando…'}
+        {steps.length === 0 ? 'reading your message…' : 'working…'}
       </span>
     </div>
   );

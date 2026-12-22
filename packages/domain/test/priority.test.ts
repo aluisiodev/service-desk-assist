@@ -10,38 +10,38 @@ const facts = (over: Partial<PriorityFacts>): PriorityFacts => ({
   ...over,
 });
 
-describe('classifyPriority (Anexo A)', () => {
-  it('crítica: parado para uma equipe ou para a empresa', () => {
-    expect(classifyPriority(facts({ impact: 'equipe', blocksWork: true })).priority).toBe('critica');
-    expect(classifyPriority(facts({ impact: 'empresa', blocksWork: true })).priority).toBe('critica');
+describe('classifyPriority (Appendix A)', () => {
+  it('critical: work stopped for a team or the whole company', () => {
+    expect(classifyPriority(facts({ impact: 'team', blocksWork: true })).priority).toBe('critical');
+    expect(classifyPriority(facts({ impact: 'company', blocksWork: true })).priority).toBe('critical');
   });
 
-  it('alta: impede uma pessoa de trabalhar', () => {
+  it('high: stops one person from working', () => {
     const d = classifyPriority(facts({ blocksWork: true }));
-    expect(d).toMatchObject({ priority: 'alta', rule: 'alta_impede_trabalho' });
+    expect(d).toMatchObject({ priority: 'high', rule: 'high_blocks_work' });
   });
 
-  it('alta: compromisso no mesmo dia (caso da VPN antes da reunião das 14h)', () => {
+  it('high: same-day commitment (the VPN case before the 2 PM meeting)', () => {
     const d = classifyPriority(facts({ sameDayCommitment: true }));
-    expect(d).toMatchObject({ priority: 'alta', rule: 'alta_compromisso_hoje' });
-    expect(d.reason).toMatch(/compromisso hoje/);
+    expect(d).toMatchObject({ priority: 'high', rule: 'high_same_day_commitment' });
+    expect(d.reason).toMatch(/commitment today/);
   });
 
-  it('média: atrapalha, mas há alternativa', () => {
-    expect(classifyPriority(facts({ blocksWork: true, hasWorkaround: true })).priority).toBe('media');
-    expect(classifyPriority(facts({ impact: 'equipe', hasWorkaround: true })).priority).toBe('media');
+  it('medium: gets in the way, but there is a workaround', () => {
+    expect(classifyPriority(facts({ blocksWork: true, hasWorkaround: true })).priority).toBe('medium');
+    expect(classifyPriority(facts({ impact: 'team', hasWorkaround: true })).priority).toBe('medium');
   });
 
-  it('baixa: pedido sem urgência', () => {
-    expect(classifyPriority(facts({ type: 'REQ' })).priority).toBe('baixa');
+  it('low: request with no urgency', () => {
+    expect(classifyPriority(facts({ type: 'REQ' })).priority).toBe('low');
   });
 
-  it('requisição urgente sobe de prioridade', () => {
-    expect(classifyPriority(facts({ type: 'REQ', sameDayCommitment: true })).priority).toBe('alta');
+  it('an urgent request gets a higher priority', () => {
+    expect(classifyPriority(facts({ type: 'REQ', sameDayCommitment: true })).priority).toBe('high');
   });
 
-  it('registra a suposição quando o impacto é desconhecido', () => {
-    const d = classifyPriority(facts({ impact: 'desconhecido' }));
+  it('records the assumption when the impact is unknown', () => {
+    const d = classifyPriority(facts({ impact: 'unknown' }));
     expect(d.assumptions).toHaveLength(1);
   });
 });

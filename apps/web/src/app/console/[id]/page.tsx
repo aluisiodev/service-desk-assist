@@ -5,9 +5,9 @@ import { requireUser } from '@/server/auth/session';
 import { container } from '@/server/container';
 import { ConversationError } from '@/server/conversations/service';
 
-export const metadata: Metadata = { title: 'Console do analista' };
+export const metadata: Metadata = { title: 'Analyst console' };
 
-/** Tela 5: uma conversa aberta no console (link direto, ex.: /console/c_…). */
+/** Screen 5: a conversation open in the console (direct link, e.g. /console/c_…). */
 export default async function ConsoleConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser('analyst');
   const { id } = await params;

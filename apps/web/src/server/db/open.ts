@@ -4,8 +4,8 @@ import { createClient, type Client } from '@libsql/client';
 import { APP_SCHEMA_SQL } from './schema';
 
 /**
- * Abre o banco do app (criando a pasta, se for arquivo) e aplica o esquema. Aceita um
- * arquivo local (`file:`) ou um libSQL remoto (`libsql://…` no Turso, com token).
+ * Opens the app database (creating the folder if it is a file) and applies the schema. Accepts
+ * a local file (`file:`) or a remote libSQL (`libsql://…` on Turso, with a token).
  */
 export async function openAppDatabase(url: string, authToken?: string): Promise<Client> {
   if (url.startsWith('file:')) {
@@ -15,4 +15,12 @@ export async function openAppDatabase(url: string, authToken?: string): Promise<
   const db = createClient(authToken ? { url, authToken } : { url });
   await db.executeMultiple(`PRAGMA foreign_keys = ON;\n${APP_SCHEMA_SQL}`);
   return db;
+}
+
+/** Deletes sessions, conversations, messages, drafts and the AI quota, and recreates the empty tables. */
+export async function resetAppDatabase(db: Client): Promise<void> {
+  // Messages and drafts reference conversations, so they go first.
+  const tables = ['ticket_drafts', 'messages', 'conversations', 'sessions', 'ai_usage'];
+  await db.executeMultiple(tables.map((t) => `DROP TABLE IF EXISTS ${t};`).join('\n'));
+  await db.executeMultiple(APP_SCHEMA_SQL);
 }

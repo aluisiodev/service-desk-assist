@@ -15,13 +15,13 @@ interface NavItem {
 
 const NAV: Record<'employee' | 'analyst', readonly NavItem[]> = {
   employee: [
-    { href: '/atendimento', label: 'Atendimento', icon: MessageSquare },
-    { href: '/perfil', label: 'Meu perfil', icon: UserRound },
+    { href: '/support', label: 'Support', icon: MessageSquare },
+    { href: '/profile', label: 'My profile', icon: UserRound },
   ],
-  analyst: [{ href: '/console', label: 'Fila de atendimento', icon: Inbox }],
+  analyst: [{ href: '/console', label: 'Support queue', icon: Inbox }],
 };
 
-/** Barra lateral: telas do funcionário (Telas 2, 3 e perfil) e console do analista (Telas 4 e 5). */
+/** Sidebar: employee screens (Screens 2, 3 and profile) and analyst console (Screens 4 and 5). */
 export function AppSidebar({
   name,
   email,
@@ -36,7 +36,7 @@ export function AppSidebar({
 
   return (
     <>
-      {/* Celular: barra compacta no topo no lugar da lateral. */}
+      {/* Mobile: compact bar at the top instead of the sidebar. */}
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-rule px-3 md:hidden">
         <BrandMark className="mr-1 size-5" />
         {items.map(({ href, label, icon: Icon }) => (
@@ -52,7 +52,7 @@ export function AppSidebar({
         ))}
         <span className="flex-1" />
         <form action={logout}>
-          <button type="submit" aria-label="Sair" className="grid size-9 place-items-center rounded-lg text-ink-3">
+          <button type="submit" aria-label="Sign out" className="grid size-9 place-items-center rounded-lg text-ink-3">
             <LogOut className="size-4" aria-hidden="true" />
           </button>
         </form>
@@ -63,7 +63,7 @@ export function AppSidebar({
           <span className="text-base font-bold tracking-[-0.2px] text-ink">Service-desk assist</span>
         </div>
 
-        <nav className="mt-[22px] flex flex-col gap-0.5" aria-label="Principal">
+        <nav className="mt-[22px] flex flex-col gap-0.5" aria-label="Main">
           {items.map(({ href, label, icon: Icon }) => {
             const active = pathname.startsWith(href);
             return (
@@ -99,7 +99,7 @@ export function AppSidebar({
             className="flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium text-ink-2 hover:bg-desk"
           >
             <LogOut className="size-4 text-ink-3" aria-hidden="true" />
-            Sair
+            Sign out
           </button>
         </form>
       </aside>

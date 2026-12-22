@@ -11,7 +11,7 @@ import {
   type Queue,
 } from './console';
 
-/** Chamadas do navegador para as rotas /api/console, com validação da resposta. */
+/** Browser calls to the /api/console routes, with response validation. */
 
 const base = (id: string) => `/api/console/conversations/${encodeURIComponent(id)}`;
 

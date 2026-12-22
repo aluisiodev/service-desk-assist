@@ -9,7 +9,7 @@ import {
   type ChatSnapshot,
 } from './chat';
 
-/** Chamadas do navegador para as rotas /api/chat, com validação da resposta. */
+/** Browser calls to the /api/chat routes, with response validation. */
 
 export class ChatApiError extends Error {
   constructor(
@@ -22,7 +22,7 @@ export class ChatApiError extends Error {
 }
 
 const ErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
-const NETWORK_ERROR = 'Sem conexão. Verifique a internet e tente de novo.';
+const NETWORK_ERROR = 'No connection. Check your internet and try again.';
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
   let res: Response;
@@ -40,14 +40,14 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
     if (res.status === 401) window.location.assign('/login');
     throw new ChatApiError(
       parsed.success ? parsed.data.error.code : 'http_error',
-      parsed.success ? parsed.data.error.message : 'Algo deu errado. Tente de novo.',
+      parsed.success ? parsed.data.error.message : 'Something went wrong. Please try again.',
       res.status,
     );
   }
   return res;
 }
 
-/** Chama uma rota da API e valida a resposta (também usado pelo console). */
+/** Calls an API route and validates the response (also used by the console). */
 export async function call<T extends z.ZodType>(schema: T, url: string, init?: RequestInit): Promise<z.output<T>> {
   const res = await request(url, init);
   return schema.parse(await res.json());
@@ -66,16 +66,16 @@ export const draftAction = (draftId: string, action: 'confirm' | 'cancel'): Prom
   call(ChatActionResultSchema, `/api/chat/drafts/${encodeURIComponent(draftId)}/${action}`, { method: 'POST' });
 
 export interface SendCallbacks {
-  /** A mensagem do funcionário foi gravada. */
+  /** The employee's message was saved. */
   onMessage?: (message: ChatMessage) => void;
-  /** O agent executou uma ação ("consultou seus chamados"). */
+  /** The agent performed an action ("checked your tickets"). */
   onStep?: (step: AgentStep) => void;
 }
 
-/** Envia uma mensagem e acompanha a resposta em tempo real (NDJSON). */
+/** Sends a message and follows the reply in real time (NDJSON). */
 export async function sendMessage(text: string, callbacks: SendCallbacks = {}): Promise<ChatActionResult> {
   const res = await request('/api/chat/messages', { method: 'POST', body: JSON.stringify({ text }) });
-  if (!res.body) throw new ChatApiError('http_error', 'Resposta vazia do servidor.', res.status);
+  if (!res.body) throw new ChatApiError('http_error', 'Empty response from the server.', res.status);
 
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
@@ -102,6 +102,7 @@ export async function sendMessage(text: string, callbacks: SendCallbacks = {}): 
     if (err instanceof ChatApiError) throw err;
     throw new ChatApiError('network', NETWORK_ERROR, 0);
   }
-  if (!result) throw new ChatApiError('network', 'A conexão caiu antes da resposta terminar. Atualize a página.', 0);
+  if (!result)
+    throw new ChatApiError('network', 'The connection dropped before the reply finished. Refresh the page.', 0);
   return result;
 }

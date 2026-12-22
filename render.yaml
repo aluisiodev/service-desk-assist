@@ -1,7 +1,7 @@
-# Blueprint do Render (render.com → New → Blueprint). Um único serviço web roda os dois
-# processos (`npm start`): o app na porta do Render e o service desk em localhost:4010.
-# O plano gratuito não tem disco persistente: os dois bancos ficam no Turso (libSQL),
-# que tem plano gratuito. Veja "Publicar" no README.
+# Render Blueprint (render.com → New → Blueprint). A single web service runs both processes
+# (`npm start`): the app on Render's port and the service desk on localhost:4010.
+# The free plan has no persistent disk: both databases live on Turso (libSQL), which has a
+# free plan. See "Deploying" in the README.
 services:
   - type: web
     name: service-desk-assist
@@ -34,6 +34,6 @@ services:
         value: '10'
       - key: AI_DAILY_CALL_LIMIT
         value: '300'
-      # Liga a integração com o Google Workspace; o mesmo valor vai no Apps Script.
+      # Turns on the Google Workspace integration; the same value goes in Apps Script.
       - key: WORKSPACE_INTEGRATION_KEY
         sync: false

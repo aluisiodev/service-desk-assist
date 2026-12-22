@@ -10,27 +10,27 @@ import { z } from 'zod';
 import { ChatMessageSchema, TicketSummarySchema } from './chat';
 
 /**
- * Contrato do console do analista (Telas 4 e 5), compartilhado entre servidor e
- * navegador. Os rótulos da fila são derivados aqui, por funções puras e testadas.
+ * Contract of the analyst console (Screens 4 and 5), shared between server and
+ * browser. The queue labels are derived here, by pure, tested functions.
  */
 
-export const QUEUE_FILTERS = ['todas', 'para_voce', 'com_agent', 'minhas'] as const;
+export const QUEUE_FILTERS = ['all', 'for_you', 'with_agent', 'mine'] as const;
 export type QueueFilter = (typeof QUEUE_FILTERS)[number];
 
 export const QUEUE_FILTER_LABELS: Record<QueueFilter, string> = {
-  todas: 'Todas',
-  para_voce: 'Para você',
-  com_agent: 'Com o agent',
-  minhas: 'Minhas',
+  all: 'All',
+  for_you: 'For you',
+  with_agent: 'With agent',
+  mine: 'Mine',
 };
 
-/** Dados da transferência: por que, para quem, com que segurança e até quando responder. */
+/** Handoff data: why, to whom, how confident and until when to reply. */
 export const HandoffInfoSchema = z.object({
   reason: HandoffReasonSchema,
   group: SupportGroupSchema,
   confidence: z.number().nullable(),
   at: z.string(),
-  /** Até quando um analista deve falar com o funcionário (1 h no crítico, 2 h úteis no resto). */
+  /** Until when an analyst should talk to the employee (1 h if critical, 2 business hours otherwise). */
   dueAt: z.string(),
   ticketId: z.string().nullable(),
   summary: z.string(),
@@ -70,10 +70,10 @@ export const CONSOLE_ACTIONS = ['assume', 'return', 'close'] as const;
 export type ConsoleAction = (typeof CONSOLE_ACTIONS)[number];
 
 export const AnalystMessageInputSchema = z.object({
-  text: z.string().trim().min(1, 'Escreva uma mensagem.').max(2000, 'Mensagem muito longa (máx. 2000 caracteres).'),
+  text: z.string().trim().min(1, 'Write a message.').max(2000, 'Message too long (max. 2000 characters).'),
 });
 
-/** Quem está olhando a fila (os filtros "Para você" e "Minhas" dependem disso). */
+/** Who is looking at the queue (the "For you" and "Mine" filters depend on it). */
 export interface Viewer {
   readonly id: string;
   readonly group: SupportGroup | null;
@@ -81,13 +81,13 @@ export interface Viewer {
 
 export function matchesFilter(item: QueueItem, filter: QueueFilter, viewer: Viewer): boolean {
   switch (filter) {
-    case 'todas':
+    case 'all':
       return true;
-    case 'para_voce':
+    case 'for_you':
       return item.status === 'waiting_analyst' && (viewer.group === null || item.handoff?.group === viewer.group);
-    case 'com_agent':
+    case 'with_agent':
       return item.status === 'agent';
-    case 'minhas':
+    case 'mine':
       return item.status === 'with_analyst' && item.assignedAnalystId === viewer.id;
   }
 }
@@ -101,36 +101,37 @@ export interface QueueBadge {
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
-/** Rótulo de status de uma conversa na fila, do ponto de vista de quem olha. */
+/** Status label of a conversation in the queue, from the viewer's point of view. */
 export function queueBadge(item: QueueItem, viewer: Viewer): QueueBadge {
   switch (item.status) {
     case 'waiting_analyst': {
       const h = item.handoff;
       if (h?.reason === 'low_confidence') {
         return {
-          label: h.confidence !== null ? `Agent pediu ajuda · confiança ${pct(h.confidence)}` : 'Agent pediu ajuda',
+          label:
+            h.confidence !== null ? `Agent asked for help · confidence ${pct(h.confidence)}` : 'Agent asked for help',
           tone: 'warning',
         };
       }
-      if (h?.reason === 'critical') return { label: 'Transferida · caso crítico', tone: 'danger' };
-      if (h?.reason === 'overdue') return { label: 'Transferida · chamado vencido', tone: 'violet' };
-      return { label: 'Transferida', tone: 'violet' };
+      if (h?.reason === 'critical') return { label: 'Transferred · critical case', tone: 'danger' };
+      if (h?.reason === 'overdue') return { label: 'Transferred · overdue ticket', tone: 'violet' };
+      return { label: 'Transferred', tone: 'violet' };
     }
     case 'with_analyst':
       return item.assignedAnalystId === viewer.id
-        ? { label: 'Com você', tone: 'primary' }
-        : { label: `Com ${item.assignedAnalystName ?? 'outro analista'}`, tone: 'muted' };
+        ? { label: 'With you', tone: 'primary' }
+        : { label: `With ${item.assignedAnalystName ?? 'another analyst'}`, tone: 'muted' };
     case 'agent':
       return item.handoff
-        ? { label: 'Com o agent · devolvida', tone: 'success' }
-        : { label: 'Com o agent', tone: 'success' };
+        ? { label: 'With agent · handed back', tone: 'success' }
+        : { label: 'With agent', tone: 'success' };
     case 'closed':
       if (item.closedBy === 'analyst') {
-        return { label: `Encerrada por ${item.assignedAnalystName ?? 'analista'}`, tone: 'muted' };
+        return { label: `Closed by ${item.assignedAnalystName ?? 'analyst'}`, tone: 'muted' };
       }
       return item.handoff
-        ? { label: 'Encerrada pelo funcionário', tone: 'muted' }
-        : { label: 'Resolvida pelo agent', tone: 'success' };
+        ? { label: 'Closed by the employee', tone: 'muted' }
+        : { label: 'Solved by the agent', tone: 'success' };
   }
 }
 
@@ -138,8 +139,8 @@ export const handoffReasonLabel = (item: QueueItem): string | null =>
   item.handoff ? HANDOFF_REASON_LABELS[item.handoff.reason] : null;
 
 /**
- * Ordem da fila: quem espera um analista vem primeiro (crítico antes, depois o prazo
- * mais curto); depois quem está em atendimento, com o agent e, por fim, as encerradas.
+ * Queue order: those waiting for an analyst come first (critical before the rest, then the
+ * shortest deadline); then the ones being handled, with the agent and, last, the closed ones.
  */
 export function compareQueueItems(a: QueueItem, b: QueueItem): number {
   const rank = (i: QueueItem) =>
@@ -159,7 +160,7 @@ export function compareQueueItems(a: QueueItem, b: QueueItem): number {
   return b.lastMessageAt.localeCompare(a.lastMessageAt);
 }
 
-/** O analista pode fazer esta ação agora? (A máquina de estados no servidor é quem decide.) */
+/** Can the analyst take this action now? (The state machine on the server has the final say.) */
 export function allowedActions(item: QueueItem, viewer: Viewer): Record<ConsoleAction | 'reply', boolean> {
   const mine = item.status === 'with_analyst' && item.assignedAnalystId === viewer.id;
   const free = item.status === 'agent' || item.status === 'waiting_analyst';

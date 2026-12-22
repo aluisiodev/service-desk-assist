@@ -6,12 +6,12 @@ import type { NextConfig } from 'next';
 const appDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(appDir, '../..');
 
-// Um único .env na raiz do monorepo serve ao app e ao service desk.
+// A single .env at the monorepo root serves both the app and the service desk.
 const rootEnv = resolve(repoRoot, '.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
-  // Os pacotes do monorepo (@sda/*) ficam fora de apps/web.
+  // The monorepo packages (@sda/*) live outside apps/web.
   turbopack: { root: repoRoot },
   outputFileTracingRoot: repoRoot,
   poweredByHeader: false,

@@ -4,7 +4,7 @@ import type { AgentStep, DraftView } from '../../../lib/chat';
 import type { DraftService } from '../../drafts/service';
 import type { AgentContext, AgentEmitter, HandoffRequest, ServiceDeskAccess } from '../types';
 
-/** Resposta final que o modelo entrega pela ferramenta `responder`. */
+/** Final answer the model delivers through the `reply` tool. */
 export interface FinalAnswer {
   readonly message: string;
   readonly intent: string;
@@ -23,10 +23,10 @@ export interface TurnDeps {
 }
 
 /**
- * Estado de um turno do agent (uma mensagem do funcionário → uma resposta).
- * As ferramentas registram aqui o que fizeram; o código monta os cards a partir
- * destes dados (nunca do texto do modelo), então o modelo não consegue inventar
- * chamados nem mostrar dados de outra pessoa.
+ * State of one agent turn (one employee message → one reply).
+ * The tools record here what they did; the code builds the cards from this data (never
+ * from the model's text), so the model cannot make up tickets or show someone else's
+ * data.
  */
 export class TurnState {
   readonly steps: AgentStep[] = [];
@@ -45,8 +45,8 @@ export class TurnState {
     this.sd = deps.serviceDesk.forActor(ctx.user.employeeId, {
       onRetry: (info) =>
         this.step({
-          label: 'sistema de chamados instável, tentei de novo',
-          detail: `${info.reason} em ${info.method} ${info.path}`,
+          label: 'ticket system unstable, tried again',
+          detail: `${info.reason} on ${info.method} ${info.path}`,
           status: 'error',
         }),
     });

@@ -22,18 +22,18 @@ interface Props {
   readonly conversation: QueueItem;
   readonly tickets: TicketsState;
   readonly onRetry: () => void;
-  /** Em telas menores o painel abre por cima da conversa e tem botão de fechar. */
+  /** On smaller screens the panel opens over the conversation and has a close button. */
   readonly onClose?: () => void;
   readonly className?: string;
 }
 
-/** Painel lateral (Tela 5): quem é o funcionário e os chamados dele no service desk. */
+/** Side panel (Screen 5): who the employee is and their tickets in the service desk. */
 export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, className = '' }: Props) {
   const related = c.handoff?.ticketId ?? null;
   return (
     <aside
       className={`min-h-0 w-[300px] shrink-0 flex-col overflow-y-auto border-l border-rule bg-paper ${className}`}
-      aria-label="Funcionário e chamados"
+      aria-label="Employee and tickets"
     >
       <div className="flex items-start gap-3 border-b border-rule px-5 py-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-desk text-[13px] font-bold text-ink-2">
@@ -51,7 +51,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, clas
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar painel"
+            aria-label="Close panel"
             className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-desk"
           >
             <X className="size-4" aria-hidden="true" />
@@ -61,22 +61,22 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, clas
 
       <div className="flex flex-col gap-1 border-b border-rule px-5 py-3 text-[12.5px] text-ink-3">
         <span>
-          {c.employeeMessageCount}/{c.messageLimit} mensagens com o assistente
+          {c.employeeMessageCount}/{c.messageLimit} assistant messages
         </span>
         <span>
-          Conversa iniciada em {formatDayMonth(c.createdAt)}, {formatTime(c.createdAt)}
+          Conversation started on {formatDayMonth(c.createdAt)}, {formatTime(c.createdAt)}
         </span>
       </div>
 
       <section className="flex flex-col gap-2.5 px-5 py-4">
         <div className="flex items-center justify-between">
           <h2 className="text-[13px] font-semibold text-ink">
-            Chamados{tickets.status === 'ok' ? ` (${tickets.tickets.length})` : ''}
+            Tickets{tickets.status === 'ok' ? ` (${tickets.tickets.length})` : ''}
           </h2>
           <button
             type="button"
             onClick={onRetry}
-            aria-label="Atualizar chamados"
+            aria-label="Refresh tickets"
             className="grid size-7 place-items-center rounded-md text-ink-3 hover:bg-desk"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -85,7 +85,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, clas
 
         {tickets.status === 'loading' && (
           <p className="flex items-center gap-2 text-[12.5px] text-ink-3">
-            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Consultando o service desk…
+            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Checking the service desk…
           </p>
         )}
         {tickets.status === 'error' && (
@@ -94,7 +94,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, clas
           </p>
         )}
         {tickets.status === 'ok' && tickets.tickets.length === 0 && (
-          <p className="text-[12.5px] text-ink-3">Nenhum chamado deste funcionário.</p>
+          <p className="text-[12.5px] text-ink-3">This employee has no tickets.</p>
         )}
         {tickets.status === 'ok' && (
           <ul className="flex flex-col gap-2">
@@ -130,14 +130,14 @@ function TicketRow({ ticket: t, related }: { ticket: TicketSummary; related: boo
           {PRIORITY_LABELS[t.priority]}
         </span>
         {t.overdue ? (
-          <span className="font-semibold text-danger-text">prazo vencido</span>
+          <span className="font-semibold text-danger-text">overdue</span>
         ) : t.dueAt ? (
           <span>
-            resposta até {formatDayMonth(t.dueAt)}, {formatTime(t.dueAt)}
+            reply by {formatDayMonth(t.dueAt)}, {formatTime(t.dueAt)}
           </span>
         ) : null}
       </div>
-      {related && <p className="text-[11.5px] font-medium text-violet-text">Relacionado à transferência</p>}
+      {related && <p className="text-[11.5px] font-medium text-violet-text">Related to the handoff</p>}
     </li>
   );
 }

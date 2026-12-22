@@ -18,7 +18,7 @@ export const ANA: SessionUser = {
   employeeId: 'emp-ana',
   name: 'Ana Souza',
   email: 'ana.souza@example.com',
-  department: 'Financeiro',
+  department: 'Finance',
   role: 'employee',
   supportGroup: null,
 };
@@ -26,7 +26,7 @@ export const RAFAEL: SessionUser = {
   employeeId: 'ana-rafael',
   name: 'Rafael Lima',
   email: 'rafael.lima@example.com',
-  department: 'TI · Service desk',
+  department: 'IT · Service desk',
   role: 'analyst',
   supportGroup: 'N2',
 };
@@ -36,7 +36,7 @@ const tempUrl = (name: string) => `file:${join(mkdtempSync(join(tmpdir(), 'sda-w
 
 const databases = new WeakMap<ConversationRepository, Client>();
 
-/** Banco do app vazio, num arquivo temporário. */
+/** Empty app database, in a temporary file. */
 export async function createConversationRepo(): Promise<ConversationRepository> {
   const db = await openAppDatabase(tempUrl('app.db'));
   const repo = new ConversationRepository(db);
@@ -44,14 +44,19 @@ export async function createConversationRepo(): Promise<ConversationRepository> 
   return repo;
 }
 
-/** Serviço de rascunhos no mesmo banco do repositório de conversas. */
-export function draftsFor(repo: ConversationRepository): DraftService {
+/** The database behind a repository created here. */
+export function databaseOf(repo: ConversationRepository): Client {
   const db = databases.get(repo);
-  if (!db) throw new Error('Repositório sem banco de teste');
-  return new DraftService(new DraftRepository(db), repo);
+  if (!db) throw new Error('Repository without a test database');
+  return db;
 }
 
-/** Service desk real (em memória do processo, sem rede) com os dados de exemplo. */
+/** Draft service on the same database as the conversation repository. */
+export function draftsFor(repo: ConversationRepository): DraftService {
+  return new DraftService(new DraftRepository(databaseOf(repo)), repo);
+}
+
+/** Real service desk (in process memory, no network) with the sample data. */
 export async function createServiceDesk(opts: { down?: boolean } = {}) {
   const db = await openDatabase(tempUrl('sd.db'));
   await seed(db, NOW);

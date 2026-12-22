@@ -1,6 +1,6 @@
 /**
- * Banco do app (separado do banco do service desk): sessões de login, conversas,
- * mensagens e o estado de cada conversa. Sobrevive a reinícios.
+ * App database (separate from the service desk database): login sessions, conversations,
+ * messages and the state of each conversation. Survives restarts.
  */
 export const APP_SCHEMA_SQL = /* sql */ `
 CREATE TABLE IF NOT EXISTS sessions (
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS conversations (
   last_message_preview   TEXT,
   created_at             TEXT NOT NULL,
   updated_at             TEXT NOT NULL,
-  -- Controle de concorrência otimista: dois analistas não assumem a mesma conversa.
+  -- Optimistic concurrency control: two analysts cannot take the same conversation.
   version                INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_conversations_employee ON conversations (employee_id, status);
@@ -52,19 +52,19 @@ CREATE TABLE IF NOT EXISTS messages (
   author_id       TEXT,
   author_name     TEXT,
   text            TEXT NOT NULL,
-  blocks          TEXT NOT NULL DEFAULT '[]', -- JSON: cards, opções rápidas…
-  trace           TEXT,                       -- JSON: decisão do agent
+  blocks          TEXT NOT NULL DEFAULT '[]', -- JSON: cards, quick replies…
+  trace           TEXT,                       -- JSON: the agent's decision
   created_at      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages (conversation_id, seq);
 
--- Rascunhos de chamado/atualização aguardando confirmação do funcionário.
+-- Ticket/update drafts waiting for the employee's confirmation.
 CREATE TABLE IF NOT EXISTS ticket_drafts (
   seq             INTEGER PRIMARY KEY AUTOINCREMENT,
   id              TEXT UNIQUE,              -- "D-381"
   conversation_id TEXT NOT NULL REFERENCES conversations(id),
   employee_id     TEXT NOT NULL,
-  message_id      TEXT,                     -- mensagem do agent que mostra o rascunho
+  message_id      TEXT,                     -- agent message that shows the draft
   kind            TEXT NOT NULL CHECK (kind IN ('create', 'comment', 'reopen')),
   data            TEXT NOT NULL,            -- JSON
   status          TEXT NOT NULL CHECK (status IN ('pending', 'confirmed', 'cancelled', 'superseded')),
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS ticket_drafts (
 );
 CREATE INDEX IF NOT EXISTS idx_drafts_conversation ON ticket_drafts (conversation_id, status);
 
--- Respostas com IA por dia (fuso de São Paulo), para a cota diária.
+-- AI replies per day (São Paulo time), for the daily quota.
 CREATE TABLE IF NOT EXISTS ai_usage (
   day   TEXT PRIMARY KEY,                 -- "2026-10-27"
   calls INTEGER NOT NULL

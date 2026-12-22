@@ -7,8 +7,8 @@ import { knowledgeBaseRoutes } from './routes/knowledge-base';
 import { ticketRoutes } from './routes/tickets';
 
 /**
- * Monta a API do service desk simulado. Recebe as dependências prontas (banco, relógio,
- * configuração de instabilidade) para que os testes usem a mesma app que o servidor.
+ * Builds the simulated service desk API. It receives ready-made dependencies (database, clock,
+ * instability settings) so that the tests use the same app as the server.
  */
 export function createApp(deps: AppDeps) {
   const repos = createRepositories(deps.db);
@@ -16,7 +16,7 @@ export function createApp(deps: AppDeps) {
 
   const app = new Hono<AppEnv>();
   app.onError((err, c) => errorResponse(c, err));
-  app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Rota não encontrada.' } }, 404));
+  app.notFound((c) => c.json({ error: { code: 'not_found', message: 'Route not found.' } }, 404));
 
   app.use('*', async (c, next) => {
     c.set('repos', repos);

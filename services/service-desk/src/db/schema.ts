@@ -1,6 +1,6 @@
 /**
- * Esquema do "sistema legado" de chamados. Idempotente (IF NOT EXISTS), aplicado na
- * inicialização, então os dados sobrevivem a reinícios.
+ * Schema of the ticket "legacy system". Idempotent (IF NOT EXISTS), applied at startup,
+ * so the data survives restarts.
  */
 export const SCHEMA_SQL = /* sql */ `
 PRAGMA foreign_keys = ON;
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS sequences (
   value INTEGER NOT NULL
 );
 
--- Respostas já dadas a POSTs com Idempotency-Key: um retry após queda não duplica nada.
+-- Responses already given to POSTs with an Idempotency-Key: a retry after an outage duplicates nothing.
 CREATE TABLE IF NOT EXISTS idempotency_keys (
   key        TEXT NOT NULL,
   actor_id   TEXT NOT NULL,
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
 );
 `;
 
-/** Tabelas na ordem segura para apagar (filhas antes das mães). */
+/** Tables in a safe order for deletion (children before parents). */
 export const TABLES_DROP_ORDER = [
   'idempotency_keys',
   'ticket_events',

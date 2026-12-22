@@ -3,41 +3,41 @@ import { isSameOrigin } from '@/server/origin';
 
 const PUBLIC = 'https://service-desk-assist.onrender.com';
 
-/** Requisição como o Next a vê atrás do proxy: URL interna, cabeçalhos do proxy opcionais. */
+/** Request as Next sees it behind the proxy: internal URL, optional proxy headers. */
 const post = (headers: Record<string, string>, url = 'http://localhost:10000/api/chat/messages') =>
   new Request(url, { method: 'POST', headers });
 
-describe('verificação de origem (CSRF)', () => {
-  it('aceita requisição sem Origin (não vem de navegador em POST cross-site)', () => {
+describe('origin check (CSRF)', () => {
+  it('accepts a request without Origin (it does not come from a browser cross-site POST)', () => {
     expect(isSameOrigin(post({}), {})).toBe(true);
   });
 
-  it('aceita quando o Origin é o host da própria URL (desenvolvimento)', () => {
+  it('accepts when the Origin is the host of the URL itself (development)', () => {
     const req = post({ origin: 'http://localhost:3000' }, 'http://localhost:3000/api/chat/new');
     expect(isSameOrigin(req, {})).toBe(true);
   });
 
-  it('atrás de proxy: aceita o Origin público quando o proxy repassa X-Forwarded-Host', () => {
+  it('behind a proxy: accepts the public Origin when the proxy passes on X-Forwarded-Host', () => {
     const req = post({ origin: PUBLIC, 'x-forwarded-host': 'service-desk-assist.onrender.com' });
     expect(isSameOrigin(req, {})).toBe(true);
   });
 
-  it('usa só o primeiro valor de X-Forwarded-Host', () => {
-    const req = post({ origin: PUBLIC, 'x-forwarded-host': 'service-desk-assist.onrender.com, interno.local' });
+  it('uses only the first X-Forwarded-Host value', () => {
+    const req = post({ origin: PUBLIC, 'x-forwarded-host': 'service-desk-assist.onrender.com, internal.local' });
     expect(isSameOrigin(req, {})).toBe(true);
     const trap = post({
-      origin: 'https://interno.local',
-      'x-forwarded-host': 'service-desk-assist.onrender.com, interno.local',
+      origin: 'https://internal.local',
+      'x-forwarded-host': 'service-desk-assist.onrender.com, internal.local',
     });
     expect(isSameOrigin(trap, {})).toBe(false);
   });
 
-  it('aceita a URL pública declarada no ambiente (RENDER_EXTERNAL_URL ou APP_ORIGIN)', () => {
+  it('accepts the public URL declared in the environment (RENDER_EXTERNAL_URL or APP_ORIGIN)', () => {
     expect(isSameOrigin(post({ origin: PUBLIC }), { RENDER_EXTERNAL_URL: PUBLIC })).toBe(true);
     expect(isSameOrigin(post({ origin: PUBLIC }), { APP_ORIGIN: PUBLIC })).toBe(true);
   });
 
-  it('recusa o Origin de outro site, mesmo com o proxy configurado', () => {
+  it('refuses the Origin of another site, even with the proxy configured', () => {
     const req = post({
       origin: 'https://site-malicioso.example',
       'x-forwarded-host': 'service-desk-assist.onrender.com',
@@ -45,12 +45,12 @@ describe('verificação de origem (CSRF)', () => {
     expect(isSameOrigin(req, { RENDER_EXTERNAL_URL: PUBLIC })).toBe(false);
   });
 
-  it('recusa sem proxy configurado quando o Origin não bate com nada conhecido', () => {
+  it('refuses without a configured proxy when the Origin matches nothing known', () => {
     expect(isSameOrigin(post({ origin: PUBLIC }), {})).toBe(false);
   });
 
-  it('recusa Origin malformado e o literal "null"', () => {
-    expect(isSameOrigin(post({ origin: 'não é uma url' }), {})).toBe(false);
+  it('refuses a malformed Origin and the literal "null"', () => {
+    expect(isSameOrigin(post({ origin: 'not a url' }), {})).toBe(false);
     expect(isSameOrigin(post({ origin: 'null' }), {})).toBe(false);
   });
 });

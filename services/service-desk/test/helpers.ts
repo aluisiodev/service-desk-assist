@@ -8,7 +8,7 @@ import { openDatabase } from '../src/db/client';
 import { seed } from '../src/seed/seed';
 
 export const API_KEY = 'test-api-key-0123456789';
-/** Terça-feira, 27/10/2026, 10:00 em São Paulo. */
+/** Tuesday, 2026-10-27, 10:00 AM in São Paulo. */
 export const NOW = new Date('2026-10-27T10:00:00-03:00');
 
 export const NO_CHAOS: ChaosOptions = { failureRate: 0, outageMs: 0, latencyMs: 0 };
@@ -16,7 +16,7 @@ export const NO_CHAOS: ChaosOptions = { failureRate: 0, outageMs: 0, latencyMs: 
 export interface TestServer {
   readonly db: Client;
   readonly app: ReturnType<typeof createApp>;
-  /** Faz uma requisição já com a chave de API e, se informado, o funcionário. */
+  /** Makes a request already carrying the API key and, if given, the employee. */
   call(
     path: string,
     init?: { method?: string; actor?: string; body?: unknown; headers?: Record<string, string> },
@@ -54,10 +54,10 @@ export const RAFAEL = 'ana-rafael';
 
 export const vpnTicket = {
   type: 'INC',
-  category: 'rede_vpn',
-  title: 'VPN não conecta no notebook — erro 809',
-  description: 'Desde ontem o notebook (Windows 11) não conecta na VPN e mostra o erro 809.',
-  priority: 'alta',
-  priorityReason: 'Há um compromisso hoje que depende da solução.',
+  category: 'network_vpn',
+  title: "VPN won't connect on my laptop — error 809",
+  description: 'Since yesterday my laptop (Windows 11) has not connected to the VPN and shows error 809.',
+  priority: 'high',
+  priorityReason: 'A commitment today depends on the fix.',
   impact: 'individual',
 } as const;

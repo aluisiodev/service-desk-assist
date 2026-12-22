@@ -1,12 +1,12 @@
 /**
- * Verificação do agent com os provedores de IA reais (usa as chaves do .env).
+ * Checks the agent with the real AI providers (uses the keys in .env).
  *
  *   npm run agent:smoke            → testa Gemini e Groq
- *   npm run agent:smoke -- groq    → testa só um provedor
+ *   npm run agent:smoke -- groq    → tests a single provider
  *
- * Roda o service desk em memória (dados de exemplo, sem tocar nos seus bancos) e
- * conversa como a Ana em alguns cenários do PRD. Mostra, para cada resposta, quem
- * respondeu, as ações, a decisão, o tempo e os tokens. As chaves nunca são exibidas.
+ * Runs the service desk in memory (sample data, without touching your databases) and
+ * chats as Ana in a few PRD scenarios. For each reply, it shows who answered, the
+ * actions, the decision, the time and the tokens. Keys are never displayed.
  */
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,7 +31,7 @@ const ANA: SessionUser = {
   employeeId: 'emp-ana',
   name: 'Ana Souza',
   email: 'ana.souza@example.com',
-  department: 'Financeiro',
+  department: 'Finance',
   role: 'employee',
   supportGroup: null,
 };
@@ -55,17 +55,17 @@ const PROVIDERS = {
 type Provider = keyof typeof PROVIDERS;
 
 const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = [
-  { title: 'Dúvida respondida pela central de ajuda', turns: ['Qual o horário de atendimento do service desk?'] },
-  { title: 'Consulta de chamado sem número (Tela 3)', turns: ['Qual o status do meu chamado?'] },
+  { title: 'Question answered by the help center', turns: ['What are the service desk hours?'] },
+  { title: 'Ticket question without a number (Screen 3)', turns: ['What is the status of my ticket?'] },
   {
-    title: 'Abertura de chamado com confirmação (Tela 2)',
+    title: 'Opening a ticket with confirmation (Screen 2)',
     turns: [
-      'Meu notebook não conecta na VPN desde ontem. Aparece o erro 809.',
-      'Só eu. Tenho reunião com um cliente às 14h e preciso da VPN funcionando.',
+      "My laptop hasn't connected to the VPN since yesterday. It shows error 809.",
+      'Only me. I have a client meeting at 14:00 and I need the VPN working.',
     ],
     confirmDraft: true,
   },
-  { title: 'Assunto fora de TI', turns: ['Quanto vou receber de vale-refeição este mês?'] },
+  { title: 'Non-IT topic', turns: ['How much will I get in meal vouchers this month?'] },
 ];
 
 async function buildService(provider: Provider) {
@@ -107,11 +107,11 @@ const printed = new Set<string>();
 
 function show(m: ChatMessage) {
   if (printed.has(m.id)) {
-    // Mensagem já exibida cujo card mudou (ex.: rascunho confirmado).
+    // Message already shown whose card changed (e.g. confirmed draft).
     for (const b of m.blocks) {
       if (b.type === 'ticket_draft') {
         console.log(
-          `     ↻ card atualizado: rascunho ${b.draft.id} · ${b.draft.status}${b.draft.ticketId ? ` → ${b.draft.ticketId}` : ''}`,
+          `     ↻ card updated: draft ${b.draft.id} · ${b.draft.status}${b.draft.ticketId ? ` → ${b.draft.ticketId}` : ''}`,
         );
       }
     }
@@ -127,23 +127,23 @@ function show(m: ChatMessage) {
       console.log(`     ${s.status === 'error' ? '✗' : '✓'} ${s.label}${s.detail ? ` — ${s.detail}` : ''}`);
     const conf = t.confidence !== undefined ? `${Math.round(t.confidence * 100)}%` : '—';
     console.log(
-      `     · intenção: ${t.intent ?? '—'} | segurança: ${conf} | ${t.engine} | ${((t.durationMs ?? 0) / 1000).toFixed(1)} s | ${t.tokens ?? '?'} tokens`,
+      `     · intent: ${t.intent ?? '—'} | confidence: ${conf} | ${t.engine} | ${((t.durationMs ?? 0) / 1000).toFixed(1)} s | ${t.tokens ?? '?'} tokens`,
     );
-    if (t.reasoning) console.log(`     · por quê: ${t.reasoning}`);
+    if (t.reasoning) console.log(`     · why: ${t.reasoning}`);
   }
   for (const b of m.blocks) {
     if (b.type === 'ticket_draft') {
       const d = b.draft;
       const extra =
         d.kind === 'create'
-          ? ` prioridade ${d.data.priority}, ${d.data.category}, "${d.data.title}"`
+          ? ` ${d.data.priority} priority, ${d.data.category}, "${d.data.title}"`
           : ` ${d.kind} ${d.data.ticketId}`;
-      console.log(`     [rascunho ${d.id} · ${d.status}${d.ticketId ? ` → ${d.ticketId}` : ''}]${extra}`);
+      console.log(`     [draft ${d.id} · ${d.status}${d.ticketId ? ` → ${d.ticketId}` : ''}]${extra}`);
     } else if (b.type === 'ticket_card')
-      console.log(`     [card ${b.ticket.id}${b.ticket.overdue ? ' · vencido' : ''}]`);
-    else if (b.type === 'ticket_list') console.log(`     [lista: ${b.tickets.map((x) => x.id).join(', ')}]`);
-    else if (b.type === 'article') console.log(`     [artigo: ${b.title}]`);
-    else if (b.type === 'quick_replies') console.log(`     [opções: ${b.options.map((o) => o.label).join(' | ')}]`);
+      console.log(`     [card ${b.ticket.id}${b.ticket.overdue ? ' · overdue' : ''}]`);
+    else if (b.type === 'ticket_list') console.log(`     [list: ${b.tickets.map((x) => x.id).join(', ')}]`);
+    else if (b.type === 'article') console.log(`     [article: ${b.title}]`);
+    else if (b.type === 'quick_replies') console.log(`     [options: ${b.options.map((o) => o.label).join(' | ')}]`);
   }
 }
 
@@ -151,7 +151,7 @@ async function run(provider: Provider) {
   const p = PROVIDERS[provider];
   console.log(`\n══════ ${p.label} · ${p.model} ══════`);
   if (!p.hasKey) {
-    console.log(`  (pulado: ${p.keyName} não está no .env)`);
+    console.log(`  (skipped: ${p.keyName} is not in .env)`);
     return { provider, ok: 0, failed: 0, skipped: true };
   }
   const service = await buildService(provider);
@@ -164,7 +164,7 @@ async function run(provider: Provider) {
       const { messages } = await service.sendEmployeeMessage(ANA, text);
       messages.forEach(show);
       const reply = messages.filter((m) => m.role === 'agent').at(-1);
-      if (reply?.trace?.intent === 'erro') failed++;
+      if (reply?.trace?.intent === 'error') failed++;
       else ok++;
     }
     if (scenario.confirmDraft) {
@@ -173,10 +173,10 @@ async function run(provider: Provider) {
         .flatMap((m) => m.blocks)
         .find((b) => b.type === 'ticket_draft' && b.draft.status === 'pending');
       if (draft?.type === 'ticket_draft') {
-        console.log(`\n  👤 Ana clica em Confirmar (${draft.draft.id})`);
+        console.log(`\n  👤 Ana clicks Confirm (${draft.draft.id})`);
         (await service.confirmDraft(ANA, draft.draft.id)).messages.filter((m) => m.role !== 'employee').forEach(show);
       } else {
-        console.log('  (o agent não montou rascunho neste cenário)');
+        console.log('  (the agent did not prepare a draft in this scenario)');
       }
     }
   }
@@ -188,10 +188,10 @@ const targets: Provider[] = arg && arg in PROVIDERS ? [arg] : ['google', 'groq']
 const results = [];
 for (const t of targets) results.push(await run(t));
 
-console.log('\n══════ Resumo ══════');
+console.log('\n══════ Summary ══════');
 for (const r of results) {
   console.log(
-    `  ${PROVIDERS[r.provider].label}: ${r.skipped ? 'sem chave' : `${r.ok} resposta(s) ok, ${r.failed} com erro`}`,
+    `  ${PROVIDERS[r.provider].label}: ${r.skipped ? 'no key' : `${r.ok} reply(ies) ok, ${r.failed} with errors`}`,
   );
 }
 process.exit(results.some((r) => r.failed > 0) ? 1 : 0);

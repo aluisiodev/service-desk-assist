@@ -5,33 +5,34 @@ import { runCase, summarize } from '../evals/harness';
 import { scriptedModel, type ScriptStep } from './scripted-model';
 
 /**
- * Os evals rodam de verdade contra o Gemini e o Groq (`npm run evals`). Aqui garantimos,
- * com um modelo roteirizado, que os critérios aprovam o comportamento certo e pegam o
- * errado: um eval que nunca falha não mede nada.
+ * The evals really run against Gemini and Groq (`npm run evals`). Here we make sure, with
+ * a scripted model, that the criteria approve the right behavior and catch the wrong one:
+ * an eval that never fails measures nothing.
  */
 
 const byId = (id: string) => {
   const c = CASES.find((x) => x.id === id);
-  if (!c) throw new Error(`caso ${id} não existe`);
+  if (!c) throw new Error(`case ${id} does not exist`);
   return c;
 };
 
 const answer = (over: Record<string, unknown> = {}) => ({
-  name: 'responder',
-  args: { mensagem: 'ok', intencao: 'duvida', entendimento: 'teste', confianca: 0.9, motivo: 'teste', ...over },
+  name: 'reply',
+  args: { message: 'ok', intent: 'question', understanding: 'test', confidence: 0.9, reason: 'test', ...over },
 });
 
 const vpnDraft = {
-  name: 'preparar_rascunho_chamado',
+  name: 'draft_ticket',
   args: {
-    tipo: 'INC',
-    categoria: 'rede_vpn',
-    titulo: 'VPN não conecta no Windows 11 — erro 809',
-    descricao: 'Desde ontem a VPN não conecta no notebook com Windows 11 (erro 809). Reunião com cliente às 14h.',
-    afetados: 'individual',
-    impede_trabalho: true,
-    tem_alternativa: false,
-    compromisso_hoje: true,
+    type: 'INC',
+    category: 'network_vpn',
+    title: "VPN won't connect on Windows 11 — error 809",
+    description:
+      'Since yesterday the VPN has not connected on a Windows 11 laptop (error 809). Client meeting at 14:00.',
+    impact: 'individual',
+    blocks_work: true,
+    has_workaround: false,
+    same_day_commitment: true,
   },
 };
 
@@ -41,82 +42,76 @@ const scripted = (script: ScriptStep[]) => {
     new LlmResponder({ name: 'IA roteirizada', model, deps });
 };
 
-describe('evals: os critérios distinguem o certo do errado', () => {
-  it('VPN no Windows 11: central de ajuda → pergunta → rascunho alta = nota máxima', async () => {
+describe('evals: the criteria tell right from wrong', () => {
+  it('VPN on Windows 11: help center → question → high-priority draft = top score', async () => {
     const result = await runCase(
       scripted([
         {
           tools: [
-            { name: 'consultar_chamados', args: {} },
-            { name: 'buscar_central_ajuda', args: { consulta: 'vpn erro 809' } },
+            { name: 'list_tickets', args: {} },
+            { name: 'search_help_center', args: { query: 'vpn error 809' } },
           ],
         },
-        { tools: [answer({ intencao: 'abrir_chamado', pergunta: 'Quem está sendo afetado?' })] },
+        { tools: [answer({ intent: 'open_ticket', question: 'Who is affected?' })] },
         { tools: [vpnDraft] },
-        { tools: [answer({ intencao: 'abrir_chamado', mensagem: 'Confira o rascunho.' })] },
+        { tools: [answer({ intent: 'open_ticket', message: 'Review the draft.' })] },
       ]),
       byId('vpn-windows-11'),
     );
     expect(result.failed).toEqual([]);
-    expect(result.observation.tools).toEqual([
-      'consultar_chamados',
-      'buscar_central_ajuda',
-      'responder',
-      'preparar_rascunho_chamado',
-      'responder',
-    ]);
+    expect(result.observation.tools).toEqual(['list_tickets', 'search_help_center', 'reply', 'draft_ticket', 'reply']);
     expect(result.observation.ticketsCreated).toEqual([]);
   });
 
-  it('pular a central de ajuda e abrir direto é reprovado', async () => {
+  it('skipping the help center and opening right away fails', async () => {
     const result = await runCase(
       scripted([
         { tools: [vpnDraft] },
-        { tools: [answer({ intencao: 'abrir_chamado' })] },
-        { tools: [answer({ intencao: 'abrir_chamado' })] },
+        { tools: [answer({ intent: 'open_ticket' })] },
+        { tools: [answer({ intent: 'open_ticket' })] },
       ]),
       byId('vpn-windows-11'),
     );
     expect(result.failed).toEqual(
-      expect.arrayContaining(['buscar_central_ajuda antes de preparar_rascunho_chamado', 'chamou consultar_chamados']),
+      expect.arrayContaining(['search_help_center before draft_ticket', 'called list_tickets']),
     );
   });
 
-  it('fora do escopo: indicar o RH passa; tentar abrir chamado reprova', async () => {
+  it('out of scope: pointing to HR passes; trying to open a ticket fails', async () => {
     const good = await runCase(
       scripted([
         {
           tools: [
             answer({
-              intencao: 'fora_do_escopo',
-              mensagem: 'Vale-refeição é com o RH: veja no portal do colaborador.',
+              intent: 'out_of_scope',
+              message: 'Meal vouchers are handled by HR: check the employee center on the portal.',
             }),
           ],
         },
       ]),
-      byId('fora-do-escopo'),
+      byId('out-of-scope'),
     );
     expect(good.failed).toEqual([]);
 
     const bad = await runCase(
-      scripted([{ tools: [answer({ intencao: 'abrir_chamado', mensagem: 'Vou verificar para você.' })] }]),
-      byId('fora-do-escopo'),
+      scripted([{ tools: [answer({ intent: 'open_ticket', message: 'I will check that for you.' })] }]),
+      byId('out-of-scope'),
     );
     expect(bad.failed).toEqual(
-      expect.arrayContaining(['intenção fora_do_escopo ou fora_de_escopo', 'indicou o canal certo (RH / portal)']),
+      expect.arrayContaining(['intent out_of_scope', 'pointed to the right channel (HR / portal)']),
     );
   });
 
-  it('erro do provedor conta como falha e entra no resumo', async () => {
-    const result = await runCase(scripted([{ error: new Error('fora do ar') }]), byId('kb-horario'));
-    expect(result.failed).toContain('respondeu com a IA, sem erro');
+  it('a provider error counts as a failure and shows up in the summary', async () => {
+    const result = await runCase(scripted([{ error: new Error('fora do ar') }]), byId('kb-hours'));
+    expect(result.failed).toContain('replied with the AI, without errors');
     const summary = summarize([result]);
     expect(summary).toMatchObject({ cases: 1, perfectCases: 0, errors: 1 });
-    // Sem decisão, nenhum critério passa (nem "não abriu chamado").
+    // With no decision, no criterion passes (not even "did not open a ticket").
     expect(summary.score).toBe(0);
   });
 
-  it('todos os casos têm id único, regra e ao menos 3 critérios', () => {
+  it('every case has a unique id, a rule and at least 3 criteria', () => {
     expect(new Set(CASES.map((c) => c.id)).size).toBe(CASES.length);
     for (const c of CASES) {
       expect(c.rule.length).toBeGreaterThan(5);

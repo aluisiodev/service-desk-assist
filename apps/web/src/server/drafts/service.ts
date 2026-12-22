@@ -3,8 +3,8 @@ import type { ConversationRepository } from '../conversations/repository';
 import type { Draft, DraftRepository, NewDraft } from './repository';
 
 /**
- * Ciclo de vida dos rascunhos e o reflexo disso no chat: quando um rascunho muda de
- * status, o card dele na mensagem original também muda (os botões somem).
+ * Draft life cycle and how it shows in the chat: when a draft changes status, its card
+ * in the original message changes too (the buttons disappear).
  */
 export class DraftService {
   constructor(
@@ -12,7 +12,7 @@ export class DraftService {
     private readonly conversations: ConversationRepository,
   ) {}
 
-  /** Cria um rascunho pendente; o anterior (se houver) vira "substituído" no chat. */
+  /** Creates a pending draft; the previous one (if any) becomes "superseded" in the chat. */
   async create(conversationId: string, employeeId: string, draft: NewDraft, now: Date): Promise<Draft> {
     const previous = await this.drafts.findPending(conversationId);
     const created = await this.drafts.create(conversationId, employeeId, draft, now);
@@ -20,7 +20,7 @@ export class DraftService {
     return created;
   }
 
-  /** Reescreve o card do rascunho na mensagem em que ele aparece. */
+  /** Rewrites the draft card in the message where it appears. */
   async refreshBlock(draft: Draft): Promise<ChatMessage | null> {
     if (!draft.messageId) return null;
     const message = await this.conversations.findMessage(draft.messageId);
@@ -34,8 +34,8 @@ export class DraftService {
   }
 
   /**
-   * Desfaz um rascunho de um turno descartado (a resposta nunca chegou ao funcionário).
-   * O que estava pendente antes do turno, e que este substituiu, volta a ficar pendente.
+   * Undoes a draft from a discarded turn (the reply never reached the employee).
+   * What was pending before the turn, and was superseded by this one, becomes pending again.
    */
   async discard(draftId: string, previous: DraftView | null, now: Date): Promise<void> {
     await this.drafts.settle(draftId, 'cancelled', null, now);

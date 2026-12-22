@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    // Mesmo alias do apps/web/tsconfig.json.
+    // Same alias as apps/web/tsconfig.json.
     alias: [{ find: /^@\//, replacement: fileURLToPath(new URL('./apps/web/src/', import.meta.url)) }],
   },
   test: {

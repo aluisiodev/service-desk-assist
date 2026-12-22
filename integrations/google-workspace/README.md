@@ -1,110 +1,119 @@
-# Integração com o Google Workspace
+# Google Workspace integration
 
-Um funcionário responde o Google Forms **"Abrir chamado de TI"**. Um script do Google (Apps Script) manda a resposta para o Service-desk assist, que decide a prioridade por regra e abre o chamado. O script anota o resultado na planilha e envia um e-mail de confirmação.
+An employee answers the Google form **"Open an IT ticket"**. A Google script (Apps Script) sends the response to Service-desk assist, which decides the priority by rule and opens the ticket. The script writes the result to the spreadsheet and sends a confirmation email.
 
 ```
-Google Forms ──▶ planilha "Chamados" ──▶ onFormSubmit (Apps Script)
+Google Forms ──▶ "Tickets" spreadsheet ──▶ onFormSubmit (Apps Script)
                         ▲                       │  POST /api/integrations/workspace/tickets
                         │                       │  x-integration-key · Idempotency-Key
                         │                       ▼
-   número, prioridade, motivo e prazo ◀── Service-desk assist
+   number, priority, reason and deadline ◀── Service-desk assist
                                                 │
-                                                └──▶ e-mail de confirmação (número, prazo e artigo sugerido)
+                                                └──▶ confirmation email (number, deadline and suggested article)
 ```
 
-## Arquivos
+## Files
 
-| Arquivo | O que faz |
+| File | What it does |
 |---|---|
-| `src/Mapping.gs` | Funções puras: resposta do Forms → corpo da API, resposta da API → planilha e e-mail. É a parte testada |
-| `src/Api.gs` | Chamada HTTP com até 3 tentativas e a mesma `Idempotency-Key` |
-| `src/Sheet.gs` | Leitura e escrita na planilha; aba **Log** com HTTP e latência de cada execução |
-| `src/Mail.gs` | E-mail de confirmação |
-| `src/Triggers.gs` | Gatilho do Forms e instalação do gatilho por código |
-| `src/Config.gs` | Lê as Propriedades do script |
-| `setup/CreateForm.gs` | Roda uma vez, num projeto separado: cria o formulário e a planilha |
-| `appsscript.json` | Manifesto: fuso horário e permissões |
+| `src/Mapping.gs` | Pure functions: Forms response → API body, API response → spreadsheet and email. This is the tested part |
+| `src/Api.gs` | HTTP call with up to 3 attempts and the same `Idempotency-Key` |
+| `src/Sheet.gs` | Reading from and writing to the spreadsheet; **Log** sheet with the HTTP code and latency of every run |
+| `src/Mail.gs` | Confirmation email |
+| `src/Triggers.gs` | Forms trigger, and installing the trigger from code |
+| `src/Config.gs` | Reads the Script properties |
+| `setup/CreateForm.gs` | Runs once, in a separate project: creates the form and the spreadsheet |
+| `appsscript.json` | Manifest: time zone and permissions |
 
-## Permissões (escopos) e por quê
+## Permissions (scopes) and why
 
-| Escopo | Para quê |
+| Scope | What for |
 |---|---|
-| `spreadsheets.currentonly` | Ler e escrever **só nesta planilha**, não nas outras da conta |
-| `script.external_request` | Chamar a API do app |
-| `script.send_mail` | Enviar o e-mail de confirmação. O script usa `MailApp`, que só envia; `GmailApp` pediria acesso à caixa de entrada |
-| `script.scriptapp` | Criar o gatilho por código (`installTriggers`) |
+| `spreadsheets.currentonly` | Read and write **only this spreadsheet**, not the others in the account |
+| `script.external_request` | Call the app's API |
+| `script.send_mail` | Send the confirmation email. The script uses `MailApp`, which can only send; `GmailApp` would ask for access to the inbox |
+| `script.scriptapp` | Create the trigger from code (`installTriggers`) |
 
-## Instalação
+## Setup
 
-Antes de começar, o app precisa estar publicado com esta versão, com o banco do service desk recriado (veja "Publicar" no README da raiz) e com a variável `WORKSPACE_INTEGRATION_KEY` definida. Para gerar a chave:
+Before you start, the app must be deployed with this version, with the databases recreated (see "Deploying" in the root README) and with the `WORKSPACE_INTEGRATION_KEY` variable set. To generate the key:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-### 1. Criar o formulário e a planilha
+### 1. Create the form and the spreadsheet
 
-1. Abra <https://script.google.com>, crie um projeto novo e apague o código que vier nele.
-2. Cole o conteúdo de `setup/CreateForm.gs`, salve, escolha `createSupportForm` e clique em **Executar**.
-3. Autorize. Como o script é seu e não foi verificado pelo Google, pode aparecer um aviso: **Avançado → Acessar**.
-4. O registro de execução mostra três links: editar o formulário, responder e a planilha.
-5. No formulário, em **Configurações → Respostas → Coletar endereços de e-mail**, escolha **Verificado**.
-6. Pode apagar esse projeto do Apps Script: ele tinha permissões amplas e não é mais necessário.
+1. Open <https://script.google.com>, create a new project and delete the code that comes in it.
+2. Paste the contents of `setup/CreateForm.gs`, save, choose `createSupportForm` and click **Run**.
+3. Authorize it. Since the script is yours and was not verified by Google, a warning may show up: **Advanced → Go to project**.
+4. The execution log shows three links: edit the form, answer it, and the spreadsheet.
+5. In the form, under **Settings → Responses → Collect email addresses**, choose **Verified**.
+6. You can delete that Apps Script project: it had broad permissions and is no longer needed.
 
-### 2. Enviar o script para a planilha
+### 2. Put the script in the spreadsheet
 
-1. Abra a planilha **Chamados** → **Extensões → Apps Script**. Isso cria o script ligado à planilha.
-2. Em **Configurações do projeto**, copie o **ID do script**.
-3. Ative a API do Apps Script em <https://script.google.com/home/usersettings>.
-4. No terminal, nesta pasta (`integrations/google-workspace`):
+Open the **Tickets** spreadsheet → **Extensions → Apps Script**. That creates the script bound to the spreadsheet. Then choose one of the two ways.
+
+**By hand (nothing to install):**
+
+1. Under **Project Settings**, turn on **Show "appsscript.json" manifest file in editor**.
+2. Replace the contents of `appsscript.json` with the file in this folder.
+3. For each of the 6 files in `src/`, create a script file with the same name (without `.gs`) and paste its contents. Delete the `Code.gs` that came with the project.
+
+**With [clasp](https://github.com/google/clasp), Google's command-line tool** (it asks for broad permissions over your Apps Script projects):
+
+1. Under **Project Settings**, copy the **Script ID**.
+2. Turn on the Apps Script API at <https://script.google.com/home/usersettings>.
+3. In the terminal, in this folder (`integrations/google-workspace`):
 
 ```powershell
-Copy-Item .clasp.json.example .clasp.json   # cole o ID do script dentro dele
+Copy-Item .clasp.json.example .clasp.json   # paste the script ID into it
 npx @google/clasp login
-npx @google/clasp show-file-status          # deve listar appsscript.json e os 6 arquivos de src/
+npx @google/clasp show-file-status          # must list appsscript.json and the 6 files in src/
 npx @google/clasp push
 ```
 
-O `push` substitui o que estiver no editor pelo que está nesta pasta. O `.clasp.json` fica fora do git.
+`push` replaces whatever is in the editor with what is in this folder. `.clasp.json` stays out of git.
 
-### 3. Configurar e ligar
+### 3. Configure and turn on
 
-1. No editor, **Configurações do projeto → Propriedades do script**, adicione:
+1. In the editor, under **Project Settings → Script properties**, add:
 
-| Propriedade | Valor |
+| Property | Value |
 |---|---|
-| `SERVICE_DESK_URL` | Endereço do app publicado, com `https://` |
-| `WORKSPACE_INTEGRATION_KEY` | O mesmo valor da variável do app |
-| `EMAIL_ALIASES` | Só para demonstração: `{"seu@gmail.com":"ana.souza@example.com"}` |
+| `SERVICE_DESK_URL` | Address of the deployed app, with `https://` |
+| `WORKSPACE_INTEGRATION_KEY` | The same value as the app's variable |
+| `EMAIL_ALIASES` | For demos only: `{"you@gmail.com":"ana.souza@example.com"}` |
 
-2. Recarregue o editor, escolha `installTriggers` e clique em **Executar**.
+2. Reload the editor, choose `installTriggers` and click **Run**.
 
-`EMAIL_ALIASES` existe porque os funcionários de exemplo usam `@example.com`, um domínio que não recebe e-mail. Com o apelido, o chamado é aberto como Ana Souza e a confirmação chega na sua caixa. Numa empresa de verdade, essa propriedade fica vazia.
+`EMAIL_ALIASES` exists because the sample employees use `@example.com`, a domain that receives no email. With the alias, the ticket is opened as Ana Souza and the confirmation reaches your inbox. In a real company, this property stays empty.
 
-### 4. Testar
+### 4. Test
 
-1. Responda o formulário. Em alguns segundos a linha ganha número, prioridade, motivo e prazo, e o e-mail chega.
-2. No editor, execute `reprocessLastResponse`. A mesma resposta é enviada de novo: o número continua o mesmo, nenhum chamado novo aparece e nenhum outro e-mail sai. É a `Idempotency-Key` funcionando.
+1. Answer the form. In a few seconds the row gets a number, priority, reason and deadline. The email can take a few minutes.
+2. In the editor, run `reprocessLastResponse`. The same response is sent again: the number stays the same, no new ticket shows up and no other email goes out. That is the `Idempotency-Key` at work.
 
-## O que significa cada status
+## What each status means
 
-| Status da integração | Significado |
+| Integration status | Meaning |
 |---|---|
-| Aberto | Chamado criado e confirmação enviada |
-| Possível duplicata | A pessoa já tem um chamado aberto quase igual; a coluna **Chamado** mostra qual |
-| Recusado | Dados inválidos ou e-mail que não é de um funcionário. Repetir não resolve |
-| Pendente | O app não respondeu ou a configuração está errada. Pode ser reenviado sem risco de duplicar |
+| Opened | Ticket created and confirmation sent |
+| Possible duplicate | The person already has a nearly identical open ticket; the **Ticket** column shows which one |
+| Rejected | Invalid data, or an email that does not belong to an employee. Repeating does not help |
+| Pending | The app did not respond, or the configuration is wrong. It can be sent again with no risk of duplicating |
 
-## Decisões
+## Decisions
 
-- **Prioridade por regra, sem IA.** O formulário já entrega os fatos em campos fechados (quem é afetado, se impede o trabalho, se há alternativa). Uma regra fixa dá sempre a mesma resposta, não custa nada e é fácil de testar.
-- **A chave de idempotência vem da resposta.** O gatilho da planilha não informa o id da resposta do Forms. O script calcula um hash de planilha + data e hora do envio + e-mail: a mesma resposta gera sempre a mesma chave. Ela fica gravada na coluna **ID da resposta**.
-- **Marca "Pendente" antes de chamar o app.** Se a execução cair no meio, a linha não se perde.
-- **Colunas achadas pelo nome, não pela posição.** Dá para reordenar a planilha sem quebrar o script. Não renomeie as perguntas do Forms: elas são o contrato com o `Mapping.gs`.
+- **Priority by rule, with no AI.** The form already gives the facts in closed fields (who is affected, whether it stops the work, whether there is a workaround). A fixed rule always gives the same answer, costs nothing and is easy to test.
+- **The idempotency key comes from the response.** The spreadsheet trigger does not give the Forms response id. The script calculates a hash of spreadsheet + submission date and time + email: the same response always produces the same key. It is stored in the **Response ID** column.
+- **Marks the row "Pending" before calling the app.** If the run stops halfway, the row is not lost.
+- **Columns found by name, not by position.** You can reorder the spreadsheet without breaking the script. Do not rename the Forms questions: they are the contract with `Mapping.gs`.
 
-## Limitações
+## Limitations
 
-- **E-mail verificado:** com **Verificado**, o Google confirma quem respondeu. Com "Entrada do participante", qualquer um pode digitar o e-mail de outra pessoa e abrir um chamado em nome dela.
-- **Conta gratuita:** o Google limita e-mails e chamadas por dia ([cotas](https://developers.google.com/apps-script/guides/services/quotas)).
-- **App no plano gratuito:** se ele estiver parado, a primeira chamada pode demorar ou falhar. As 3 tentativas cobrem parte dos casos; o resto fica "Pendente".
-- **Os testes não usam o Google.** `test/` roda a lógica no Node com imitações da planilha, do e-mail e da API. O funcionamento no Google de verdade é conferido pelo passo 4.
+- **Verified email:** with **Verified**, Google confirms who answered. With "Responder input", anyone can type someone else's email and open a ticket in their name.
+- **Free account:** Google limits emails and calls per day ([quotas](https://developers.google.com/apps-script/guides/services/quotas)).
+- **App on the free plan:** if it is asleep, the first call can be slow or fail. The 3 attempts cover some of the cases; the rest stay "Pending".
+- **The tests do not use Google.** `test/` runs the logic in Node with imitations of the spreadsheet, the email and the API. How it works on the real Google is checked by step 4.

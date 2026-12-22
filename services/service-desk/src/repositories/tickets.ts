@@ -79,7 +79,7 @@ export interface NewEvent {
 
 export type NewTicket = Omit<Ticket, 'id'>;
 
-/** Campos que podem mudar depois da abertura. Mapeados explicitamente para colunas. */
+/** Fields that can change after opening. Explicitly mapped to columns. */
 export interface TicketChanges {
   status?: Ticket['status'];
   assignedGroup?: Ticket['assignedGroup'];
@@ -139,8 +139,8 @@ export class TicketRepository {
   }
 
   /**
-   * Cria o chamado numa única transação: gera o número (INC-/REQ-), grava o chamado e o
-   * evento de abertura. Sem transação interativa para funcionar igual em arquivo e em memória.
+   * Creates the ticket in a single transaction: generates the number (INC-/REQ-), stores the ticket and
+   * the opening event. No interactive transaction, so it works the same on file and in memory.
    */
   async create(data: NewTicket, event: NewEvent): Promise<Ticket> {
     const seq = data.type;
@@ -179,13 +179,13 @@ export class TicketRepository {
     ];
     const results = await this.db.batch(statements, 'write');
     const idRow = results.at(-1)?.rows[0];
-    if (!idRow) throw new Error('Falha ao gerar o número do chamado');
+    if (!idRow) throw new Error('Failed to generate the ticket number');
     const created = await this.findById(text(idRow, 'id'));
-    if (!created) throw new Error('Chamado criado não encontrado');
+    if (!created) throw new Error('Created ticket not found');
     return created;
   }
 
-  /** Aplica mudanças e registra o evento correspondente, atomicamente. */
+  /** Applies changes and records the matching event, atomically. */
   async update(id: string, changes: TicketChanges, event: NewEvent, at: string): Promise<Ticket> {
     const sets = ['updated_at = ?'];
     const args: InValue[] = [at];
@@ -206,11 +206,11 @@ export class TicketRepository {
       'write',
     );
     const updated = await this.findById(id);
-    if (!updated) throw new Error(`Chamado ${id} sumiu durante a atualização`);
+    if (!updated) throw new Error(`Ticket ${id} disappeared during the update`);
     return updated;
   }
 
-  /** Usado pelo seed: grava um chamado com número já definido. */
+  /** Used by the seed: stores a ticket with a number already set. */
   async insertWithId(ticket: Ticket, events: readonly (NewEvent & { at: string })[]): Promise<void> {
     await this.db.batch(
       [

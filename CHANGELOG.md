@@ -1,12 +1,15 @@
 # Changelog
 
-## Não publicado
+## Unreleased
 
-- O projeto mudou de nome: de "Nexo Assist" para "Service-desk assist".
-- Os pacotes passaram para o escopo `@sda/*` e os e-mails de exemplo para `@example.com` (domínio reservado para exemplos, RFC 2606).
-- O cookie de sessão mudou de nome: quem estava conectado precisa entrar de novo.
-- Bancos existentes precisam ser recriados com `npm run db:reset` (veja "Publicar" no README).
-- Next.js 16.5.3 e hono 4.13.28, por avisos de segurança.
-- Marca nova: um balão de conversa com um "certo".
-- Chamados pelo Google Forms, com Google Apps Script (`integrations/google-workspace`): rotas `/api/integrations/workspace/tickets` e `/report`, ligadas pela variável `WORKSPACE_INTEGRATION_KEY`.
-- Correção: pedidos simultâneos com a mesma `Idempotency-Key` criavam mais de um chamado.
+- The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
+- Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Deploying" in the README).
+- Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.
+- The Google form must be created again: the questions, options and columns are the contract with `Mapping.gs`.
+- The project was renamed from "Nexo Assist" to "Service-desk assist".
+- Packages moved to the `@sda/*` scope, and the sample emails to `@example.com` (a domain reserved for examples, RFC 2606).
+- The session cookie has a new name: anyone who was signed in has to sign in again.
+- Next.js 16.5.3 and hono 4.13.28, because of security advisories.
+- New logo: a speech bubble with a check mark.
+- Tickets from Google Forms, with Google Apps Script (`integrations/google-workspace`): routes `/api/integrations/workspace/tickets` and `/report`, turned on by the `WORKSPACE_INTEGRATION_KEY` variable.
+- Fix: simultaneous requests with the same `Idempotency-Key` created more than one ticket.

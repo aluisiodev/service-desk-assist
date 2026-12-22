@@ -1,10 +1,10 @@
 /**
- * Limite de velocidade por chave (ex.: funcionário), no formato "balde de fichas":
- * cabem `limit` mensagens seguidas e uma ficha volta a cada `windowMs / limit`.
- * Quem passa do limite espera só até a próxima ficha (com 10 por minuto, até 6 s),
- * e não o minuto inteiro como numa janela fixa.
+ * Rate limit per key (e.g. employee), as a "token bucket": `limit` messages fit
+ * in a row and one token comes back every `windowMs / limit`.
+ * Whoever goes over the limit only waits for the next token (at 10 per minute, up to 6 s),
+ * not the whole minute as in a fixed window.
  *
- * Fica em memória: basta para um processo. Com várias instâncias, trocaria por Redis.
+ * It lives in memory: enough for one process. With several instances, it would move to Redis.
  */
 export type RateLimitResult = { readonly ok: true } | { readonly ok: false; readonly retryAfterSec: number };
 
@@ -12,13 +12,13 @@ export class RateLimiter {
   private readonly buckets = new Map<string, { tokens: number; at: number }>();
 
   constructor(
-    /** Mensagens seguidas permitidas (e o total por janela); 0 desliga o limite. */
+    /** Messages allowed in a row (and the total per window); 0 turns the limit off. */
     private readonly limit: number,
     private readonly windowMs: number = 60_000,
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Registra um evento e diz se ele está dentro do limite. */
+  /** Records an event and says whether it is within the limit. */
   hit(key: string): RateLimitResult {
     if (this.limit <= 0) return { ok: true };
     const t = this.now();

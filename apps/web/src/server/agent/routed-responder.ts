@@ -1,17 +1,17 @@
 import { normalizeText } from '@sda/domain';
 import type { AgentContext, AgentEmitter, AgentReply, AgentResponder } from './types';
 
-/** "Falar com um analista", "quero falar com um atendente"… (pedido explícito e curto). */
+/** "Talk to an analyst", "I want to speak to a person"… (explicit, short request). */
 const EXPLICIT_ANALYST =
-  /^(quero |preciso |posso )?(falar|conversar) com (um |uma |o |a )?(analista|atendente|humano|pessoa)\b/;
-/** Seleção na lista de chamados: "INC-20311 · Notebook lento…". */
+  /^(i want to |i need to |i would like to |i d like to |can i |could i |please )?(talk|speak) (to|with) (an? |the |a real )?(analyst|agent|human|person|someone)\b/;
+/** Selection from the ticket list: "INC-20311 · Laptop slow…". */
 const TICKET_SELECTION = /^(INC|REQ)-\d+ · /;
-/** "INC-20311: nova informação". */
+/** "INC-20311: new information". */
 const COMMENT_FORMAT = /^\s*(INC|REQ)[\s-]?\d{3,}\s*[:\-–]\s*.{10,}$/is;
 
 /**
- * Atalhos sem IA para pedidos inequívocos: são respondidos por regras (instantâneo,
- * custo zero e funcionam mesmo com a IA fora do ar). O resto vai para o agent.
+ * AI-free shortcuts for unambiguous requests: answered by rules (instant, zero cost
+ * and they work even when the AI is down). Everything else goes to the agent.
  */
 export class RoutedResponder implements AgentResponder {
   readonly name: string;

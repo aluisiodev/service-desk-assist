@@ -20,7 +20,7 @@ const cardClass = 'overflow-hidden rounded-2xl border border-ink/9 bg-paper shad
 
 interface BlockProps {
   readonly block: MessageBlock;
-  /** Só a última mensagem do agent aceita cliques (opções e seleção). */
+  /** Only the agent's last message accepts clicks (options and selection). */
   readonly interactive: boolean;
   readonly onSend: (text: string) => void;
 }
@@ -36,7 +36,7 @@ export function Block({ block, interactive, onSend }: BlockProps) {
     case 'ticket_draft':
       return <DraftCard draft={block.draft} />;
     case 'quick_replies':
-      return null; // renderizado dentro do balão (ver QuickReplies)
+      return null; // rendered inside the bubble (see QuickReplies)
   }
 }
 
@@ -55,7 +55,7 @@ export function QuickReplies({
   return (
     <div className="flex flex-col gap-3">
       {question && <p className="text-[14.5px] font-semibold text-ink">{question}</p>}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Opções rápidas">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick replies">
         {options.map((o, i) => (
           <button
             key={o.label}
@@ -87,7 +87,7 @@ function TicketSelector({
   onSend: (t: string) => void;
 }) {
   return (
-    <ul className={cardClass} aria-label="Seus chamados">
+    <ul className={cardClass} aria-label="Your tickets">
       {tickets.map((t, i) => (
         <li key={t.id} className={i > 0 ? 'border-t border-rule' : ''}>
           <button
@@ -101,7 +101,7 @@ function TicketSelector({
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-ink">{t.title}</span>
             <span className="hidden items-center gap-1.5 text-[12.5px] text-ink-3 sm:flex">
               <span className={`size-1.5 rounded-full ${t.overdue ? 'bg-danger' : TICKET_STATUS_DOT[t.status]}`} />
-              {t.overdue ? 'Prazo vencido' : TICKET_STATUS_LABELS[t.status]}
+              {t.overdue ? 'Overdue' : TICKET_STATUS_LABELS[t.status]}
             </span>
             <span className="w-11 shrink-0 text-right text-[12.5px] text-ink-3">{formatDayMonth(t.createdAt)}</span>
           </button>
@@ -113,10 +113,10 @@ function TicketSelector({
 
 export function TicketCard({ ticket: t }: { ticket: TicketSummary }) {
   return (
-    <article className={cardClass} aria-label={`Chamado ${t.id}`}>
+    <article className={cardClass} aria-label={`Ticket ${t.id}`}>
       <div className="flex flex-col gap-1.5 px-[18px] pb-3.5 pt-4">
         <div className="flex items-center gap-2 pb-0.5 text-[12.5px] text-ink-3">
-          <span className="font-medium">Chamado</span>
+          <span className="font-medium">Ticket</span>
           <span className="size-[3px] rounded-full bg-rule" />
           <span>{t.id}</span>
           <span className="flex-1" />
@@ -129,21 +129,21 @@ export function TicketCard({ ticket: t }: { ticket: TicketSummary }) {
         <p className="text-[13.5px] leading-normal text-ink-2">{t.description}</p>
       </div>
       <dl className="mx-[18px] mb-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-rule pt-3 sm:grid-cols-4">
-        <Field label="Categoria">{CATEGORY_LABELS[t.category]}</Field>
-        <Field label="Prioridade">
+        <Field label="Category">{CATEGORY_LABELS[t.category]}</Field>
+        <Field label="Priority">
           <span className="flex items-center gap-1.5">
             <span className={`size-1.5 rounded-full ${PRIORITY_DOT[t.priority]}`} />
             {PRIORITY_LABELS[t.priority]}
           </span>
         </Field>
-        <Field label="Aberto em">{formatDateTime(t.createdAt)}</Field>
-        <Field label="Última atualização">
+        <Field label="Opened on">{formatDateTime(t.createdAt)}</Field>
+        <Field label="Last update">
           <span className={t.overdue ? 'text-warning-text' : ''}>{formatRelative(t.updatedAt)}</span>
           {t.overdue ? (
-            <span className="text-[13.5px] font-normal text-ink-3"> · prazo vencido</span>
+            <span className="text-[13.5px] font-normal text-ink-3"> · overdue</span>
           ) : t.dueAt ? (
             <span className="block text-[12.5px] font-normal text-ink-3">
-              resposta até {formatDayMonth(t.dueAt)}, {formatTime(t.dueAt)}
+              reply by {formatDayMonth(t.dueAt)}, {formatTime(t.dueAt)}
             </span>
           ) : null}
         </Field>
@@ -165,7 +165,7 @@ function ArticleCard({ title, body }: { title: string; body: string }) {
   return (
     <article className={`${cardClass} px-[18px] py-4`}>
       <p className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-medium text-ink-3">
-        <BookOpen className="size-3.5" aria-hidden="true" /> Central de ajuda
+        <BookOpen className="size-3.5" aria-hidden="true" /> Help center
       </p>
       <h3 className="text-[15.5px] font-semibold text-ink">{title}</h3>
       <p className="mt-1 text-[13.5px] leading-normal text-ink-2">{body}</p>
@@ -174,27 +174,26 @@ function ArticleCard({ title, body }: { title: string; body: string }) {
 }
 
 const DRAFT_STATE: Record<DraftView['status'], { label: string; dot: string; text: string }> = {
-  pending: { label: 'Aguardando confirmação', dot: 'bg-warning', text: 'text-warning-text' },
-  confirmed: { label: 'Confirmado', dot: 'bg-success', text: 'text-success-text' },
-  cancelled: { label: 'Cancelado', dot: 'bg-ink-3/40', text: 'text-ink-3' },
-  superseded: { label: 'Substituído por outro rascunho', dot: 'bg-ink-3/40', text: 'text-ink-3' },
+  pending: { label: 'Waiting for confirmation', dot: 'bg-warning', text: 'text-warning-text' },
+  confirmed: { label: 'Confirmed', dot: 'bg-success', text: 'text-success-text' },
+  cancelled: { label: 'Canceled', dot: 'bg-ink-3/40', text: 'text-ink-3' },
+  superseded: { label: 'Replaced by another draft', dot: 'bg-ink-3/40', text: 'text-ink-3' },
 };
 
-/** Card de rascunho (Tela 2): nada é gravado no service desk antes de "Confirmar". */
+/** Draft card (Screen 2): nothing is saved to the service desk before "Confirm". */
 function DraftCard({ draft }: { draft: DraftView }) {
   const { draftAction, editDraft, busy, readOnly } = useChatActions();
   const state = DRAFT_STATE[draft.status];
   const pending = draft.status === 'pending';
-  const kind =
-    draft.kind === 'create' ? 'Novo chamado' : draft.kind === 'comment' ? 'Complementar chamado' : 'Reabrir chamado';
+  const kind = draft.kind === 'create' ? 'New ticket' : draft.kind === 'comment' ? 'Add information' : 'Reopen ticket';
 
   return (
-    <article className={`${cardClass} ${pending ? '' : 'opacity-80'}`} aria-label={`Rascunho ${draft.id}`}>
+    <article className={`${cardClass} ${pending ? '' : 'opacity-80'}`} aria-label={`Draft ${draft.id}`}>
       <div className="flex flex-col gap-1.5 px-[18px] pb-3.5 pt-4">
         <div className="flex items-center gap-2 pb-0.5 text-[12.5px] text-ink-3">
           <span className="font-medium">{kind}</span>
           <span className="size-[3px] rounded-full bg-rule" />
-          <span>Rascunho {draft.id}</span>
+          <span>Draft {draft.id}</span>
           <span className="flex-1" />
           <span className={`flex items-center gap-1.5 font-medium ${state.text}`}>
             <span className={`size-1.5 rounded-full ${state.dot}`} />
@@ -217,28 +216,28 @@ function DraftCard({ draft }: { draft: DraftView }) {
         )}
       </div>
 
-      {/* Depois de confirmado/cancelado, o card fica compacto (o chamado aparece logo abaixo). */}
+      {/* Once confirmed/canceled, the card is compact (the ticket shows up right below). */}
       {draft.kind === 'create' && pending && (
         <dl className="mx-[18px] mb-4 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-rule pt-3 sm:grid-cols-3">
-          <Field label="Categoria">
+          <Field label="Category">
             {CATEGORY_LABELS[draft.data.category]} <span className="font-normal text-ink-3">· {draft.data.type}</span>
           </Field>
-          <Field label="Prioridade">
+          <Field label="Priority">
             <span className="flex flex-wrap items-center gap-1.5" title={draft.data.priorityReason}>
               <span className={`size-1.5 rounded-full ${PRIORITY_DOT[draft.data.priority]}`} />
               {PRIORITY_LABELS[draft.data.priority]}
               <span className="text-[13.5px] font-normal text-ink-3">
-                · resposta até {formatDayMonth(draft.data.dueAt)}, {formatTime(draft.data.dueAt)}
+                · reply by {formatDayMonth(draft.data.dueAt)}, {formatTime(draft.data.dueAt)}
               </span>
             </span>
           </Field>
-          <Field label="Afetados">{IMPACT_LABELS[draft.data.impact]}</Field>
+          <Field label="Affected">{IMPACT_LABELS[draft.data.impact]}</Field>
         </dl>
       )}
 
       {pending && readOnly && (
         <p className="border-t border-rule bg-desk px-[18px] py-2.5 text-[12.5px] text-ink-3">
-          Aguardando o funcionário confirmar. Nada foi gravado no service desk ainda.
+          Waiting for the employee to confirm. Nothing has been saved to the service desk yet.
         </p>
       )}
       {pending && !readOnly && (
@@ -250,7 +249,7 @@ function DraftCard({ draft }: { draft: DraftView }) {
             className="flex h-9 items-center gap-2 rounded-lg bg-cta pl-3.5 pr-2.5 text-[13.5px] font-semibold text-white hover:bg-cta-hover disabled:opacity-60"
           >
             {busy ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : null}
-            Confirmar
+            Confirm
             <kbd className="rounded-md bg-white/15 px-[5px] py-px font-ui text-[11.5px] font-normal text-white/80">
               Ctrl ↵
             </kbd>
@@ -262,7 +261,7 @@ function DraftCard({ draft }: { draft: DraftView }) {
               onClick={() => editDraft(draft.id)}
               className="flex h-9 items-center rounded-lg border border-ink/12 bg-paper px-3.5 text-[13.5px] font-medium text-ink shadow-field hover:bg-desk disabled:opacity-60"
             >
-              Editar
+              Edit
             </button>
           )}
           <button
@@ -271,7 +270,7 @@ function DraftCard({ draft }: { draft: DraftView }) {
             onClick={() => draftAction(draft.id, 'cancel')}
             className="flex h-9 items-center rounded-lg px-3.5 text-[13.5px] font-medium text-ink-2 hover:bg-paper disabled:opacity-60"
           >
-            Cancelar
+            Cancel
           </button>
         </div>
       )}

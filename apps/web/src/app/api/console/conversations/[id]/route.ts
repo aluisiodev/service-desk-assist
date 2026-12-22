@@ -3,7 +3,7 @@ import type { ConsoleSnapshot } from '@/lib/console';
 import { container } from '@/server/container';
 import { withUser } from '@/server/http';
 
-/** GET /api/console/conversations/:id?after=<seq>: conversa e mensagens novas (polling). */
+/** GET /api/console/conversations/:id?after=<seq>: conversation and new messages (polling). */
 export const GET = withUser<{ params: Promise<{ id: string }> }>('analyst', async (_user, req, ctx) => {
   const { id } = await ctx.params;
   const after = Number(new URL(req.url).searchParams.get('after') ?? 0);

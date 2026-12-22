@@ -9,11 +9,11 @@ import { container } from '@/server/container';
 
 const LoginSchema = z.object({
   email: z
-    .email('Informe um e-mail válido.')
+    .email('Enter a valid email.')
     .transform((e) => e.trim().toLowerCase())
-    .refine((e) => e.endsWith('@example.com'), 'Use seu e-mail corporativo (@example.com).'),
-  // Desafio: qualquer senha é aceita para os funcionários dos dados de exemplo.
-  password: z.string().min(1, 'Informe a senha.'),
+    .refine((e) => e.endsWith('@example.com'), 'Use your corporate email (@example.com).'),
+  // Challenge: any password is accepted for the employees in the sample data.
+  password: z.string().min(1, 'Enter your password.'),
   remember: z.boolean(),
 });
 
@@ -40,13 +40,13 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   try {
     employee = await serviceDesk.findEmployeeByEmail(parsed.data.email);
   } catch {
-    return { email: rawEmail, error: 'O service desk está indisponível agora. Tente de novo em instantes.' };
+    return { email: rawEmail, error: 'The service desk is unavailable right now. Try again shortly.' };
   }
-  // Conta técnica de integração responde como e-mail inexistente: ninguém entra por ela.
+  // The integration service account answers like a nonexistent email: nobody signs in with it.
   if (!employee || isServiceAccount(employee)) {
     return {
       email: rawEmail,
-      error: 'Não encontramos esse e-mail corporativo. Confira o endereço ou ligue no ramal 4000.',
+      error: 'We could not find this corporate email. Check the address or call extension 4000.',
     };
   }
 
@@ -56,10 +56,10 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    // Sem "manter conectado", o cookie some ao fechar o navegador.
+    // Without "keep me signed in", the cookie is gone when the browser closes.
     ...(parsed.data.remember ? { expires: expiresAt } : {}),
   });
-  redirect(employee.role === 'analyst' ? '/console' : '/atendimento');
+  redirect(employee.role === 'analyst' ? '/console' : '/support');
 }
 
 export async function logout(): Promise<void> {

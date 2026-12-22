@@ -27,71 +27,71 @@ async function responder(opts?: { down?: boolean }) {
   return { r: new BasicResponder(sd.access), sd };
 }
 
-describe('modo básico (sem IA)', () => {
-  it('lista os chamados abertos para escolher, com a ação visível', async () => {
+describe('basic mode (no AI)', () => {
+  it('lists the open tickets to choose from, with the action visible', async () => {
     const { r } = await responder();
-    const reply = await r.respond(ctx('Qual o status do meu chamado?'));
+    const reply = await r.respond(ctx('What is the status of my ticket?'));
     const m = reply.messages[0]!;
-    expect(m.text).toMatch(/3 chamados abertos/);
+    expect(m.text).toMatch(/3 open tickets/);
     expect(m.blocks?.[0]).toMatchObject({ type: 'ticket_list', selectable: true });
-    expect(m.trace.steps.map((s) => s.label)).toContain('consultou seus chamados');
+    expect(m.trace.steps.map((s) => s.label)).toContain('checked your tickets');
   });
 
-  it('mostra o chamado escolhido e oferece analista quando está vencido', async () => {
+  it('shows the chosen ticket and offers an analyst when it is overdue', async () => {
     const { r } = await responder();
-    const m = (await r.respond(ctx('INC-20311 · Notebook lento após atualização'))).messages[0]!;
+    const m = (await r.respond(ctx('INC-20311 · Laptop slow after the update'))).messages[0]!;
     expect(m.blocks?.[0]).toMatchObject({ type: 'ticket_card', ticket: { id: 'INC-20311', overdue: true } });
     expect(m.blocks?.[1]).toMatchObject({ type: 'quick_replies' });
-    expect(m.trace.steps.map((s) => s.label)).toEqual(['consultou o INC-20311', 'calculou o prazo']);
+    expect(m.trace.steps.map((s) => s.label)).toEqual(['checked INC-20311', 'calculated the deadline']);
   });
 
-  it('não mostra chamado de outra pessoa', async () => {
+  it("does not show someone else's ticket", async () => {
     const { r } = await responder();
     const m = (await r.respond(ctx('E o INC-20330?'))).messages[0]!;
-    expect(m.text).toMatch(/Não encontrei/);
+    expect(m.text).toMatch(/could not find/);
     expect(m.blocks ?? []).toEqual([]);
   });
 
-  it('transfere com resumo e leva o chamado vencido para o N2', async () => {
+  it('hands off with a summary and sends the overdue ticket to N2', async () => {
     const { r } = await responder();
     const reply = await r.respond(
-      ctx('Falar com um analista', [
-        { role: 'agent', text: 'Está vencido', blocks: [] },
-        { role: 'employee', text: 'INC-20311 · Notebook lento' },
+      ctx('Talk to an analyst', [
+        { role: 'agent', text: 'It is overdue', blocks: [] },
+        { role: 'employee', text: 'INC-20311 · Laptop slow' },
       ]),
     );
     expect(reply.handoff).toMatchObject({ reason: 'overdue', group: 'N2', ticketId: 'INC-20311' });
     expect(reply.handoff?.summary).toMatch(/INC-20311/);
   });
 
-  it('busca na central de ajuda', async () => {
+  it('searches the help center', async () => {
     const { r } = await responder();
-    const m = (await r.respond(ctx('Meu notebook não conecta na VPN. Aparece o erro 809.'))).messages[0]!;
+    const m = (await r.respond(ctx("My laptop won't connect to the VPN. It shows error 809."))).messages[0]!;
     expect(m.blocks?.[0]).toMatchObject({ type: 'article', id: 'kb-vpn-809' });
   });
 
-  it('complementa um chamado no formato "número: informação"', async () => {
+  it('adds information to a ticket in the "number: information" format', async () => {
     const { r, sd } = await responder();
-    const m = (await r.respond(ctx('INC-20311: agora também trava ao abrir o Excel'))).messages[0]!;
-    expect(m.text).toMatch(/adicionei a informação/);
+    const m = (await r.respond(ctx('INC-20311: now it also freezes when I open Excel'))).messages[0]!;
+    expect(m.text).toMatch(/added the information/);
     const events = await sd.client.forActor('emp-ana').getTicketEvents('INC-20311');
     expect(events.at(-1)).toMatchObject({
       kind: 'comment',
       actorType: 'agent',
-      body: 'agora também trava ao abrir o Excel',
+      body: 'now it also freezes when I open Excel',
     });
   });
 
-  it('redireciona assuntos fora de TI', async () => {
+  it('redirects non-IT topics', async () => {
     const { r } = await responder();
-    const m = (await r.respond(ctx('Quando cai o vale refeição?'))).messages[0]!;
-    expect(m.trace.intent).toBe('fora_do_escopo');
+    const m = (await r.respond(ctx('When are meal vouchers paid?'))).messages[0]!;
+    expect(m.trace.intent).toBe('out_of_scope');
   });
 
-  it('com o sistema de chamados fora do ar, explica e registra as tentativas', async () => {
+  it('with the ticket system down, explains it and records the attempts', async () => {
     const { r } = await responder({ down: true });
-    const m = (await r.respond(ctx('Qual o status do meu chamado?'))).messages[0]!;
-    expect(m.text).toMatch(/fora do ar/);
+    const m = (await r.respond(ctx('What is the status of my ticket?'))).messages[0]!;
+    expect(m.text).toMatch(/down right now/);
     expect(m.trace.steps.filter((s) => s.status === 'error').length).toBeGreaterThanOrEqual(3);
   });
 });

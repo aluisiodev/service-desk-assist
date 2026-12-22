@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Serviço de chamados e central de ajuda simulados (o 'sistema legado' da Empresa Exemplo), separado do agent.",
+  "description": "Simulated ticket service and help center (Example Corp's 'legacy system'), separate from the agent.",
   "exports": {
     ".": "./src/index.ts"
   },

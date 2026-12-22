@@ -7,18 +7,18 @@ import { ARTICLES, EMPLOYEES, SEQUENCES, TICKETS, type RelativeTime } from './da
 
 const DAY_MS = 86_400_000;
 
-/** Converte "N dias atrás às HH:MM (São Paulo)" em ISO, a partir de `now`. */
+/** Converts "N days ago at HH:MM (São Paulo)" to ISO, relative to `now`. */
 export function resolveRelative(now: Date, rel: RelativeTime): string {
   const offsetMs = DEFAULT_CALENDAR.utcOffsetMinutes * 60_000;
   const local = new Date(now.getTime() + offsetMs - rel.daysAgo * DAY_MS);
   local.setUTCHours(rel.hour, rel.minute ?? 0, 0, 0);
   let utc = local.getTime() - offsetMs;
-  // "Hoje às 9h" não pode ficar no futuro se o seed rodar às 8h: limita a agora.
+  // "Today at 9 AM" cannot be in the future if the seed runs at 8 AM: cap it at now.
   if (utc > now.getTime()) utc = now.getTime();
   return new Date(utc).toISOString();
 }
 
-/** Grava todos os dados de exemplo. Espera um banco vazio. */
+/** Stores all the sample data. Expects an empty database. */
 export async function seed(db: Client, now: Date): Promise<void> {
   const repos = createRepositories(db);
   for (const e of EMPLOYEES) await repos.employees.insert(e);
@@ -44,7 +44,7 @@ export async function seed(db: Client, now: Date): Promise<void> {
   for (const [name, value] of Object.entries(SEQUENCES)) await repos.tickets.setSequence(name, value);
 }
 
-/** Popula só se o banco ainda não tiver funcionários. Devolve true se populou. */
+/** Seeds only if the database has no employees yet. Returns true if it did. */
 export async function seedIfEmpty(db: Client, now: Date): Promise<boolean> {
   const rs = await db.execute('SELECT COUNT(*) AS n FROM employees');
   const count = Number(rs.rows[0]?.['n'] ?? 0);
@@ -53,7 +53,7 @@ export async function seedIfEmpty(db: Client, now: Date): Promise<boolean> {
   return true;
 }
 
-/** Apaga tudo e recria do zero (npm run db:reset). */
+/** Deletes everything and recreates it from scratch (npm run db:reset). */
 export async function resetDatabase(db: Client, now: Date): Promise<void> {
   await db.executeMultiple(TABLES_DROP_ORDER.map((t) => `DROP TABLE IF EXISTS ${t};`).join('\n'));
   await migrate(db);

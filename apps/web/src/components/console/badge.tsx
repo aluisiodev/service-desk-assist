@@ -9,7 +9,7 @@ const TONES: Record<BadgeTone, { pill: string; dot: string }> = {
   muted: { pill: 'bg-desk text-ink-3', dot: 'bg-ink-3/50' },
 };
 
-/** Pílula de status de uma conversa ("Transferida", "Agent pediu ajuda · confiança 41%"…). */
+/** Status pill of a conversation ("Transferred", "Agent asked for help · confidence 41%"…). */
 export function StatusBadge({ badge, size = 'sm' }: { badge: QueueBadge; size?: 'sm' | 'md' }) {
   const tone = TONES[badge.tone];
   return (

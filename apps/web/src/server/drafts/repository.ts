@@ -20,7 +20,7 @@ export type NewDraft =
   | { readonly kind: 'create'; readonly data: NewTicketDraft }
   | { readonly kind: 'comment' | 'reopen'; readonly data: TicketUpdateDraft };
 
-/** Os números começam em D-381, como no protótipo. */
+/** Numbers start at D-381, as in the prototype. */
 const DRAFT_NUMBER_OFFSET = 380;
 
 function toDraft(row: Row): Draft {
@@ -42,7 +42,7 @@ function toDraft(row: Row): Draft {
 export class DraftRepository {
   constructor(private readonly db: Client) {}
 
-  /** Cria um rascunho pendente e marca os anteriores da conversa como substituídos. */
+  /** Creates a pending draft and marks the previous ones in the conversation as superseded. */
   async create(conversationId: string, employeeId: string, draft: NewDraft, now: Date): Promise<Draft> {
     const at = now.toISOString();
     const results = await this.db.batch(
@@ -66,7 +66,7 @@ export class DraftRepository {
       'write',
     );
     const row = results.at(-1)?.rows[0];
-    if (!row) throw new Error('Rascunho criado não encontrado');
+    if (!row) throw new Error('Created draft not found');
     return toDraft(row);
   }
 
@@ -79,7 +79,7 @@ export class DraftRepository {
     return row ? toDraft(row) : null;
   }
 
-  /** O rascunho pendente mais recente da conversa, se houver. */
+  /** The conversation's most recent pending draft, if any. */
   async findPending(conversationId: string): Promise<Draft | null> {
     const rs = await this.db.execute({
       sql: `SELECT * FROM ticket_drafts WHERE conversation_id = ? AND status = 'pending' ORDER BY seq DESC LIMIT 1`,
@@ -93,7 +93,7 @@ export class DraftRepository {
     await this.db.execute({ sql: 'UPDATE ticket_drafts SET message_id = ? WHERE id = ?', args: [messageId, id] });
   }
 
-  /** Muda o status só se o rascunho ainda estiver pendente (evita confirmar duas vezes). */
+  /** Changes the status only if the draft is still pending (avoids confirming twice). */
   async settle(
     id: string,
     status: Exclude<DraftStatus, 'pending'>,
@@ -111,7 +111,7 @@ export class DraftRepository {
     await this.db.execute({ sql: 'UPDATE ticket_drafts SET ticket_id = ? WHERE id = ?', args: [ticketId, id] });
   }
 
-  /** Devolve o rascunho para pendente (quando a criação no service desk falha). */
+  /** Returns the draft to pending (when the creation in the service desk fails). */
   async reopen(id: string, now: Date): Promise<void> {
     await this.db.execute({
       sql: `UPDATE ticket_drafts SET status = 'pending', ticket_id = NULL, updated_at = ? WHERE id = ?`,

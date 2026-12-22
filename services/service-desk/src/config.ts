@@ -3,18 +3,18 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
-/** Raiz do monorepo, onde fica o .env. */
+/** Monorepo root, where the .env lives. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const DEV_API_KEY = 'dev-only-service-desk-key';
 
-/** Variável vazia no .env conta como não definida. */
+/** An empty variable in .env counts as not set. */
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema);
 
 const EnvSchema = z.object({
   SERVICE_DESK_PORT: optional(z.coerce.number().int().positive().default(4010)),
-  SERVICE_DESK_API_KEY: optional(z.string().min(16, 'precisa ter ao menos 16 caracteres').default(DEV_API_KEY)),
+  SERVICE_DESK_API_KEY: optional(z.string().min(16, 'must have at least 16 characters').default(DEV_API_KEY)),
   SERVICE_DESK_DATABASE_URL: optional(z.string().default('file:data/service-desk.db')),
   SERVICE_DESK_DATABASE_AUTH_TOKEN: optional(z.string().optional()),
   CHAOS_FAILURE_RATE: optional(z.coerce.number().min(0).max(1).default(0.05)),
@@ -27,13 +27,13 @@ export interface ServiceDeskConfig {
   readonly port: number;
   readonly apiKey: string;
   readonly databaseUrl: string;
-  /** Token do libSQL remoto (Turso); vazio para arquivo local. */
+  /** Remote libSQL (Turso) token; empty for a local file. */
   readonly databaseAuthToken: string | undefined;
   readonly chaos: { readonly failureRate: number; readonly outageMs: number; readonly latencyMs: number };
   readonly usingDevApiKey: boolean;
 }
 
-/** Carrega o .env da raiz (se existir) e valida as variáveis. Falha cedo com mensagem clara. */
+/** Loads the root .env (if any) and validates the variables. Fails early with a clear message. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceDeskConfig {
   const envFile = resolve(REPO_ROOT, '.env');
   if (env === process.env && existsSync(envFile)) process.loadEnvFile(envFile);
@@ -41,12 +41,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceDeskCon
   const parsed = EnvSchema.safeParse(env);
   if (!parsed.success) {
     const problems = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
-    throw new Error(`Configuração inválida do service desk:\n${problems}`);
+    throw new Error(`Invalid service desk configuration:\n${problems}`);
   }
   const e = parsed.data;
   const usingDevApiKey = e.SERVICE_DESK_API_KEY === DEV_API_KEY;
   if (usingDevApiKey && e.NODE_ENV === 'production') {
-    throw new Error('Defina SERVICE_DESK_API_KEY em produção.');
+    throw new Error('Set SERVICE_DESK_API_KEY in production.');
   }
   return {
     port: e.SERVICE_DESK_PORT,

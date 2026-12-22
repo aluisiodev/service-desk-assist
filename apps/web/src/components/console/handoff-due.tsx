@@ -4,17 +4,17 @@ import { formatDayMonth, formatTime } from '@/lib/format';
 
 const sameDay = (a: Date, b: Date) => formatDayMonth(a.toISOString()) === formatDayMonth(b.toISOString());
 
-/** "responder até 14:20" ou "atrasada há 12 min" (prazo da transferência, Anexo A). */
+/** "reply by 14:20" or "12 min late" (handoff deadline, Appendix A). */
 export function HandoffDue({ handoff, now, className = '' }: { handoff: HandoffInfo; now: Date; className?: string }) {
   const due = new Date(handoff.dueAt);
   const late = due.getTime() < now.getTime();
   const when = sameDay(due, now)
     ? formatTime(handoff.dueAt)
     : `${formatDayMonth(handoff.dueAt)}, ${formatTime(handoff.dueAt)}`;
-  let text = `responder até ${when}`;
+  let text = `reply by ${when}`;
   if (late) {
     const minutes = Math.round((now.getTime() - due.getTime()) / 60_000);
-    text = minutes < 60 ? `atrasada há ${minutes} min` : `atrasada há ${Math.round(minutes / 60)} h`;
+    text = minutes < 60 ? `${minutes} min late` : `${Math.round(minutes / 60)} h late`;
   }
   return (
     <span

@@ -3,23 +3,23 @@ import { container } from '@/server/container';
 import { apiError, describeError, readJson, withUser } from '@/server/http';
 
 /**
- * POST /api/chat/messages: envia uma mensagem do funcionário e devolve, em tempo real
- * (NDJSON, um evento por linha), a mensagem gravada, cada ação do agent enquanto ele
- * trabalha e, no fim, as mensagens novas.
+ * POST /api/chat/messages: sends an employee message and returns, in real time (NDJSON,
+ * one event per line), the stored message, each action of the agent while it works and,
+ * at the end, the new messages.
  */
 export const POST = withUser('employee', async (user, req) => {
   const { text } = SendMessageInputSchema.parse(await readJson(req));
   const { conversations, chatRateLimit } = await container();
 
-  // O limite por minuto protege a cota de IA: só vale quando o assistente vai responder.
-  // Com um analista (ou aguardando um), o funcionário escreve no ritmo dele, sem espera.
+  // The per-minute limit protects the AI quota: it only applies when the assistant will reply.
+  // With an analyst (or waiting for one), employees write at their own pace, with no wait.
   const current = await conversations.getOrStart(user);
   const limit = current.status === 'agent' ? chatRateLimit.hit(user.employeeId) : ({ ok: true } as const);
   if (!limit.ok) {
     const res = apiError(
       429,
       'rate_limited',
-      `Você enviou muitas mensagens seguidas. Aguarde ${limit.retryAfterSec} ${limit.retryAfterSec === 1 ? 'segundo' : 'segundos'} e tente de novo.`,
+      `You sent too many messages in a row. Wait ${limit.retryAfterSec} ${limit.retryAfterSec === 1 ? 'second' : 'seconds'} and try again.`,
     );
     res.headers.set('retry-after', String(limit.retryAfterSec));
     return res;

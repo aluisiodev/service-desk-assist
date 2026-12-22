@@ -17,19 +17,19 @@ import { ConversationError, type ConversationService } from '../conversations/se
 export interface ConsoleServiceDeps {
   readonly repo: ConversationRepository;
   readonly conversations: ConversationService;
-  /** Cliente do service desk sem "via agent": as consultas são feitas pelo analista. */
+  /** Service desk client without "via agent": the queries are made by the analyst. */
   readonly serviceDesk: ServiceDeskClient;
   readonly clock?: () => Date;
 }
 
-/** Encerradas há até 24 h continuam na fila ("Todas"), para consulta. */
+/** Conversations closed up to 24 h ago stay in the queue ("All"), for reference. */
 const CLOSED_WINDOW_MS = 24 * 60 * 60_000;
 const MAX_TICKETS = 12;
 
 /**
- * Console do analista: fila, conversa com o registro das decisões do agent, chamados
- * do funcionário e as ações (assumir, responder, devolver, encerrar). As regras de
- * estado continuam no ConversationService e na máquina de estados do domínio.
+ * Analyst console: queue, conversation with the record of the agent's decisions, the
+ * employee's tickets and the actions (take, reply, hand back, close). The state rules
+ * stay in ConversationService and in the domain state machine.
  */
 export class ConsoleService {
   private readonly repo: ConversationRepository;
@@ -58,7 +58,7 @@ export class ConsoleService {
     };
   }
 
-  /** Chamados do funcionário da conversa (abertos primeiro), vistos pelo analista. */
+  /** Tickets of the employee in the conversation (open first), as seen by the analyst. */
   async tickets(analyst: SessionUser, conversationId: string): Promise<EmployeeTickets> {
     const conversation = await this.mustFind(conversationId);
     const tickets = await this.serviceDesk
@@ -84,7 +84,7 @@ export class ConsoleService {
 
   private async mustFind(id: string): Promise<Conversation> {
     const c = await this.repo.findById(id);
-    if (!c) throw new ConversationError('not_found', 'Conversa não encontrada.', 404);
+    if (!c) throw new ConversationError('not_found', 'Conversation not found.', 404);
     return c;
   }
 }

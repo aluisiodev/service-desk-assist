@@ -8,12 +8,12 @@ import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
   title: { default: 'Service-desk assist', template: '%s · Service-desk assist' },
-  description: 'Service desk de TI da Empresa Exemplo: seu problema de TI, resolvido em uma conversa.',
+  description: "Example Corp's IT service desk: your IT problem, solved in a conversation.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="en">
       <body>{children}</body>
     </html>
   );

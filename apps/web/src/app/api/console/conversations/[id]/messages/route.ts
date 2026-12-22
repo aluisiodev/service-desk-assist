@@ -4,7 +4,7 @@ import { AnalystMessageInputSchema } from '@/lib/console';
 import { container } from '@/server/container';
 import { readJson, withUser } from '@/server/http';
 
-/** POST /api/console/conversations/:id/messages: resposta do analista ao funcionário. */
+/** POST /api/console/conversations/:id/messages: the analyst's reply to the employee. */
 export const POST = withUser<{ params: Promise<{ id: string }> }>('analyst', async (user, req, ctx) => {
   const { id } = await ctx.params;
   const { text } = AnalystMessageInputSchema.parse(await readJson(req));

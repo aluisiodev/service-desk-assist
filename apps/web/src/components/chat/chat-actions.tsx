@@ -2,14 +2,14 @@
 
 import { createContext, useContext } from 'react';
 
-/** Ações do chat disponíveis para os cards (confirmar rascunho, editar…). */
+/** Chat actions available to the cards (confirm draft, edit…). */
 export interface ChatActions {
   readonly send: (text: string) => void;
   readonly draftAction: (draftId: string, action: 'confirm' | 'cancel') => void;
   readonly editDraft: (draftId: string) => void;
-  /** Alguma ação em andamento (desabilita botões). */
+  /** An action is in progress (disables buttons). */
   readonly busy: boolean;
-  /** Visão do analista: os cards mostram o estado, sem os botões do funcionário. */
+  /** Analyst view: the cards show the state, without the employee's buttons. */
   readonly readOnly?: boolean;
 }
 

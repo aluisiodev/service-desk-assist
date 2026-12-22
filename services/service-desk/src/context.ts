@@ -6,11 +6,11 @@ import { IdempotencyRepository } from './repositories/idempotency';
 import { TicketRepository } from './repositories/tickets';
 
 export interface ChaosOptions {
-  /** Chance (0–1) de uma requisição iniciar uma queda. */
+  /** Chance (0–1) that a request starts an outage. */
   readonly failureRate: number;
-  /** Duração da queda, em ms. */
+  /** Outage duration, in ms. */
   readonly outageMs: number;
-  /** Latência máxima adicionada, em ms. */
+  /** Maximum added latency, in ms. */
   readonly latencyMs: number;
   readonly random?: () => number;
   readonly now?: () => number;
@@ -21,7 +21,7 @@ export interface AppDeps {
   readonly db: Client;
   readonly apiKey: string;
   readonly chaos: ChaosOptions;
-  /** Relógio injetável para testes de prazo. */
+  /** Injectable clock for deadline tests. */
   readonly clock?: () => Date;
   readonly calendar?: BusinessCalendar;
 }
@@ -42,7 +42,7 @@ export function createRepositories(db: Client): Repositories {
   };
 }
 
-/** Quem está agindo, e se a ação passou pelo Service-desk assist (agent) em nome dele. */
+/** Who is acting, and whether the action went through Service-desk assist (agent) on their behalf. */
 export interface Actor {
   readonly employee: Employee;
   readonly viaAgent: boolean;

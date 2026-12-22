@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ANA, createTestServer } from './helpers';
 
-describe('instabilidade simulada do legado', () => {
-  it('cai por alguns segundos e volta', async () => {
+describe('simulated instability of the legacy system', () => {
+  it('goes down for a few seconds and comes back', async () => {
     let now = 1_000_000;
-    const randoms = [0.01]; // primeira requisição dispara a queda; depois, nunca mais
+    const randoms = [0.01]; // the first request triggers the outage; after that, never again
     const s = await createTestServer({
       chaos: { failureRate: 0.05, outageMs: 3000, latencyMs: 0, now: () => now, random: () => randoms.shift() ?? 0.99 },
     });
@@ -20,7 +20,7 @@ describe('instabilidade simulada do legado', () => {
     expect((await s.call('/tickets', { actor: ANA })).status).toBe(200);
   });
 
-  it('a central de ajuda não é afetada', async () => {
+  it('the help center is not affected', async () => {
     const s = await createTestServer({ chaos: { failureRate: 1, outageMs: 60_000, latencyMs: 0 } });
     expect((await s.call('/tickets', { actor: ANA })).status).toBe(503);
     expect((await s.call('/kb/search?q=vpn')).status).toBe(200);

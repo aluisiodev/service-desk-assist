@@ -1,13 +1,13 @@
 export type ServiceDeskErrorKind =
-  /** Sistema fora do ar / timeout / falha de rede, mesmo depois dos retries. */
+  /** System down / timeout / network failure, even after the retries. */
   | 'unavailable'
   | 'not_found'
   | 'forbidden'
   | 'unauthorized'
-  /** Regra de negócio: duplicado, chamado encerrado, janela de reabertura… (ver `code`). */
+  /** Business rule: duplicate, closed ticket, reopening window… (see `code`). */
   | 'conflict'
   | 'validation'
-  /** Resposta fora do contrato. */
+  /** Response outside the contract. */
   | 'invalid_response'
   | 'unknown';
 
@@ -17,7 +17,7 @@ export class ServiceDeskError extends Error {
     message: string,
     readonly options: {
       readonly status?: number;
-      /** Código estável vindo do serviço, ex.: "possible_duplicate". */
+      /** Stable code from the service, e.g. "possible_duplicate". */
       readonly code?: string;
       readonly details?: unknown;
       readonly attempts?: number;
@@ -51,5 +51,5 @@ export function kindFromStatus(status: number): ServiceDeskErrorKind {
   return 'unknown';
 }
 
-/** Vale tentar de novo? Só para falhas transitórias do legado. */
+/** Is it worth trying again? Only for transient legacy failures. */
 export const isTransientStatus = (status: number): boolean => status === 502 || status === 503 || status === 504;

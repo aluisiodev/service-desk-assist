@@ -23,7 +23,7 @@ import { ConversationPane } from './conversation-pane';
 import { EmployeePanel, type TicketsState } from './employee-panel';
 import { QueuePane } from './queue-pane';
 
-/** A fila e a conversa aberta se atualizam sozinhas (polling, como no chat). */
+/** The queue and the open conversation refresh by themselves (polling, as in the chat). */
 const QUEUE_POLL_MS = 5_000;
 const CONVERSATION_POLL_MS = 3_000;
 const TICKETS_POLL_MS = 30_000;
@@ -42,14 +42,14 @@ interface Props {
   readonly initialItems: readonly QueueItem[];
   readonly initialSnapshot: ConsoleSnapshot | null;
   readonly viewer: Viewer & { readonly name: string };
-  /** Hora do servidor na renderização (evita diferença de "há N min" na hidratação). */
+  /** Server time at render (avoids an "N min ago" mismatch on hydration). */
   readonly serverNow: string;
 }
 
 export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }: Props) {
   const [items, setItems] = useState<readonly QueueItem[]>(initialItems);
   const [filter, setFilter] = useState<QueueFilter>(() =>
-    initialItems.some((i) => matchesFilter(i, 'para_voce', viewer)) ? 'para_voce' : 'todas',
+    initialItems.some((i) => matchesFilter(i, 'for_you', viewer)) ? 'for_you' : 'all',
   );
   const [selectedId, setSelectedId] = useState<string | null>(initialSnapshot?.conversation.id ?? null);
   const [conversation, setConversation] = useState<QueueItem | null>(initialSnapshot?.conversation ?? null);
@@ -64,13 +64,13 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
   selectedRef.current = selectedId;
   const lastSeq = messages.at(-1)?.seq ?? 0;
 
-  // Filtro escolhido fica lembrado neste navegador (conveniência; falha sem problema).
+  // The chosen filter is remembered in this browser (convenience; safe to fail).
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(FILTER_KEY) as QueueFilter | null;
-      if (saved && ['todas', 'para_voce', 'com_agent', 'minhas'].includes(saved)) setFilter(saved);
+      if (saved && ['all', 'for_you', 'with_agent', 'mine'].includes(saved)) setFilter(saved);
     } catch {
-      // armazenamento indisponível
+      // storage unavailable
     }
   }, []);
   const chooseFilter = (f: QueueFilter) => {
@@ -78,7 +78,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     try {
       window.localStorage.setItem(FILTER_KEY, f);
     } catch {
-      // armazenamento indisponível
+      // storage unavailable
     }
   };
 
@@ -88,7 +88,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       setItems(queue.items);
       setNow(new Date());
     } catch {
-      // Polling silencioso: a próxima tentativa resolve quedas rápidas.
+      // Silent polling: the next attempt covers short outages.
     }
   }, []);
 
@@ -97,7 +97,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     return () => clearInterval(timer);
   }, [refreshQueue]);
 
-  // Mensagens novas da conversa aberta (funcionário escrevendo, outro analista assumindo…).
+  // New messages in the open conversation (employee writing, another analyst taking it…).
   useEffect(() => {
     if (!selectedId || busy) return undefined;
     const timer = setInterval(async () => {
@@ -107,7 +107,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
         setConversation(snap.conversation);
         if (snap.messages.length) setMessages((cur) => mergeMessages(cur, snap.messages));
       } catch {
-        // silencioso
+        // silent
       }
     }, CONVERSATION_POLL_MS);
     return () => clearInterval(timer);
@@ -120,7 +120,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       if (selectedRef.current === id) setTickets({ status: 'ok', tickets: list });
     } catch (err) {
       if (selectedRef.current === id && !quiet) {
-        setTickets({ status: 'error', message: messageOf(err, 'Não foi possível consultar os chamados.') });
+        setTickets({ status: 'error', message: messageOf(err, 'Could not load the tickets.') });
       }
     }
   }, []);
@@ -132,13 +132,10 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     return () => clearInterval(timer);
   }, [selectedId, loadTickets]);
 
-  // Título da aba mostra quantas conversas esperam o grupo do analista.
-  const waitingForMe = useMemo(
-    () => items.filter((i) => matchesFilter(i, 'para_voce', viewer)).length,
-    [items, viewer],
-  );
+  // The tab title shows how many conversations are waiting for the analyst's group.
+  const waitingForMe = useMemo(() => items.filter((i) => matchesFilter(i, 'for_you', viewer)).length, [items, viewer]);
   useEffect(() => {
-    document.title = `${waitingForMe > 0 ? `(${waitingForMe}) ` : ''}Console do analista · Service-desk assist`;
+    document.title = `${waitingForMe > 0 ? `(${waitingForMe}) ` : ''}Analyst console · Service-desk assist`;
   }, [waitingForMe]);
 
   const select = useCallback(
@@ -156,7 +153,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
         setConversation(snap.conversation);
         setMessages(snap.messages);
       } catch (err) {
-        setError(messageOf(err, 'Não foi possível abrir a conversa.'));
+        setError(messageOf(err, 'Could not open the conversation.'));
       }
     },
     [items],
@@ -178,14 +175,14 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       setConversation(snap.conversation);
       setMessages((cur) => mergeMessages(cur, snap.messages));
     } catch (err) {
-      setError(messageOf(err, 'Não foi possível concluir a ação.'));
-      // Outro analista pode ter mudado a conversa: mostra o estado atual.
+      setError(messageOf(err, 'Could not complete the action.'));
+      // Another analyst may have changed the conversation: show the current state.
       try {
         const snap = await fetchConversation(selectedId);
         setConversation(snap.conversation);
         setMessages(snap.messages);
       } catch {
-        // silencioso
+        // silent
       }
     } finally {
       setBusy(null);
@@ -203,14 +200,14 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       void refreshQueue();
       return true;
     } catch (err) {
-      setError(messageOf(err, 'Não foi possível enviar a resposta.'));
+      setError(messageOf(err, 'Could not send the reply.'));
       return false;
     } finally {
       setBusy(null);
     }
   };
 
-  // A conversa aberta usa a versão mais nova que tivermos (da fila ou do polling dela).
+  // The open conversation uses the newest version we have (from the queue or from its own polling).
   const current = conversation && selectedId === conversation.id ? conversation : null;
 
   return (
@@ -267,8 +264,8 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
         <div className="hidden flex-1 flex-col items-center justify-center gap-3 bg-desk/40 px-8 text-center lg:flex">
           <MessagesSquare className="size-6 text-ink-3" aria-hidden="true" />
           <p className="max-w-sm text-[14px] text-ink-3">
-            Escolha uma conversa na fila. Você vê o histórico completo, o motivo da transferência e cada decisão do
-            agent.
+            Choose a conversation from the queue. You will see the full history, the reason for the handoff and every
+            decision the agent made.
           </p>
           {error && <p className="text-[13px] text-danger-text">{error}</p>}
         </div>

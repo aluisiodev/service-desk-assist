@@ -17,21 +17,21 @@ import { RateLimiter } from './limits/rate-limiter';
 export interface Container {
   readonly sessions: SessionRepository;
   readonly conversations: ConversationService;
-  /** Console do analista (fila, conversa, ações). */
+  /** Analyst console (queue, conversation, actions). */
   readonly console: ConsoleService;
   readonly conversationRepo: ConversationRepository;
   readonly serviceDesk: ServiceDeskClient;
   readonly serviceDeskAccess: ServiceDeskAccess;
   readonly responder: AgentResponder;
-  /** Mensagens por minuto por funcionário para o assistente (protege a cota de IA). */
+  /** Messages per minute per employee to the assistant (protects the AI quota). */
   readonly chatRateLimit: RateLimiter;
-  /** Rotas chamadas pelo Google Apps Script (sem sessão de navegador; autenticam por chave). */
+  /** Routes called by Google Apps Script (no browser session; authenticated by key). */
   readonly workspace: WorkspaceApi;
 }
 
 /**
- * Monta as dependências uma única vez por processo. Fica em globalThis para sobreviver
- * ao hot reload do `next dev` sem abrir conexões novas a cada edição.
+ * Builds the dependencies once per process. It lives in globalThis to survive the
+ * `next dev` hot reload without opening new connections on every edit.
  */
 const holder = globalThis as typeof globalThis & { __appContainer?: Promise<Container> };
 
@@ -42,7 +42,7 @@ async function build(): Promise<Container> {
   const serviceDesk = createServiceDeskClient(clientOptions);
 
   const serviceDeskAccess: ServiceDeskAccess = {
-    // Um cliente por resposta, para registrar no trace as tentativas extras daquela resposta.
+    // One client per reply, to record in the trace the extra attempts of that reply.
     forActor: (employeeId, opts) =>
       createServiceDeskClient({ ...clientOptions, ...(opts?.onRetry ? { onRetry: opts.onRetry } : {}) }).forActor(
         employeeId,
@@ -66,10 +66,10 @@ async function build(): Promise<Container> {
     { serviceDesk: serviceDeskAccess, drafts },
     new AiBudget(db, e.AI_DAILY_CALL_LIMIT),
   );
-  console.log(`[agent] quem responde, em ordem: ${chain.join(' → ')}`);
+  console.log(`[agent] who replies, in order: ${chain.join(' → ')}`);
   console.log(
-    `[limites] ${e.CHAT_RATE_LIMIT_PER_MINUTE || 'sem limite de'} mensagens/min por funcionário · ` +
-      `${e.AI_DAILY_CALL_LIMIT || 'sem cota de'} respostas com IA/dia`,
+    `[limits] ${e.CHAT_RATE_LIMIT_PER_MINUTE || 'unlimited'} messages/min per employee · ` +
+      `${e.AI_DAILY_CALL_LIMIT || 'unlimited'} AI replies/day`,
   );
 
   const conversations = new ConversationService({

@@ -4,25 +4,25 @@ import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
-export const BASIC_ENGINE = 'regras do service desk (sem IA)';
+export const BASIC_ENGINE = 'service desk rules (no AI)';
 
 const TICKET_ID = /\b(INC|REQ)[\s-]?(\d{3,})\b/i;
 const COMMENT = /^\s*(INC|REQ)[\s-]?(\d{3,})\s*[:\-–]\s*(.{10,})$/is;
-const WANTS_ANALYST = /\b(analista|atendente|humano|pessoa de verdade|falar com alguem)\b/;
-const ASKS_STATUS = /\b(status|meus chamados|meu chamado|chamados abertos|andamento)\b/;
-const HOW_TO_COMMENT = /\b(como adiciono|adicionar (uma )?informac|complementar)\b/;
-const WANTS_NEW_TICKET = /\b(abrir|abre|criar|registrar|novo)\b.{0,12}\bchamado\b/;
-const THANKS = /\b(obrigad[oa]|valeu|resolveu|deu certo|funcionou)\b/;
-const DECLINE = /^(nao|nao obrigad[oa]|nao, obrigad[oa]|tudo certo)\b/;
+const WANTS_ANALYST = /\b(analyst|human|real person|(talk|speak) (to|with) (someone|an? (person|agent)))\b/;
+const ASKS_STATUS = /\b(status|my tickets?|open tickets?|progress|any update)\b/;
+const HOW_TO_COMMENT = /\b(how (do|can) i add|add (some |more )?info(rmation)?)\b/;
+const WANTS_NEW_TICKET = /\b(open|create|register|log|submit|new)\b.{0,12}\bticket\b/;
+const THANKS = /\b(thanks|thank you|that solved it|solved|it worked|it works|fixed)\b/;
+const DECLINE = /^(no|no thanks|no thank you|all good|all set)$/;
 const OUT_OF_SCOPE =
-  /\b(ferias|salario|holerite|vale refeicao|vale alimentacao|reembolso|beneficio|plano de saude|folha de pagamento|ponto eletronico|limpeza|ar condicionado|estacionamento)\b/;
+  /\b(vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking)\b/;
 
-const ANALYST_OPTIONS: QuickReply[] = [{ label: 'Falar com um analista' }];
+const ANALYST_OPTIONS: QuickReply[] = [{ label: 'Talk to an analyst' }];
 
 /**
- * Modo básico: responde por regras, sem LLM. Serve como plano C quando nenhum provedor
- * de IA está configurado ou disponível. Consulta chamados, mostra prazos, busca na
- * central de ajuda e transfere para um analista; não abre chamados por conversa.
+ * Basic mode: replies by rules, with no LLM. It is plan C when no AI provider is
+ * configured or available. It checks tickets, shows deadlines, searches the help center
+ * and hands off to an analyst; it does not open tickets through conversation.
  */
 export class BasicResponder implements AgentResponder {
   readonly name = BASIC_ENGINE;
@@ -34,8 +34,8 @@ export class BasicResponder implements AgentResponder {
     const steps: AgentStep[] = [];
     const onRetry = (info: RetryInfo) =>
       steps.push({
-        label: 'sistema de chamados instável, tentei de novo',
-        detail: `${info.reason} em ${info.method} ${info.path}`,
+        label: 'ticket system unstable, tried again',
+        detail: `${info.reason} on ${info.method} ${info.path}`,
         status: 'error',
       });
     const sd = this.serviceDesk.forActor(ctx.user.employeeId, { onRetry });
@@ -49,30 +49,30 @@ export class BasicResponder implements AgentResponder {
     });
 
     try {
-      // 1) Complementar um chamado: "INC-20311: agora também trava o Excel"
+      // 1) Add information to a ticket: "INC-20311: now Excel freezes too"
       const comment = COMMENT.exec(ctx.text);
       if (comment) {
         const id = `${comment[1]!.toUpperCase()}-${comment[2]}`;
         const info = comment[3]!.trim();
         const ticket = await sd.addComment(id, { body: info }, `msg-${ctx.messageId}`);
-        steps.push({ label: `atualizou o ${id}`, detail: `Informação adicionada: "${info}"` });
+        steps.push({ label: `updated ${id}`, detail: `Information added: "${info}"` });
         return {
           messages: [
             {
-              text: `Pronto, adicionei a informação ao ${id}. O analista vai ver isso no histórico do chamado.`,
+              text: `Done, I added the information to ${id}. The analyst will see it in the ticket history.`,
               blocks: [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }],
               trace: trace({
-                intent: 'complementar_chamado',
-                understood: `Quer acrescentar informação ao ${id}.`,
+                intent: 'add_ticket_info',
+                understood: `Wants to add information to ${id}.`,
                 confidence: 0.95,
-                reasoning: 'A mensagem segue o formato "número do chamado: informação".',
+                reasoning: 'The message follows the format "ticket number: information".',
               }),
             },
           ],
         };
       }
 
-      // 2) Pediu um analista
+      // 2) Asked for an analyst
       if (WANTS_ANALYST.test(t)) {
         const ticket = await this.lastTicketInContext(ctx, sd);
         const group: SupportGroup = ticket?.sla.overdue ? 'N2' : 'N1';
@@ -83,18 +83,18 @@ export class BasicResponder implements AgentResponder {
           confidence: 0.95,
           ...(ticket ? { ticketId: ticket.id } : {}),
         };
-        steps.push({ label: 'preparou o resumo para o analista' });
+        steps.push({ label: 'prepared the summary for the analyst' });
         return {
           messages: [
             {
-              text: `Encaminhei para o Suporte ${group}. Enquanto um analista não assume, eu fico em pausa nesta conversa.`,
+              text: `I passed this on to ${group} support. Until an analyst takes over, I stay paused in this conversation.`,
               trace: trace({
-                intent: 'falar_com_analista',
-                understood: 'Quer falar com uma pessoa do service desk.',
+                intent: 'talk_to_analyst',
+                understood: 'Wants to talk to a person from the service desk.',
                 confidence: 0.95,
                 reasoning: ticket
-                  ? `Pedido explícito de analista. O ${ticket.id} ${ticket.sla.overdue ? 'está vencido, então vai para o N2' : 'segue com o N1'}.`
-                  : 'Pedido explícito de analista (regra de transferência do Anexo A).',
+                  ? `Explicit request for an analyst. ${ticket.id} ${ticket.sla.overdue ? 'is overdue, so it goes to N2' : 'stays with N1'}.`
+                  : 'Explicit request for an analyst (handoff rule from Appendix A).',
               }),
             },
           ],
@@ -102,16 +102,16 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 3) Como complementar um chamado
+      // 3) How to add information to a ticket
       if (HOW_TO_COMMENT.test(t)) {
         const id = TICKET_ID.exec(ctx.text)?.[0]?.toUpperCase().replace(/\s/, '-') ?? 'INC-20311';
         return {
           messages: [
             {
-              text: `Escreva a informação começando pelo número do chamado, por exemplo: "${id}: o problema agora acontece também no Excel".`,
+              text: `Write the information starting with the ticket number, for example: "${id}: the problem now happens in Excel too".`,
               trace: trace({
-                intent: 'complementar_chamado',
-                understood: 'Quer saber como acrescentar informação a um chamado.',
+                intent: 'add_ticket_info',
+                understood: 'Wants to know how to add information to a ticket.',
                 confidence: 0.85,
               }),
             },
@@ -119,49 +119,49 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 4) Quer abrir chamado (no modo básico, não abrimos por conversa)
+      // 4) Wants to open a ticket (in basic mode, we do not open one through conversation)
       if (WANTS_NEW_TICKET.test(t)) {
         return {
           messages: [
             {
-              text: 'No modo básico (sem IA) eu não abro chamados pela conversa, porque não consigo conferir todos os dados com segurança. Posso chamar um analista para registrar com você.',
+              text: 'In basic mode (no AI) I do not open tickets through the conversation, because I cannot check all the details reliably. I can call an analyst to register it with you.',
               blocks: [{ type: 'quick_replies', options: ANALYST_OPTIONS }],
               trace: trace({
-                intent: 'abrir_chamado',
-                understood: 'Quer abrir um chamado.',
+                intent: 'open_ticket',
+                understood: 'Wants to open a ticket.',
                 confidence: 0.8,
                 reasoning:
-                  'Abertura exige classificar tipo, categoria e prioridade; sem IA, prefiro encaminhar a um analista.',
+                  'Opening one requires classifying type, category and priority; without AI, I prefer to pass it on to an analyst.',
               }),
             },
           ],
         };
       }
 
-      // 5) Mencionou um chamado específico
+      // 5) Mentioned a specific ticket
       const mention = TICKET_ID.exec(ctx.text);
       if (mention) {
         const id = `${mention[1]!.toUpperCase()}-${mention[2]}`;
         try {
           const ticket = await sd.getTicket(id);
-          steps.push({ label: `consultou o ${id}` }, { label: 'calculou o prazo', detail: this.slaDetail(ticket) });
+          steps.push({ label: `checked ${id}` }, { label: 'calculated the deadline', detail: this.slaDetail(ticket) });
           return { messages: [this.ticketStatusMessage(ticket, trace)] };
         } catch (err) {
           if (err instanceof ServiceDeskError && err.kind === 'not_found') {
             steps.push({
-              label: `procurou o ${id}`,
-              detail: 'Não está entre os chamados deste funcionário.',
+              label: `looked for ${id}`,
+              detail: "It is not among this employee's tickets.",
               status: 'error',
             });
             return {
               messages: [
                 {
-                  text: `Não encontrei o ${id} entre os seus chamados. Por privacidade, só consigo mostrar chamados abertos por você.`,
+                  text: `I could not find ${id} among your tickets. For privacy, I can only show tickets opened by you.`,
                   trace: trace({
-                    intent: 'consultar_chamado',
-                    understood: `Quer saber do ${id}.`,
+                    intent: 'check_ticket',
+                    understood: `Wants to know about ${id}.`,
                     confidence: 0.9,
-                    reasoning: 'O service desk respondeu "não encontrado" para este funcionário.',
+                    reasoning: 'The service desk answered "not found" for this employee.',
                   }),
                 },
               ],
@@ -171,55 +171,55 @@ export class BasicResponder implements AgentResponder {
         }
       }
 
-      // 6) Quer saber dos próprios chamados
-      if (ASKS_STATUS.test(t) || /\bchamados?\b/.test(t)) {
+      // 6) Wants to know about their own tickets
+      if (ASKS_STATUS.test(t) || /\btickets?\b/.test(t)) {
         const tickets = await sd.listTickets({ status: 'open' });
-        steps.push({ label: 'consultou seus chamados', detail: `${tickets.length} chamado(s) aberto(s).` });
-        const understood = 'Quer saber a situação dos próprios chamados.';
+        steps.push({ label: 'checked your tickets', detail: `${tickets.length} open ticket(s).` });
+        const understood = 'Wants to know the status of their own tickets.';
         if (tickets.length === 0) {
           return {
             messages: [
               {
-                text: 'Você não tem chamados abertos no momento. Quer me contar o que está acontecendo?',
+                text: 'You have no open tickets at the moment. Do you want to tell me what is going on?',
                 trace: trace({
-                  intent: 'consultar_chamados',
+                  intent: 'check_tickets',
                   understood,
                   confidence: 0.85,
-                  reasoning: 'Lista de chamados abertos vazia.',
+                  reasoning: 'Empty list of open tickets.',
                 }),
               },
             ],
           };
         }
         if (tickets.length === 1) {
-          steps.push({ label: 'calculou o prazo', detail: this.slaDetail(tickets[0]!) });
+          steps.push({ label: 'calculated the deadline', detail: this.slaDetail(tickets[0]!) });
           return { messages: [this.ticketStatusMessage(tickets[0]!, trace)] };
         }
         return {
           messages: [
             {
-              text: `Você tem ${tickets.length} chamados abertos. Sobre qual deles quer saber?`,
+              text: `You have ${tickets.length} open tickets. Which one do you want to know about?`,
               blocks: [{ type: 'ticket_list', tickets: tickets.map(toTicketSummary), selectable: true }],
               trace: trace({
-                intent: 'consultar_chamados',
+                intent: 'check_tickets',
                 understood,
                 confidence: 0.85,
-                reasoning: 'Mais de um chamado aberto: pedi para escolher em vez de adivinhar.',
+                reasoning: 'More than one open ticket: I asked them to choose instead of guessing.',
               }),
             },
           ],
         };
       }
 
-      // 7) Agradecimento / recusa
+      // 7) Thanks / decline
       if (THANKS.test(t) || DECLINE.test(t)) {
         return {
           messages: [
             {
-              text: 'Combinado! Se precisar de mais alguma coisa de TI, é só escrever aqui.',
+              text: 'Great! If you need anything else from IT, just write here.',
               trace: trace({
-                intent: 'encerrar_assunto',
-                understood: 'O assunto foi resolvido ou não precisa de mais nada.',
+                intent: 'wrap_up',
+                understood: 'The matter is solved or nothing else is needed.',
                 confidence: 0.8,
               }),
             },
@@ -227,46 +227,44 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 8) Fora do escopo de TI
+      // 8) Outside the IT scope
       if (OUT_OF_SCOPE.test(t)) {
         return {
           messages: [
             {
-              text: 'Esse assunto não é de TI, então não consigo ajudar por aqui. Para RH, financeiro ou facilities, procure a central do colaborador no portal da Empresa Exemplo.',
+              text: 'This is not an IT topic, so I cannot help with it here. For HR, finance or facilities, go to the employee center on the Example Corp portal.',
               trace: trace({
-                intent: 'fora_do_escopo',
-                understood: 'Assunto de RH, financeiro ou facilities.',
+                intent: 'out_of_scope',
+                understood: 'HR, finance or facilities topic.',
                 confidence: 0.75,
-                reasoning: 'Regra de escopo do Anexo A: apenas assuntos de TI.',
+                reasoning: 'Scope rule from Appendix A: IT topics only.',
               }),
             },
           ],
         };
       }
 
-      // 9) Central de ajuda
+      // 9) Help center
       const hits = await this.serviceDesk.searchArticles(ctx.text, 1);
       steps.push({
-        label: 'buscou na central de ajuda',
-        detail: hits[0]
-          ? `Melhor resultado: "${hits[0].title}" (relevância ${hits[0].score})`
-          : 'Nenhum artigo relevante.',
+        label: 'searched the help center',
+        detail: hits[0] ? `Best result: "${hits[0].title}" (relevance ${hits[0].score})` : 'No relevant article.',
       });
       const best = hits[0];
       if (best) {
         return {
           messages: [
             {
-              text: 'Encontrei isto na central de ajuda. Veja se resolve:',
+              text: 'I found this in the help center. See if it helps:',
               blocks: [
                 { type: 'article', id: best.id, title: best.title, body: best.body },
-                { type: 'quick_replies', options: [{ label: 'Resolveu, obrigado' }, ...ANALYST_OPTIONS] },
+                { type: 'quick_replies', options: [{ label: 'That solved it, thanks' }, ...ANALYST_OPTIONS] },
               ],
               trace: trace({
-                intent: 'duvida',
-                understood: 'Dúvida ou problema que pode ter resposta na central de ajuda.',
+                intent: 'question',
+                understood: 'Question or problem that may be answered in the help center.',
                 confidence: best.score,
-                reasoning: 'Sem IA, uso a busca por termos; a relevância é a sobreposição de termos.',
+                reasoning: 'Without AI, I use term search; relevance is the term overlap.',
               }),
             },
           ],
@@ -275,20 +273,17 @@ export class BasicResponder implements AgentResponder {
       return {
         messages: [
           {
-            text: 'Ainda não consigo entender esse pedido no modo básico (sem IA). Posso mostrar seus chamados ou chamar um analista.',
+            text: 'I cannot understand this request in basic mode (no AI). I can show your tickets or call an analyst.',
             blocks: [
               {
                 type: 'quick_replies',
-                options: [
-                  { label: 'Ver meus chamados', value: 'Qual o status dos meus chamados?' },
-                  ...ANALYST_OPTIONS,
-                ],
+                options: [{ label: 'See my tickets', value: 'What is the status of my tickets?' }, ...ANALYST_OPTIONS],
               },
             ],
             trace: trace({
-              intent: 'desconhecida',
+              intent: 'unknown',
               confidence: 0.2,
-              reasoning: 'Nenhuma regra e nenhum artigo corresponderam à mensagem.',
+              reasoning: 'No rule and no article matched the message.',
             }),
           },
         ],
@@ -296,7 +291,7 @@ export class BasicResponder implements AgentResponder {
     } catch (err) {
       const unavailable = err instanceof ServiceDeskError && err.kind === 'unavailable';
       steps.push({
-        label: unavailable ? 'sistema de chamados fora do ar' : 'erro ao consultar o service desk',
+        label: unavailable ? 'ticket system down' : 'error querying the service desk',
         detail: err instanceof Error ? err.message : String(err),
         status: 'error',
       });
@@ -304,13 +299,13 @@ export class BasicResponder implements AgentResponder {
         messages: [
           {
             text: unavailable
-              ? 'O sistema de chamados está fora do ar agora (já tentei algumas vezes). Tente de novo em instantes ou, se for urgente, fale com um analista.'
-              : 'Não consegui concluir isso agora. Pode tentar de novo? Se preferir, chamo um analista.',
+              ? 'The ticket system is down right now (I already tried a few times). Try again shortly or, if it is urgent, talk to an analyst.'
+              : 'I could not finish this right now. Can you try again? If you prefer, I can call an analyst.',
             blocks: [{ type: 'quick_replies', options: ANALYST_OPTIONS }],
             trace: trace({
-              intent: 'erro',
+              intent: 'error',
               confidence: 0,
-              reasoning: 'Falha ao falar com o service desk; nada foi alterado.',
+              reasoning: 'Failed to reach the service desk; nothing was changed.',
             }),
           },
         ],
@@ -319,8 +314,8 @@ export class BasicResponder implements AgentResponder {
   }
 
   private slaDetail(t: TicketView): string {
-    if (t.sla.paused) return `Prazo pausado (${TICKET_STATUS_LABELS[t.status].toLowerCase()}).`;
-    return `${PRIORITY_LABELS[t.priority]}: ${t.sla.target}. ${t.sla.overdue ? 'Vencido.' : 'Dentro do prazo.'}`;
+    if (t.sla.paused) return `Clock paused (${TICKET_STATUS_LABELS[t.status].toLowerCase()}).`;
+    return `${PRIORITY_LABELS[t.priority]}: ${t.sla.target}. ${t.sla.overdue ? 'Overdue.' : 'On time.'}`;
   }
 
   private ticketStatusMessage(
@@ -330,36 +325,33 @@ export class BasicResponder implements AgentResponder {
     const blocks: MessageBlock[] = [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }];
     let text: string;
     if (ticket.sla.overdue) {
-      text = `Está sem resposta do suporte além do prazo de ${ticket.sla.target} para prioridade ${PRIORITY_LABELS[ticket.priority].toLowerCase()}. Quer que eu chame um analista?`;
+      text = `Support has not replied within the ${ticket.sla.target} set for ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority. Do you want me to call an analyst?`;
       blocks.push({
         type: 'quick_replies',
         options: [
-          { label: 'Falar com um analista' },
-          { label: 'Adicionar informação', value: `Como adiciono uma informação ao ${ticket.id}?` },
-          { label: 'Não, obrigado' },
+          { label: 'Talk to an analyst' },
+          { label: 'Add information', value: `How do I add information to ${ticket.id}?` },
+          { label: 'No, thanks' },
         ],
       });
     } else if (ticket.canReopen) {
-      text =
-        'Este chamado foi resolvido há menos de 7 dias. Se o problema voltou, ele pode ser reaberto por um analista.';
+      text = 'This ticket was resolved less than 7 days ago. If the problem came back, an analyst can reopen it.';
     } else {
-      text = `Está ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()} e dentro do prazo.`;
+      text = `Status: ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}. It is on time.`;
     }
     return {
       text,
       blocks,
       trace: trace({
-        intent: 'consultar_chamado',
-        understood: `Quer saber do ${ticket.id}.`,
+        intent: 'check_ticket',
+        understood: `Wants to know about ${ticket.id}.`,
         confidence: 0.9,
-        reasoning: ticket.sla.overdue
-          ? 'Chamado vencido: o Anexo A prevê oferecer transferência.'
-          : 'Chamado dentro do prazo.',
+        reasoning: ticket.sla.overdue ? 'Overdue ticket: Appendix A says to offer a handoff.' : 'Ticket on time.',
       }),
     };
   }
 
-  /** Último chamado mostrado ou citado na conversa, para dar contexto à transferência. */
+  /** Last ticket shown or mentioned in the conversation, to give the handoff some context. */
   private async lastTicketInContext(
     ctx: AgentContext,
     sd: ReturnType<ServiceDeskAccess['forActor']>,
@@ -387,8 +379,8 @@ export class BasicResponder implements AgentResponder {
       .map((m) => `"${m.text}"`)
       .join(' · ');
     const about = ticket
-      ? `${ticket.id} (${ticket.title}), ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, prioridade ${PRIORITY_LABELS[ticket.priority].toLowerCase()}${ticket.sla.overdue ? ', prazo vencido' : ''}. `
+      ? `${ticket.id} (${ticket.title}), ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority${ticket.sla.overdue ? ', overdue' : ''}. `
       : '';
-    return `${ctx.user.name} pediu para falar com um analista. ${about}Últimas mensagens: ${recent}`;
+    return `${ctx.user.name} asked to talk to an analyst. ${about}Last messages: ${recent}`;
   }
 }

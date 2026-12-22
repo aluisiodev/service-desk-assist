@@ -7,11 +7,11 @@ import { AgentStatusLine } from './trace-panel';
 
 interface Props {
   readonly message: ChatMessage;
-  /** É a última mensagem da conversa? Só ela aceita cliques em opções. */
+  /** Is it the last message in the conversation? Only that one accepts clicks on options. */
   readonly isLast: boolean;
   readonly pending?: boolean;
   readonly onSend: (text: string) => void;
-  /** Console do analista: abre o "por quê?" de todas as respostas. */
+  /** Analyst console: opens the "why?" of every reply. */
   readonly expandTraces?: boolean;
 }
 
@@ -49,7 +49,7 @@ export function MessageItem({ message: m, isLast, pending = false, onSend, expan
             {initials(m.authorName ?? 'A')}
           </span>
           <span className="font-semibold text-ink">{m.authorName}</span>
-          <span className="text-ink-3">analista · {formatTime(m.createdAt)}</span>
+          <span className="text-ink-3">analyst · {formatTime(m.createdAt)}</span>
         </p>
         <p
           className={`${bubbleText} w-fit max-w-[600px] rounded-[4px_12px_12px_12px] border border-violet/30 bg-violet-soft px-4 py-3 text-ink`}
@@ -62,7 +62,7 @@ export function MessageItem({ message: m, isLast, pending = false, onSend, expan
 
   // Agent
   const quick = m.blocks.find((b) => b.type === 'quick_replies');
-  // Como no protótipo: o card do chamado vem antes do texto; listas e artigos, depois.
+  // As in the prototype: the ticket card comes before the text; lists and articles, after it.
   const before = m.blocks.filter((b) => b.type === 'ticket_card');
   const after = m.blocks.filter((b) => b.type !== 'ticket_card' && b.type !== 'quick_replies');
   return (
