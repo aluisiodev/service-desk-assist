@@ -26,6 +26,7 @@ Thumbs.db
 
 # Gerado pelo Next.js a cada dev/build
 next-env.d.ts
+apps/web/AGENTS.md
 
 # Testes de ponta a ponta (Playwright)
 e2e/.data/
