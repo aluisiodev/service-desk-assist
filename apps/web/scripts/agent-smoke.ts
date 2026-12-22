@@ -5,7 +5,7 @@
  *   npm run agent:smoke -- groq    → tests a single provider
  *
  * Runs the service desk in memory (sample data, without touching your databases) and
- * chats as Ana in a few PRD scenarios. For each reply, it shows who answered, the
+ * chats as Ana in a few common scenarios. For each reply, it shows who answered, the
  * actions, the decision, the time and the tokens. Keys are never displayed.
  */
 import { existsSync, mkdtempSync } from 'node:fs';
@@ -56,9 +56,9 @@ type Provider = keyof typeof PROVIDERS;
 
 const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = [
   { title: 'Question answered by the help center', turns: ['What are the service desk hours?'] },
-  { title: 'Ticket question without a number (Screen 3)', turns: ['What is the status of my ticket?'] },
+  { title: 'Ticket question without a number', turns: ['What is the status of my ticket?'] },
   {
-    title: 'Opening a ticket with confirmation (Screen 2)',
+    title: 'Opening a ticket with confirmation',
     turns: [
       "My laptop hasn't connected to the VPN since yesterday. It shows error 809.",
       'Only me. I have a client meeting at 14:00 and I need the VPN working.',

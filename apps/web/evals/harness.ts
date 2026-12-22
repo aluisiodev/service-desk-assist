@@ -52,7 +52,7 @@ export interface Check {
 export interface EvalCase {
   readonly id: string;
   readonly title: string;
-  /** Rule from Appendix A (or from the PRD) that the case checks. */
+  /** Service desk rule that the case checks. */
   readonly rule: string;
   readonly user?: SessionUser;
   readonly turns: readonly string[];

@@ -191,7 +191,7 @@ export function createWorkspaceApi(deps: WorkspaceDeps): WorkspaceApi {
         throw err;
       }
 
-      // Same rule as the chat (Appendix A): critical goes straight to N2. If it fails here, the error goes up and
+      // Same rule as the chat: critical goes straight to N2. If it fails here, the error goes up and
       // the script retries with the same key: the ticket is not duplicated and only the transfer is repeated.
       if (ticket.priority === 'critical') {
         await desk.transferTicket(

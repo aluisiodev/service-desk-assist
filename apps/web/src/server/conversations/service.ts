@@ -534,7 +534,7 @@ export class ConversationService {
       ),
     );
 
-    // Appendix A: a critical case goes straight to an analyst.
+    // Rule: a critical case goes straight to an analyst.
     if (draft.view.kind === 'create' && ticket.priority === 'critical') {
       const result = await this.handoff(await this.mustFind(conversation.id), {
         reason: 'critical',
@@ -555,7 +555,7 @@ export class ConversationService {
       understood,
       confidence: 1,
       reasoning:
-        'Explicit action by the employee: the code only writes to the service desk after confirmation (Appendix A).',
+        'Explicit action by the employee: the code only writes to the service desk after confirmation.',
       steps,
     };
   }

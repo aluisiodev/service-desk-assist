@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { ChatMessageSchema, TicketSummarySchema } from './chat';
 
 /**
- * Contract of the analyst console (Screens 4 and 5), shared between server and
+ * Contract of the analyst console, shared between server and
  * browser. The queue labels are derived here, by pure, tested functions.
  */
 

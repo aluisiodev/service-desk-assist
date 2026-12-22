@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Service desk vocabulary (Appendix A of the PRD).
+ * Service desk vocabulary.
  * Internal values are stable identifiers; the labels people see live in the *_LABELS maps.
  */
 

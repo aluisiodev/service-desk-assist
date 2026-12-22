@@ -180,7 +180,7 @@ const DRAFT_STATE: Record<DraftView['status'], { label: string; dot: string; tex
   superseded: { label: 'Replaced by another draft', dot: 'bg-ink-3/40', text: 'text-ink-3' },
 };
 
-/** Draft card (Screen 2): nothing is saved to the service desk before "Confirm". */
+/** Draft card: nothing is saved to the service desk before "Confirm". */
 function DraftCard({ draft }: { draft: DraftView }) {
   const { draftAction, editDraft, busy, readOnly } = useChatActions();
   const state = DRAFT_STATE[draft.status];

@@ -10,7 +10,7 @@ const facts = (over: Partial<PriorityFacts>): PriorityFacts => ({
   ...over,
 });
 
-describe('classifyPriority (Appendix A)', () => {
+describe('classifyPriority', () => {
   it('critical: work stopped for a team or the whole company', () => {
     expect(classifyPriority(facts({ impact: 'team', blocksWork: true })).priority).toBe('critical');
     expect(classifyPriority(facts({ impact: 'company', blocksWork: true })).priority).toBe('critical');

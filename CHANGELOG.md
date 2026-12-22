@@ -9,7 +9,6 @@
 - Benchmark of the integration with simulated outages (`npm run benchmark:workspace`).
 - GitHub Actions runs formatting, type checking and every test on each push.
 - The Google form must be created again: the questions, options and columns are the contract with `Mapping.gs`.
-- The project was renamed from "Nexo Assist" to "Service-desk assist".
 - Packages moved to the `@sda/*` scope, and the sample emails to `@example.com` (a domain reserved for examples, RFC 2606).
 - The session cookie has a new name: anyone who was signed in has to sign in again.
 - Next.js 16.5.3 and hono 4.13.28, because of security advisories.

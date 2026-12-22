@@ -20,7 +20,7 @@ export type NewDraft =
   | { readonly kind: 'create'; readonly data: NewTicketDraft }
   | { readonly kind: 'comment' | 'reopen'; readonly data: TicketUpdateDraft };
 
-/** Numbers start at D-381, as in the prototype. */
+/** Numbers start at D-381. */
 const DRAFT_NUMBER_OFFSET = 380;
 
 function toDraft(row: Row): Draft {

@@ -22,7 +22,7 @@ test('handoff: employee asks for an analyst; analyst takes, replies, hands back 
   await expect(row.getByText('Transferred', { exact: true })).toBeVisible();
   await row.click();
 
-  // Screen 5: handoff summary, history with the "why?" and the tickets panel.
+  // Console: handoff summary, history with the "why?" and the tickets panel.
   await expect(juliana.getByRole('article', { name: 'Handoff summary' })).toBeVisible();
   await expect(juliana.getByText('Employee asked for an analyst')).toBeVisible();
   await expect(juliana.getByText('I want to talk to an analyst').first()).toBeVisible();

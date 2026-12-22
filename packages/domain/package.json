@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Service desk types and rules for Example Corp (Appendix A of the PRD), with no LLM or database dependency.",
+  "description": "Service desk types and rules for Example Corp, with no LLM or database dependency.",
   "exports": {
     ".": "./src/index.ts"
   },

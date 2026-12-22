@@ -32,7 +32,7 @@ const EMPTY: Record<QueueFilter, string> = {
   mine: 'You are not handling any conversations.',
 };
 
-/** Screen 4: conversation queue with filters and the status of each one. */
+/** Conversation queue with filters and the status of each one. */
 export function QueuePane({ items, filter, onFilter, selectedId, onSelect, viewer, now, className = '' }: Props) {
   const counts = Object.fromEntries(
     QUEUE_FILTERS.map((f) => [f, items.filter((i) => matchesFilter(i, f, viewer)).length]),

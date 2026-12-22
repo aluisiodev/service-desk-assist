@@ -33,7 +33,7 @@ export const initials = (name: string): string =>
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('');
 
-/** Status dot color (same colors as the prototype). */
+/** Status dot color. */
 export const TICKET_STATUS_DOT: Record<TicketStatus, string> = {
   awaiting_analyst: 'bg-warning',
   in_progress: 'bg-primary',

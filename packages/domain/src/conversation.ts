@@ -9,7 +9,7 @@ import { addBusinessMinutes, DEFAULT_CALENDAR, type BusinessCalendar } from './b
  *     └────────return───────┴──────────return──────────┘
  *   (any open state) ──close──▶ closed
  *
- * PRD rule: while the conversation is with an analyst (or waiting for one), the agent
+ * Rule: while the conversation is with an analyst (or waiting for one), the agent
  * does not reply.
  */
 export const CONVERSATION_STATUSES = ['agent', 'waiting_analyst', 'with_analyst', 'closed'] as const;
@@ -23,7 +23,7 @@ export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
   closed: 'Closed',
 };
 
-/** Why the conversation went to an analyst (Appendix A: handoff). */
+/** Why the conversation went to an analyst (handoff). */
 export const HANDOFF_REASONS = ['employee_request', 'critical', 'overdue', 'low_confidence', 'message_limit'] as const;
 export const HandoffReasonSchema = z.enum(HANDOFF_REASONS);
 export type HandoffReason = z.infer<typeof HandoffReasonSchema>;
@@ -41,7 +41,7 @@ export const ClosedBySchema = z.enum(CLOSED_BY);
 export type ClosedBy = z.infer<typeof ClosedBySchema>;
 
 /**
- * PRD limit: 30 employee messages per session (conversation). Only messages answered by
+ * Limit: 30 employee messages per session (conversation). Only messages answered by
  * the assistant count (the ones that use AI); a conversation with an analyst has no limit.
  */
 export const MAX_EMPLOYEE_MESSAGES_PER_SESSION = 30;

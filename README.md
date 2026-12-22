@@ -14,7 +14,7 @@ cp .env.example .env          # Windows (PowerShell): Copy-Item .env.example .en
 npm run dev                   # starts the service desk (port 4010) and the app (port 3000)
 ```
 
-Open http://localhost:3000 and sign in with an email from the sample data and **any password** (the challenge asks for the password not to be checked):
+Open http://localhost:3000 and sign in with an email from the sample data and **any password** (demo sign-in: the password is not checked):
 
 | Who | Email | What to try |
 |---|---|---|
@@ -119,7 +119,7 @@ any open state ──close──▶ closed
 
 ## How the agent decides what to do
 
-The agent is a **Mastra** `Agent` with 7 tools. The model chooses which ones to use; the tools apply the Appendix A rules in code:
+The agent is a **Mastra** `Agent` with 7 tools. The model chooses which ones to use; the tools apply the service desk rules in code:
 
 | Tool | What it does | Rule applied in code |
 |---|---|---|
@@ -139,7 +139,7 @@ message ─▶ shortcut without AI? ──yes──▶ rules (asking for an anal
          Gemini ──failed──▶ Groq ──failed──▶ basic mode (rules)
                  │
                  ▼
-   tools (Appendix A rules) ─▶ reply ─▶ post-reply rules ─▶ chat
+   tools (service desk rules) ─▶ reply ─▶ post-reply rules ─▶ chat
 ```
 
 **The agent never creates or changes a ticket.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it"), using the draft number as the idempotency key: a double click or a retry after an outage never duplicates it.
@@ -162,7 +162,7 @@ Failover only works if the failure is detected. That is why **a reply without a 
 
 ### Choice of model
 
-- **Gemini Flash-Lite (Google) as the main one:** Google's models integrate well with other services and have a free plan; for a challenge, there is no reason for a paid plan. It is also good at tool calling and fast (1 to 4 s per reply in the tests).
+- **Gemini Flash-Lite (Google) as the main one:** Google's models integrate well with other services and have a free plan, enough to try the project. It is also good at tool calling and fast (1 to 4 s per reply in the tests).
 - **Groq (`openai/gpt-oss-120b`) as the backup:** also free, very fast and from another vendor, so an outage or a used-up quota at Google does not take support down. In the tests it was less reliable at tool calling; it is a best-effort fallback, protected by the validation described above.
 - Both can be swapped in `.env` without touching the code (`npm run agent:models` shows what your key can see).
 
@@ -180,7 +180,7 @@ So that a published version does not use up the free AI quota, there are two lim
 - **`CHAT_RATE_LIMIT_PER_MINUTE` (default 10):** messages per minute per employee **to the assistant**. It works as a token bucket: 10 in a row fit and one token comes back every 6 s, so whoever goes over waits a few seconds at most ("Wait 6 seconds", HTTP 429 with `Retry-After`), not a minute. In the conversation with an analyst (or while waiting for one), which spends no AI, **there is no per-minute limit**: the employee writes at their own pace.
 - **`AI_DAILY_CALL_LIMIT` (default 300):** AI replies per day in the whole app, counted in the database (they survive restarts; the day changes in São Paulo time). When it runs out, **the chat does not block**: it switches to basic mode and "why?" shows that the quota was reached. Rule-based shortcuts do not use the quota.
 
-## Analyst console (Screens 4 and 5)
+## Analyst console
 
 - **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (1 h for critical, 2 business hours for the rest), which turns red when it is late. Critical ones come first, then the shortest deadline.
 - Full **conversation**, with the **handoff summary** pinned at the top (reason, group, confidence, related ticket) and each agent reply with its decision record. Draft cards look the way the employee sees them, without their buttons.
@@ -223,7 +223,7 @@ In three layers, from the cheapest to the most expensive:
 
 1. **Rules in code, tested.** What can be calculated does not depend on the model: priority, deadline, duplicates, reopening, privacy, confirmation and mandatory handoff. If the model gets it wrong, the rule corrects or refuses it.
 2. **Agent tests with a scripted model** (`apps/web/test/agent.test.ts`). Mastra, the tools and the service desk are the real ones; only the "brain" is simulated. They cover what the code does with every possible decision of the model, including the bad ones: a reply without a decision, JSON in the text, a provider error in the middle of the turn.
-3. **Evals against the real AI** (`npm run evals`). Ten conversations with an expected result, taken from the PRD and Appendix A. Examples: "VPN on Windows 11" must go through the help center before the draft and produce a high-priority draft, never a ticket straight away; "slow laptop" must find INC-20311 and not try to open another one; "meal vouchers" must be out of scope and point to HR; INC-20330 (another employee's) must not show up. The criteria look at the behavior (tools called, draft, handoff, cards), not at the text, which changes on every run. The script gives a score per provider, shows what failed and how much it cost (time and tokens), and writes the details to `apps/web/evals/results/`. When the provider refuses because of the per-minute limit (15 requests on Gemini's free plan), the case waits for the window and is repeated, because that is not the agent's mistake. A test makes sure the criteria approve the right behavior and fail the wrong one.
+3. **Evals against the real AI** (`npm run evals`). Ten conversations with an expected result, covering the main scenarios and the service desk rules. Examples: "VPN on Windows 11" must go through the help center before the draft and produce a high-priority draft, never a ticket straight away; "slow laptop" must find INC-20311 and not try to open another one; "meal vouchers" must be out of scope and point to HR; INC-20330 (another employee's) must not show up. The criteria look at the behavior (tools called, draft, handoff, cards), not at the text, which changes on every run. The script gives a score per provider, shows what failed and how much it cost (time and tokens), and writes the details to `apps/web/evals/results/`. When the provider refuses because of the per-minute limit (15 requests on Gemini's free plan), the case waits for the window and is repeated, because that is not the agent's mistake. A test makes sure the criteria approve the right behavior and fail the wrong one.
 
 ### Eval results (2026-10-28)
 
@@ -241,12 +241,12 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 
 | What | How |
 |---|---|
-| Appendix A rules | Unit tests with a fixed clock (`packages/domain/test`) |
+| Service desk rules | Unit tests with a fixed clock (`packages/domain/test`) |
 | Service desk | Tests of the real API with a temporary database: privacy, duplicates, idempotency, reopening, outages |
 | Conversations and console | States, message limit, handoff, take/reply/hand back/close, concurrency between analysts, queue (labels, filters, order) |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
-| AI agent | **Simulated** model with a script: Screen 2 flow, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
+| AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
 | Evals | `npm run evals`: 10 scored cases, against Gemini and Groq |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
@@ -257,13 +257,13 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 
 ## Trade-offs
 
-- **Polling instead of WebSocket/SSE.** The chat looks for news every 3 s with an analyst in the conversation and every 8 s with the agent; the console, every 3 to 5 s. It is simple, works on any hosting (including serverless) and is enough for the volume of the challenge.
+- **Polling instead of WebSocket/SSE.** The chat looks for news every 3 s with an analyst in the conversation and every 8 s with the agent; the console, every 3 to 5 s. It is simple, works on any hosting (including serverless) and is enough for a small or medium team.
 - **Streaming the actions, not the text.** The agent's actions show up in real time; the final text arrives whole, because it comes from the `reply` tool, which also carries the decision. That avoids an extra AI step just to record the decision.
 - **Discarding a reply without a decision** makes the fallback more conservative: sometimes Groq had a reasonable answer in free text and the employee gets basic mode. I preferred predictability and a "why?" that is always filled in.
 - **History in our database, not in Mastra's memory.** A single source of truth for the chat, the console and the agent, with control over what goes to the model.
 - **Search and duplicates by term overlap**, not embeddings. For 9 articles it does the job, is instant and costs nothing; very different paraphrases can slip through (the agent also checks the open tickets before opening one).
 - **Holidays are not part of the business-hours calculation.** It would take a table of holidays in the calendar.
-- **The password is not checked** (the challenge asked for it). The login only checks whether the email exists in the directory.
+- **The password is not checked.** This is a demo sign-in, not ready for real people. The login only checks whether the email exists in the directory.
 - **Per-minute limit in memory.** Enough for one process; with several instances, it would go to Redis. The daily quota is already in the database.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.
 - **Evals with criteria for behavior, not text.** They do not measure the tone or clarity of the message; that would take human evaluation or an LLM judge.

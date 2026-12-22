@@ -21,7 +21,7 @@ import type { FinalAnswer, TurnState } from './turn';
 
 /**
  * Service-desk assist tools. Each one reads the current turn from the RequestContext: the
- * employee id comes from the session (never from the model), and the Appendix A rules
+ * employee id comes from the session (never from the model), and the service desk rules
  * (priority, deadline, duplicates, confirmation) are applied here, in code.
  */
 
@@ -186,7 +186,7 @@ export const draftTicket = createTool({
     const turn = turnOf(context);
     const now = turn.ctx.now;
 
-    // "No duplicates" rule (Appendix A), enforced by the code.
+    // "No duplicates" rule, enforced by the code.
     if (!input.is_different_problem) {
       try {
         const matches = await turn.sd.findSimilar({

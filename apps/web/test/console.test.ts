@@ -6,7 +6,7 @@ import { ConversationService } from '@/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
 
 /**
- * Analyst console (Screens 4 and 5): queue labels and filters (pure functions) and the
+ * Analyst console: queue labels and filters (pure functions) and the
  * service against the real database and service desk.
  */
 
@@ -41,7 +41,7 @@ const handoff = (over: Partial<NonNullable<QueueItem['handoff']>> = {}): NonNull
   ...over,
 });
 
-describe('queue: status labels (as in the prototype)', () => {
+describe('queue: status labels', () => {
   it('transferred, agent asked for help with the confidence, critical case', () => {
     expect(queueBadge(item({ status: 'waiting_analyst', handoff: handoff() }), RAFAEL_VIEW).label).toBe('Transferred');
     expect(

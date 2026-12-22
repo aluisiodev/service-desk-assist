@@ -5,7 +5,7 @@ export const DIEGO = 'diego.ramos@example.com';
 export const RAFAEL = 'rafael.lima@example.com'; // N2 analyst
 export const JULIANA = 'juliana.costa@example.com'; // N1 analyst
 
-/** Signs in with the email (the challenge asks for the password not to be checked). */
+/** Signs in with the email (demo sign-in: the password is not checked). */
 export async function login(page: Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.getByLabel('Corporate email').fill(email);

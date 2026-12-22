@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ANA, freshChat, login, send } from './helpers';
 
-test.describe('employee chat (Screens 2 and 3, basic mode)', () => {
+test.describe('employee chat (basic mode)', () => {
   test.beforeEach(async ({ page }) => {
     await login(page, ANA);
     await freshChat(page);

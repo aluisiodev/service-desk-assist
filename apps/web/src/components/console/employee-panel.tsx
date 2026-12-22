@@ -27,7 +27,7 @@ interface Props {
   readonly className?: string;
 }
 
-/** Side panel (Screen 5): who the employee is and their tickets in the service desk. */
+/** Side panel: who the employee is and their tickets in the service desk. */
 export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, className = '' }: Props) {
   const related = c.handoff?.ticketId ?? null;
   return (

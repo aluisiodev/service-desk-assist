@@ -2,7 +2,7 @@ import { addBusinessMinutes, businessMinutesPerDay, DEFAULT_CALENDAR, type Busin
 import { SLA_RUNNING_STATUSES, type Priority, type SlaInfo, type Ticket } from './types';
 
 /**
- * Appendix A deadlines. The deadline applies to the first reply and to every update
+ * Service desk deadlines. The deadline applies to the first reply and to every update
  * from support; once it passes, the ticket is overdue.
  *
  * "Critical" uses clock time because there is a 24-hour on-call shift for critical tickets.

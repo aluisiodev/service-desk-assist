@@ -7,7 +7,7 @@ import { ConversationError } from '@/server/conversations/service';
 
 export const metadata: Metadata = { title: 'Analyst console' };
 
-/** Screen 5: a conversation open in the console (direct link, e.g. /console/c_…). */
+/** A conversation open in the console (direct link, e.g. /console/c_…). */
 export default async function ConsoleConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser('analyst');
   const { id } = await params;

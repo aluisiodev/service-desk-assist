@@ -12,7 +12,7 @@ const LoginSchema = z.object({
     .email('Enter a valid email.')
     .transform((e) => e.trim().toLowerCase())
     .refine((e) => e.endsWith('@example.com'), 'Use your corporate email (@example.com).'),
-  // Challenge: any password is accepted for the employees in the sample data.
+  // Demo sign-in: any password is accepted. Do not use it with real people.
   password: z.string().min(1, 'Enter your password.'),
   remember: z.boolean(),
 });

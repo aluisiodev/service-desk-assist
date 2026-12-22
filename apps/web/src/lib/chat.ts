@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 /**
  * Chat message contract, shared between server and browser.
- * "Blocks" are the rich elements from the prototype (ticket cards, selection, quick
+ * "Blocks" are the rich elements of a message (ticket cards, selection, quick
  * replies); they are validated when leaving the database and when reaching the browser.
  */
 
@@ -76,7 +76,7 @@ export type TicketUpdateDraft = z.infer<typeof TicketUpdateDraftSchema>;
 
 /**
  * Draft shown for confirmation. Nothing is saved to the service desk before the employee
- * confirms (Appendix A: "only creates or updates after confirmation").
+ * confirms (rule: only creates or updates after confirmation).
  */
 export const DraftViewSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -119,7 +119,7 @@ export type AgentStep = z.infer<typeof AgentStepSchema>;
 
 /**
  * Record of the agent's decision for one reply: what it understood, what it did, how
- * confident it was and why. This is the PRD's "decision visibility".
+ * confident it was and why. This makes every decision visible.
  */
 export const AgentTraceSchema = z.object({
   /** Who replied: the AI model or basic mode (no AI). */
