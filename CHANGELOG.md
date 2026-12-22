@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Your own AI through `.env`: any API in the OpenAI format (`LLM_PROVIDER=custom` and the `LLM_CUSTOM_*` variables). The evals and `agent:smoke` accept it too.
+- Fix: a second transfer of the same ticket in the same conversation (N1, back to the agent, then N2) was ignored by the service desk.
+- Fix: after emptying only the app database, a new ticket could return an old one instead of being created.
+- MIT license.
 - The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
 - Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Deploying" in the README).
 - Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.

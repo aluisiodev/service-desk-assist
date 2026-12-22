@@ -33,9 +33,9 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run build` and `npm start` | Production build of the app, and running both services |
 | `npm test` | Unit and integration tests (Vitest), with no network and no AI key |
 | `npm run test:e2e` | End-to-end browser tests (Playwright). The first time: `npx playwright install chromium` |
-| `npm run evals` | Evals of the agent's decisions against the real Gemini and Groq (uses the keys in `.env`), with a score |
+| `npm run evals` | Evals of the agent's decisions against the real AI (every provider configured in `.env`), with a score |
 | `npm run benchmark:workspace` | Measures the Google Workspace integration with simulated outages (after `npm run build`) and saves the result to `docs/benchmarks` |
-| `npm run agent:smoke` | Talks to the real Gemini and Groq and shows every decision (manual inspection) |
+| `npm run agent:smoke` | Talks to the real AI and shows every decision (manual inspection) |
 | `npm run agent:models` | Lists the models your `.env` keys can use |
 | `npm run typecheck` | Strict type checking in every package |
 | `npm run format` | Formats the code (Prettier) |
@@ -142,7 +142,7 @@ message ─▶ shortcut without AI? ──yes──▶ rules (asking for an anal
    tools (service desk rules) ─▶ reply ─▶ post-reply rules ─▶ chat
 ```
 
-**The agent never creates or changes a ticket.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it"), using the draft number as the idempotency key: a double click or a retry after an outage never duplicates it.
+**The agent never creates or changes a ticket.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it"), using the conversation and the draft number as the idempotency key: a double click or a retry after an outage never duplicates it.
 
 Rules applied after the reply, even if the model forgets:
 
@@ -156,9 +156,25 @@ Every agent reply keeps a record (`trace`): what it understood, the intent, the 
 
 ### Fallback and basic mode
 
-`LLM_PROVIDER` and `LLM_FALLBACK_PROVIDER` in `.env` set the order (default: Gemini → Groq). If a provider fails (quota, outage, invalid key, timeout, malformed response), the next one takes over and the switch shows up under "why?". With no key at all, or with both down, **basic mode** answers: rules that look up tickets, show deadlines, search the help center, add information to tickets and transfer to an analyst. It does not open tickets (without AI, they cannot be classified safely).
+`LLM_PROVIDER` and `LLM_FALLBACK_PROVIDER` in `.env` set the order (default: Gemini → Groq; `custom` is [your own AI](#using-your-own-ai)). If a provider fails (quota, outage, invalid key, timeout, malformed response), the next one takes over and the switch shows up under "why?". With no key at all, or with both down, **basic mode** answers: rules that look up tickets, show deadlines, search the help center, add information to tickets and transfer to an analyst. It does not open tickets (without AI, they cannot be classified safely).
 
 Failover only works if the failure is detected. That is why **a reply without a recorded decision never reaches the employee**: if the model writes text instead of calling `reply` and the decision cannot be read from that text, the turn is discarded (including any draft it built). A format error (that reply without a decision, or a call to a tool that does not exist, which Groq refuses with a 400) gets **one new attempt at the same provider**, because it is usually down to chance; if it happens again, the next in line answers. Quota, outage and timeout go straight to the next one. Some models (gpt-oss on Groq, for example) sometimes write the decision as JSON or as "key: value" in the text; the code reads both formats and validates them with the same schema as the tool.
+
+### Using your own AI
+
+Any API in the OpenAI format works, with no code changes: a company gateway, OpenRouter, vLLM, Ollama and others. In `.env`:
+
+```bash
+LLM_PROVIDER=custom
+LLM_FALLBACK_PROVIDER=none
+LLM_CUSTOM_BASE_URL=https://ai.example.com/v1   # base address, without /chat/completions
+LLM_CUSTOM_MODEL=model-name
+LLM_CUSTOM_API_KEY=your-key                     # leave it empty if the server has no key
+```
+
+Restart the app: the log shows `[agent] who replies, in order: Custom AI (model-name) → …`. The model must support tool calling. Run `npm run evals -- custom` to see how it does before showing it to anyone. If the server refuses `tool_choice: "required"`, set `LLM_CUSTOM_TOOL_CHOICE=auto`.
+
+The conversations go to the provider you choose, with names and descriptions of problems. Free plans may use that content to improve their products, so check the terms before using real data.
 
 ### Choice of model
 
@@ -248,10 +264,10 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Basic mode | Replies against the real service desk (no network), including with the system down |
 | AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
-| Evals | `npm run evals`: 10 scored cases, against Gemini and Groq |
+| Evals | `npm run evals`: 10 scored cases, against every AI configured in `.env` |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
-In numbers: **207 unit and integration tests** (`npm test`) and **13 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
+In numbers: **212 unit and integration tests** (`npm test`) and **13 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
@@ -267,3 +283,7 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 - **Per-minute limit in memory.** Enough for one process; with several instances, it would go to Redis. The daily quota is already in the database.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.
 - **Evals with criteria for behavior, not text.** They do not measure the tone or clarity of the message; that would take human evaluation or an LLM judge.
+
+## License
+
+[MIT](LICENSE): use, change and share it, including in a company, keeping the copyright notice.

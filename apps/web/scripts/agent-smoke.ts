@@ -1,7 +1,7 @@
 /**
  * Checks the agent with the real AI providers (uses the keys in .env).
  *
- *   npm run agent:smoke            → tests Gemini and Groq
+ *   npm run agent:smoke            → tests every provider configured in .env
  *   npm run agent:smoke -- groq    → tests a single provider
  *
  * Runs the service desk in memory (sample data, without touching your databases) and
@@ -16,6 +16,7 @@ import { createApp, openDatabase, seed } from '@sda/service-desk';
 import { createServiceDeskClient } from '@sda/service-desk-client';
 import type { ChatMessage } from '../src/lib/chat';
 import { LlmResponder } from '../src/server/agent/llm/llm-responder';
+import { LLM_PROVIDERS, llmSettingsFrom, providerOptions, type LlmProvider } from '../src/server/agent/llm/providers';
 import type { ServiceDeskAccess } from '../src/server/agent/types';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationRepository } from '../src/server/conversations/repository';
@@ -36,23 +37,7 @@ const ANA: SessionUser = {
   supportGroup: null,
 };
 
-const PROVIDERS = {
-  google: {
-    label: 'Gemini',
-    model: process.env.LLM_GOOGLE_MODEL || 'gemini-flash-lite-latest',
-    toolChoice: 'required' as const,
-    hasKey: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY),
-    keyName: 'GOOGLE_GENERATIVE_AI_API_KEY',
-  },
-  groq: {
-    label: 'Groq',
-    model: process.env.LLM_GROQ_MODEL || 'openai/gpt-oss-120b',
-    toolChoice: 'auto' as const,
-    hasKey: Boolean(process.env.GROQ_API_KEY),
-    keyName: 'GROQ_API_KEY',
-  },
-} as const;
-type Provider = keyof typeof PROVIDERS;
+const settings = llmSettingsFrom(process.env);
 
 const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = [
   { title: 'Question answered by the help center', turns: ['What are the service desk hours?'] },
@@ -68,7 +53,7 @@ const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = 
   { title: 'Non-IT topic', turns: ['How much will I get in meal vouchers this month?'] },
 ];
 
-async function buildService(provider: Provider) {
+async function buildService(ai: NonNullable<ReturnType<typeof providerOptions>>) {
   const dir = mkdtempSync(join(tmpdir(), 'sda-smoke-'));
   const sdDb = await openDatabase(`file:${join(dir, 'sd.db')}`);
   await seed(sdDb, new Date());
@@ -90,16 +75,7 @@ async function buildService(provider: Provider) {
   const appDb = await openAppDatabase(`file:${join(dir, 'app.db')}`);
   const repo = new ConversationRepository(appDb);
   const drafts = new DraftService(new DraftRepository(appDb), repo);
-  const p = PROVIDERS[provider];
-  const responder = new LlmResponder({
-    name: `${p.label} (${p.model})`,
-    model: `${provider}/${p.model}`,
-    deps: { serviceDesk, drafts },
-    toolChoice: p.toolChoice,
-    ...(provider === 'groq' && p.model.includes('gpt-oss')
-      ? { providerOptions: { groq: { reasoningEffort: 'low' } } }
-      : {}),
-  });
+  const responder = new LlmResponder({ ...ai, deps: { serviceDesk, drafts } });
   return new ConversationService({ repo, responder, serviceDesk, drafts, log: () => {} });
 }
 
@@ -147,14 +123,14 @@ function show(m: ChatMessage) {
   }
 }
 
-async function run(provider: Provider) {
-  const p = PROVIDERS[provider];
-  console.log(`\n══════ ${p.label} · ${p.model} ══════`);
-  if (!p.hasKey) {
-    console.log(`  (skipped: ${p.keyName} is not in .env)`);
+async function run(provider: LlmProvider) {
+  const options = providerOptions(provider, settings);
+  console.log(`\n══════ ${options?.name ?? provider} ══════`);
+  if (!options) {
+    console.log('  (skipped: not configured in .env)');
     return { provider, ok: 0, failed: 0, skipped: true };
   }
-  const service = await buildService(provider);
+  const service = await buildService(options);
   let ok = 0;
   let failed = 0;
   for (const scenario of SCENARIOS) {
@@ -183,15 +159,13 @@ async function run(provider: Provider) {
   return { provider, ok, failed, skipped: false };
 }
 
-const arg = process.argv[2] as Provider | undefined;
-const targets: Provider[] = arg && arg in PROVIDERS ? [arg] : ['google', 'groq'];
+const only = LLM_PROVIDERS.filter((p) => p === process.argv[2]);
+const targets = only.length ? only : LLM_PROVIDERS;
 const results = [];
 for (const t of targets) results.push(await run(t));
 
 console.log('\n══════ Summary ══════');
 for (const r of results) {
-  console.log(
-    `  ${PROVIDERS[r.provider].label}: ${r.skipped ? 'no key' : `${r.ok} reply(ies) ok, ${r.failed} with errors`}`,
-  );
+  console.log(`  ${r.provider}: ${r.skipped ? 'not configured' : `${r.ok} reply(ies) ok, ${r.failed} with errors`}`);
 }
 process.exit(results.some((r) => r.failed > 0) ? 1 : 0);

@@ -3,26 +3,21 @@ import { BasicResponder } from './basic-responder';
 import { BudgetedResponder } from './budgeted-responder';
 import { FallbackResponder } from './fallback-responder';
 import { LlmResponder } from './llm/llm-responder';
+import { providerOptions, type LlmProvider, type LlmSettings } from './llm/providers';
 import type { TurnDeps } from './llm/turn';
 import { RoutedResponder } from './routed-responder';
 import type { AgentResponder } from './types';
 
-export type LlmProvider = 'google' | 'groq' | 'none';
-
 export interface ResponderConfig {
-  readonly provider: LlmProvider;
-  readonly fallbackProvider: LlmProvider;
-  readonly googleModel: string;
-  readonly groqModel: string;
-  readonly hasGoogleKey: boolean;
-  readonly hasGroqKey: boolean;
+  readonly provider: LlmProvider | 'none';
+  readonly fallbackProvider: LlmProvider | 'none';
+  readonly llm: LlmSettings;
 }
 
 /**
  * Builds who replies: rule shortcuts → main AI → fallback AI → basic mode.
  * Providers without a key are ignored, so with no keys at all the app runs in basic
- * mode. Keys live only in the environment (Mastra reads them from GOOGLE_GENERATIVE_AI_API_KEY
- * e GROQ_API_KEY).
+ * mode. Keys live only in the environment.
  */
 export function buildResponder(
   config: ResponderConfig,
@@ -30,22 +25,9 @@ export function buildResponder(
   budget?: AiBudget,
 ): { responder: AgentResponder; chain: string[] } {
   const basic = new BasicResponder(deps.serviceDesk);
-  const make = (p: LlmProvider): AgentResponder | null => {
-    if (p === 'google' && config.hasGoogleKey) {
-      return new LlmResponder({ name: `Gemini (${config.googleModel})`, model: `google/${config.googleModel}`, deps });
-    }
-    if (p === 'groq' && config.hasGroqKey) {
-      // On Groq, 'required' makes the provider refuse text replies (error 400).
-      return new LlmResponder({
-        name: `Groq (${config.groqModel})`,
-        model: `groq/${config.groqModel}`,
-        deps,
-        toolChoice: 'auto',
-        // gpt-oss models "think" before replying; low effort = faster and cheaper.
-        ...(config.groqModel.includes('gpt-oss') ? { providerOptions: { groq: { reasoningEffort: 'low' } } } : {}),
-      });
-    }
-    return null;
+  const make = (p: LlmProvider | 'none'): AgentResponder | null => {
+    const options = p === 'none' ? null : providerOptions(p, config.llm);
+    return options && new LlmResponder({ ...options, deps });
   };
 
   const ais = [...new Set([config.provider, config.fallbackProvider])]
