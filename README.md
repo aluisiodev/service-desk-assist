@@ -44,7 +44,7 @@ Sem chave de IA o app funciona no **modo básico** (regras, sem IA). Com uma cha
 
 Além do chat, o funcionário pode abrir um chamado por um formulário do Google. Um script (Apps Script) envia a resposta para a API deste app, que decide a prioridade por regra, sem IA. O número, o motivo e o prazo voltam para a planilha, e a pessoa recebe um e-mail de confirmação.
 
-![Demonstração: a resposta do Google Forms entra na planilha e vira um chamado de prioridade crítica, com número e prazo](docs/demo-google-forms.gif)
+![Demonstração: a resposta do Google Forms entra na planilha, vira um chamado de prioridade crítica, com número e prazo, e gera um e-mail de confirmação](docs/demo-google-forms.gif)
 
 Gravado no app publicado, com dados de exemplo e as esperas encurtadas. Instalação, permissões e decisões: [integrations/google-workspace](integrations/google-workspace/README.md).
 
