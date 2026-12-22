@@ -168,6 +168,16 @@ describe('idempotência (retry seguro depois de queda)', () => {
     expect(tickets.filter((t: Json) => t.title === vpnTicket.title)).toHaveLength(1);
   });
 
+  it('pedidos iguais ao mesmo tempo também criam um chamado só', async () => {
+    const headers = { 'idempotency-key': 'simultaneo' };
+    const send = () => s.call('/tickets', { actor: ANA, body: vpnTicket, headers });
+    const replies = await Promise.all([send(), send(), send()]);
+
+    expect(replies.map((r) => r.status)).toEqual([201, 201, 201]);
+    const ids = await Promise.all(replies.map(async (r) => (await json(r)).ticket.id));
+    expect(new Set(ids).size).toBe(1);
+  });
+
   it('a chave é por funcionário', async () => {
     const headers = { 'idempotency-key': 'mesma-chave' };
     const a = await json(await s.call('/tickets', { actor: ANA, body: vpnTicket, headers }));
