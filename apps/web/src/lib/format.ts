@@ -1,4 +1,4 @@
-import type { Priority, TicketStatus } from '@nexo/domain';
+import type { Priority, TicketStatus } from '@sda/domain';
 
 const TZ = 'America/Sao_Paulo';
 

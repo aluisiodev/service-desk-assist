@@ -12,14 +12,14 @@ import {
   type HandoffReason,
   type SupportGroup,
   type TicketView,
-} from '@nexo/domain';
-import { ServiceDeskError } from '@nexo/service-desk-client';
+} from '@sda/domain';
+import { ServiceDeskError } from '@sda/service-desk-client';
 import { z } from 'zod';
 import { formatDateTime, formatRelative } from '../../../lib/format';
 import type { FinalAnswer, TurnState } from './turn';
 
 /**
- * Ferramentas do Nexo Assist. Cada uma lê o turno atual do RequestContext: o id do
+ * Ferramentas do Service-desk assist. Cada uma lê o turno atual do RequestContext: o id do
  * funcionário vem da sessão (nunca do modelo), e as regras do Anexo A (prioridade,
  * prazo, duplicidade, confirmação) são aplicadas aqui, em código.
  */
@@ -430,7 +430,7 @@ export const responder = createTool({
   },
 });
 
-export const NEXO_TOOLS = {
+export const AGENT_TOOLS = {
   consultar_chamados: consultarChamados,
   consultar_chamado: consultarChamado,
   buscar_central_ajuda: buscarCentralAjuda,

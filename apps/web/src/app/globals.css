@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Tokens do protótipo (nexo.pen). Nomes iguais aos do Pencil para facilitar a
+ * Tokens do protótipo (arquivo do Pencil). Nomes iguais aos do Pencil para facilitar a
  * comparação: bg-ink, text-ink-3, border-rule, bg-cta, font-display…
  */
 @theme {

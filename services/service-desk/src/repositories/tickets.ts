@@ -8,7 +8,7 @@ import {
   type TicketEvent,
   type TicketEventKind,
   type TicketListFilter,
-} from '@nexo/domain';
+} from '@sda/domain';
 import { integer, nullableText, text } from '../db/rows';
 
 const COLUMNS = [

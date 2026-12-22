@@ -6,7 +6,7 @@ import {
   PrioritySchema,
   TicketStatusSchema,
   TicketTypeSchema,
-} from '@nexo/domain';
+} from '@sda/domain';
 import { z } from 'zod';
 
 /**

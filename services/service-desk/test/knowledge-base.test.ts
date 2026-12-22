@@ -43,12 +43,12 @@ describe('central de ajuda', () => {
 
 describe('diretório de funcionários', () => {
   it('encontra pelo e-mail corporativo, sem diferenciar maiúsculas', async () => {
-    const res = await s.call('/employees/lookup?email=Ana.Souza@nexo.com.br');
+    const res = await s.call('/employees/lookup?email=Ana.Souza@example.com');
     expect(((await res.json()) as Json).employee).toMatchObject({ id: 'emp-ana', role: 'employee' });
   });
 
   it('404 para e-mail desconhecido', async () => {
-    expect((await s.call('/employees/lookup?email=fulano@nexo.com.br')).status).toBe(404);
+    expect((await s.call('/employees/lookup?email=fulano@example.com')).status).toBe(404);
   });
 
   it('funcionário só vê o próprio perfil', async () => {

@@ -25,7 +25,7 @@ export function LoginForm() {
             name="email"
             type="email"
             autoComplete="username"
-            placeholder="nome.sobrenome@nexo.com.br"
+            placeholder="nome.sobrenome@example.com"
             defaultValue={state.email ?? ''}
             required
             autoFocus
@@ -102,7 +102,7 @@ export function LoginForm() {
       </button>
 
       <p className="border-t border-rule pt-4 text-[12.5px] leading-normal text-ink-3">
-        Ambiente de demonstração: use um e-mail dos dados de exemplo (ex.: ana.souza@nexo.com.br) e qualquer senha.
+        Ambiente de demonstração: use um e-mail dos dados de exemplo (ex.: ana.souza@example.com) e qualquer senha.
       </p>
     </form>
   );

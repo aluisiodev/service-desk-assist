@@ -1,5 +1,5 @@
-import type { ArticleHit, TicketView } from '@nexo/domain';
-import type { ActorServiceDeskClient } from '@nexo/service-desk-client';
+import type { ArticleHit, TicketView } from '@sda/domain';
+import type { ActorServiceDeskClient } from '@sda/service-desk-client';
 import type { AgentStep, DraftView } from '../../../lib/chat';
 import type { DraftService } from '../../drafts/service';
 import type { AgentContext, AgentEmitter, HandoffRequest, ServiceDeskAccess } from '../types';

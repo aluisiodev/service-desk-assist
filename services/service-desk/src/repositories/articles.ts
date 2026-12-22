@@ -1,5 +1,5 @@
 import type { Client, Row } from '@libsql/client';
-import { ArticleSchema, type Article } from '@nexo/domain';
+import { ArticleSchema, type Article } from '@sda/domain';
 import { text } from '../db/rows';
 
 const COLUMNS = 'id, title, body, category, tags';

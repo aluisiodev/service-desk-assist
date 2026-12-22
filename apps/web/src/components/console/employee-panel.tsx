@@ -1,6 +1,6 @@
 'use client';
 
-import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@nexo/domain';
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
 import { LoaderCircle, Mail, RefreshCw, X } from 'lucide-react';
 import type { TicketSummary } from '@/lib/chat';
 import type { QueueItem } from '@/lib/console';

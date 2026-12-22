@@ -1,4 +1,4 @@
-import { normalizeText } from '@nexo/domain';
+import { normalizeText } from '@sda/domain';
 import type { AgentContext, AgentEmitter, AgentReply, AgentResponder } from './types';
 
 /** "Falar com um analista", "quero falar com um atendente"… (pedido explícito e curto). */

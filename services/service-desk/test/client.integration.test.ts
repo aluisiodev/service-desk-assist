@@ -1,4 +1,4 @@
-import { createServiceDeskClient, ServiceDeskError, type RetryInfo } from '@nexo/service-desk-client';
+import { createServiceDeskClient, ServiceDeskError, type RetryInfo } from '@sda/service-desk-client';
 import { describe, expect, it } from 'vitest';
 import { ANA, API_KEY, BRUNO, createTestServer, vpnTicket } from './helpers';
 
@@ -24,8 +24,8 @@ describe('cliente tipado + serviço', () => {
     expect(tickets.map((t) => t.id)).toContain('INC-20311');
     expect(tickets.find((t) => t.id === 'INC-20311')?.sla.overdue).toBe(true);
     expect((await client.searchArticles('vpn erro 809'))[0]?.id).toBe('kb-vpn-809');
-    expect(await client.findEmployeeByEmail('ana.souza@nexo.com.br')).toMatchObject({ id: ANA });
-    expect(await client.findEmployeeByEmail('ninguem@nexo.com.br')).toBeNull();
+    expect(await client.findEmployeeByEmail('ana.souza@example.com')).toMatchObject({ id: ANA });
+    expect(await client.findEmployeeByEmail('ninguem@example.com')).toBeNull();
   });
 
   it('erros de negócio viram ServiceDeskError com código estável', async () => {

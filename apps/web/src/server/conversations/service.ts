@@ -11,8 +11,8 @@ import {
   type ConversationAction,
   type TicketView,
   type TransitionErrorCode,
-} from '@nexo/domain';
-import { ServiceDeskError } from '@nexo/service-desk-client';
+} from '@sda/domain';
+import { ServiceDeskError } from '@sda/service-desk-client';
 import type {
   AgentTrace,
   ChatActionResult,
@@ -61,7 +61,7 @@ export interface ConversationServiceDeps {
 /** Eventos de progresso de uma mensagem (para o streaming na rota). */
 export type SendEvent = { readonly type: 'message'; readonly message: ChatMessage } | Parameters<AgentEmitter>[0];
 
-const AGENT_NAME = 'Nexo Assist';
+const AGENT_NAME = 'Service-desk assist';
 const RULES_ENGINE = 'regras do service desk (sem IA)';
 const HISTORY_LIMIT = 16;
 
@@ -379,7 +379,7 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'return_to_agent', analystId: analyst.employeeId },
-      `${analyst.name} devolveu a conversa ao Nexo Assist · ${hhmm(this.clock())}`,
+      `${analyst.name} devolveu a conversa ao Service-desk assist · ${hhmm(this.clock())}`,
       { assignedAnalystName: null },
     );
   }

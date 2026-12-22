@@ -18,7 +18,7 @@ export interface BusinessCalendar {
   readonly workdays: readonly number[];
 }
 
-export const NEXO_CALENDAR: BusinessCalendar = {
+export const DEFAULT_CALENDAR: BusinessCalendar = {
   utcOffsetMinutes: -180,
   startHour: 8,
   endHour: 18,
@@ -29,7 +29,7 @@ const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** Minutos úteis em um dia de expediente. */
-export function businessMinutesPerDay(cal: BusinessCalendar = NEXO_CALENDAR): number {
+export function businessMinutesPerDay(cal: BusinessCalendar = DEFAULT_CALENDAR): number {
   return (cal.endHour - cal.startHour) * 60;
 }
 
@@ -57,7 +57,7 @@ function nextBusinessInstant(localMs: number, cal: BusinessCalendar): number {
 }
 
 /** Soma minutos úteis a uma data. Se começar fora do expediente, conta a partir da próxima abertura. */
-export function addBusinessMinutes(from: Date, minutes: number, cal: BusinessCalendar = NEXO_CALENDAR): Date {
+export function addBusinessMinutes(from: Date, minutes: number, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
   if (!Number.isFinite(minutes) || minutes < 0) {
     throw new RangeError(`minutos inválidos: ${minutes}`);
   }
@@ -72,7 +72,7 @@ export function addBusinessMinutes(from: Date, minutes: number, cal: BusinessCal
 }
 
 /** Minutos úteis decorridos entre duas datas (0 se `to` não for depois de `from`). */
-export function businessMinutesBetween(from: Date, to: Date, cal: BusinessCalendar = NEXO_CALENDAR): number {
+export function businessMinutesBetween(from: Date, to: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): number {
   const a = toLocalMs(from, cal);
   const b = toLocalMs(to, cal);
   if (b <= a) return 0;
@@ -86,7 +86,7 @@ export function businessMinutesBetween(from: Date, to: Date, cal: BusinessCalend
 }
 
 /** Está dentro do expediente neste instante? */
-export function isWithinBusinessHours(at: Date, cal: BusinessCalendar = NEXO_CALENDAR): boolean {
+export function isWithinBusinessHours(at: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): boolean {
   const local = toLocalMs(at, cal);
   return nextBusinessInstant(local, cal) === local;
 }

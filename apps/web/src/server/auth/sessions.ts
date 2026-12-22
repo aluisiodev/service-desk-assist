@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Client } from '@libsql/client';
-import type { Employee, EmployeeRole, SupportGroup } from '@nexo/domain';
+import type { Employee, EmployeeRole, SupportGroup } from '@sda/domain';
 import { nullableText, text } from '../db/rows';
 
 /** Quem está logado. Cópia dos dados do diretório no momento do login. */

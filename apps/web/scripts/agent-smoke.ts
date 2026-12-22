@@ -12,8 +12,8 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createApp, openDatabase, seed } from '@nexo/service-desk';
-import { createServiceDeskClient } from '@nexo/service-desk-client';
+import { createApp, openDatabase, seed } from '@sda/service-desk';
+import { createServiceDeskClient } from '@sda/service-desk-client';
 import type { ChatMessage } from '../src/lib/chat';
 import { LlmResponder } from '../src/server/agent/llm/llm-responder';
 import type { ServiceDeskAccess } from '../src/server/agent/types';
@@ -30,7 +30,7 @@ if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 const ANA: SessionUser = {
   employeeId: 'emp-ana',
   name: 'Ana Souza',
-  email: 'ana.souza@nexo.com.br',
+  email: 'ana.souza@example.com',
   department: 'Financeiro',
   role: 'employee',
   supportGroup: null,
@@ -69,7 +69,7 @@ const SCENARIOS: { title: string; turns: string[]; confirmDraft?: boolean }[] = 
 ];
 
 async function buildService(provider: Provider) {
-  const dir = mkdtempSync(join(tmpdir(), 'nexo-smoke-'));
+  const dir = mkdtempSync(join(tmpdir(), 'sda-smoke-'));
   const sdDb = await openDatabase(`file:${join(dir, 'sd.db')}`);
   await seed(sdDb, new Date());
   const apiKey = 'smoke-test-key-0123456789';
@@ -121,7 +121,7 @@ function show(m: ChatMessage) {
   if (m.role === 'employee') return console.log(`\n  👤 Ana: ${m.text}`);
   if (m.role === 'system') return console.log(`  ⚙  ${m.text}`);
   const t = m.trace;
-  console.log(`  🤖 Nexo Assist: ${m.text.replace(/\n+/g, ' ')}`);
+  console.log(`  🤖 Service-desk assist: ${m.text.replace(/\n+/g, ' ')}`);
   if (t) {
     for (const s of t.steps)
       console.log(`     ${s.status === 'error' ? '✗' : '✓'} ${s.label}${s.detail ? ` — ${s.detail}` : ''}`);

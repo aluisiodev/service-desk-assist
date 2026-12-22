@@ -1,5 +1,5 @@
 import type { Client } from '@libsql/client';
-import type { BusinessCalendar, Employee } from '@nexo/domain';
+import type { BusinessCalendar, Employee } from '@sda/domain';
 import { ArticleRepository } from './repositories/articles';
 import { EmployeeRepository } from './repositories/employees';
 import { IdempotencyRepository } from './repositories/idempotency';
@@ -42,7 +42,7 @@ export function createRepositories(db: Client): Repositories {
   };
 }
 
-/** Quem está agindo, e se a ação passou pelo Nexo Assist (agent) em nome dele. */
+/** Quem está agindo, e se a ação passou pelo Service-desk assist (agent) em nome dele. */
 export interface Actor {
   readonly employee: Employee;
   readonly viaAgent: boolean;

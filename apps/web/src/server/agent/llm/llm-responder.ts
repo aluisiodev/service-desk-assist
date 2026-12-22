@@ -12,7 +12,7 @@ import {
 } from '../types';
 import { toModelMessages } from './history';
 import { buildInstructions } from './instructions';
-import { NEXO_TOOLS, ResponderInputSchema, toFinalAnswer, TURN_KEY } from './tools';
+import { AGENT_TOOLS, ResponderInputSchema, toFinalAnswer, TURN_KEY } from './tools';
 import { TurnState, type TurnDeps } from './turn';
 
 type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
@@ -59,11 +59,11 @@ export class LlmResponder implements AgentResponder {
     this.toolChoice = opts.toolChoice ?? 'required';
     this.providerOptions = opts.providerOptions;
     this.agent = new Agent({
-      id: 'nexo-assist',
-      name: 'Nexo Assist',
+      id: 'service-desk-assist',
+      name: 'Service-desk assist',
       instructions: ({ requestContext }) => buildInstructions(requestContext.get(TURN_KEY as never) as TurnState),
       model: opts.model,
-      tools: NEXO_TOOLS,
+      tools: AGENT_TOOLS,
     });
   }
 

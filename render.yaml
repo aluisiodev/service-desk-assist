@@ -4,7 +4,7 @@
 # que tem plano gratuito. Veja "Publicar" no README.
 services:
   - type: web
-    name: nexo-assist
+    name: service-desk-assist
     runtime: node
     plan: free
     region: virginia

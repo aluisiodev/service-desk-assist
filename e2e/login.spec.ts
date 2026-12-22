@@ -16,7 +16,7 @@ test.describe('login (Tela 1)', () => {
   });
 
   test('e-mail fora do diretório mostra erro e não entra', async ({ page }) => {
-    await login(page, 'ninguem@nexo.com.br');
+    await login(page, 'ninguem@example.com');
     await expect(page.getByText('Não encontramos esse e-mail corporativo')).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });

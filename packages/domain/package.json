@@ -1,9 +1,9 @@
 {
-  "name": "@nexo/domain",
+  "name": "@sda/domain",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Tipos e regras do service desk da Nexo (Anexo A do PRD), sem dependência de LLM ou banco.",
+  "description": "Tipos e regras do service desk da Empresa Exemplo (Anexo A do PRD), sem dependência de LLM ou banco.",
   "exports": {
     ".": "./src/index.ts"
   },

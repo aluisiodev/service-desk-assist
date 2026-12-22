@@ -1,5 +1,5 @@
 import 'server-only';
-import { ServiceDeskError } from '@nexo/service-desk-client';
+import { ServiceDeskError } from '@sda/service-desk-client';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { SessionUser } from './auth/sessions';

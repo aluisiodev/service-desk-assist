@@ -7,8 +7,8 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: { default: 'Nexo Assist', template: '%s · Nexo Assist' },
-  description: 'Service desk de TI da Nexo: seu problema de TI, resolvido em uma conversa.',
+  title: { default: 'Service-desk assist', template: '%s · Service-desk assist' },
+  description: 'Service desk de TI da Empresa Exemplo: seu problema de TI, resolvido em uma conversa.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

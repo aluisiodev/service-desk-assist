@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { logout } from '@/app/login/actions';
 import { initials } from '@/lib/format';
-import { NexoMark } from './nexo-mark';
+import { BrandMark } from './brand-mark';
 
 interface NavItem {
   readonly href: string;
@@ -38,7 +38,7 @@ export function AppSidebar({
     <>
       {/* Celular: barra compacta no topo no lugar da lateral. */}
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-rule px-3 md:hidden">
-        <NexoMark className="mr-1 size-5" />
+        <BrandMark className="mr-1 size-5" />
         {items.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
@@ -59,8 +59,8 @@ export function AppSidebar({
       </div>
       <aside className="hidden w-[232px] shrink-0 flex-col border-r border-rule px-3.5 pb-3.5 pt-5 md:flex">
         <div className="flex items-center gap-2.5 px-2">
-          <NexoMark className="size-5" />
-          <span className="text-base font-bold tracking-[-0.2px] text-ink">Nexo Assist</span>
+          <BrandMark className="size-5" />
+          <span className="text-base font-bold tracking-[-0.2px] text-ink">Service-desk assist</span>
         </div>
 
         <nav className="mt-[22px] flex flex-col gap-0.5" aria-label="Principal">

@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, IMPACT_LABELS, isWithinBusinessHours, PRIORITY_LABELS } from '@nexo/domain';
+import { CATEGORY_LABELS, IMPACT_LABELS, isWithinBusinessHours, PRIORITY_LABELS } from '@sda/domain';
 import type { DraftView } from '../../../lib/chat';
 import type { TurnState } from './turn';
 
@@ -21,14 +21,14 @@ function describeDraft(d: DraftView): string {
 }
 
 /**
- * Instruções do Nexo Assist. Curtas de propósito (custo por conversa): as regras que
+ * Instruções do Service-desk assist. Curtas de propósito (custo por conversa): as regras que
  * podem ser calculadas (prioridade, prazo, duplicidade, privacidade, confirmação) estão
  * no código das ferramentas, não aqui.
  */
 export function buildInstructions(turn: TurnState): string {
   const { user, now, pendingDraft } = turn.ctx;
   const businessHours = isWithinBusinessHours(now);
-  return `Você é o Nexo Assist, agent de atendimento do service desk de TI da Nexo. Fale em português do Brasil, de forma curta, clara e cordial, sem markdown.
+  return `Você é o Service-desk assist, agent de atendimento do service desk de TI da Empresa Exemplo. Fale em português do Brasil, de forma curta, clara e cordial, sem markdown.
 
 Contexto
 - Agora: ${fmt.format(now)} (horário de Brasília). ${businessHours ? 'Dentro' : 'Fora'} do horário do service desk (seg–sex, 8h–18h; críticos têm plantão 24h).

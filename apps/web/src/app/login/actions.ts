@@ -10,7 +10,7 @@ const LoginSchema = z.object({
   email: z
     .email('Informe um e-mail válido.')
     .transform((e) => e.trim().toLowerCase())
-    .refine((e) => e.endsWith('@nexo.com.br'), 'Use seu e-mail corporativo (@nexo.com.br).'),
+    .refine((e) => e.endsWith('@example.com'), 'Use seu e-mail corporativo (@example.com).'),
   // Desafio: qualquer senha é aceita para os funcionários dos dados de exemplo.
   password: z.string().min(1, 'Informe a senha.'),
   remember: z.boolean(),

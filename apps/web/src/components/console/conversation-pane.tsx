@@ -1,6 +1,6 @@
 'use client';
 
-import { HANDOFF_REASON_LABELS } from '@nexo/domain';
+import { HANDOFF_REASON_LABELS } from '@sda/domain';
 import {
   ArrowLeft,
   Bot,
@@ -316,9 +316,9 @@ function Composer({
     c.status === 'closed'
       ? 'Conversa encerrada.'
       : c.status === 'waiting_analyst'
-        ? 'Assuma o atendimento para responder. Enquanto isso, o Nexo Assist fica em pausa.'
+        ? 'Assuma o atendimento para responder. Enquanto isso, o Service-desk assist fica em pausa.'
         : c.status === 'agent'
-          ? 'O Nexo Assist está atendendo. Assuma para falar direto com o funcionário.'
+          ? 'O Service-desk assist está atendendo. Assuma para falar direto com o funcionário.'
           : c.assignedAnalystId !== viewer.id
             ? `${c.assignedAnalystName ?? 'Outro analista'} está atendendo esta conversa.`
             : null;

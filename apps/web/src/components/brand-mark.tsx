@@ -1,5 +1,5 @@
-/** Marca da Nexo, extraída do protótipo. */
-export function NexoMark({ className = 'size-5', color = '#037AF6' }: { className?: string; color?: string }) {
+/** Marca do app, extraída do protótipo. */
+export function BrandMark({ className = 'size-5', color = '#037AF6' }: { className?: string; color?: string }) {
   return (
     <svg viewBox="0 0 24.4 20.7" className={className} aria-hidden="true">
       <path

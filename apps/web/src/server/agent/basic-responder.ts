@@ -1,5 +1,5 @@
-import { normalizeText, PRIORITY_LABELS, TICKET_STATUS_LABELS, type SupportGroup, type TicketView } from '@nexo/domain';
-import { ServiceDeskError, type RetryInfo } from '@nexo/service-desk-client';
+import { normalizeText, PRIORITY_LABELS, TICKET_STATUS_LABELS, type SupportGroup, type TicketView } from '@sda/domain';
+import { ServiceDeskError, type RetryInfo } from '@sda/service-desk-client';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
@@ -232,7 +232,7 @@ export class BasicResponder implements AgentResponder {
         return {
           messages: [
             {
-              text: 'Esse assunto não é de TI, então não consigo ajudar por aqui. Para RH, financeiro ou facilities, procure a central do colaborador no portal da Nexo.',
+              text: 'Esse assunto não é de TI, então não consigo ajudar por aqui. Para RH, financeiro ou facilities, procure a central do colaborador no portal da Empresa Exemplo.',
               trace: trace({
                 intent: 'fora_do_escopo',
                 understood: 'Assunto de RH, financeiro ou facilities.',

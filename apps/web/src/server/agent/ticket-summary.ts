@@ -1,4 +1,4 @@
-import type { TicketView } from '@nexo/domain';
+import type { TicketView } from '@sda/domain';
 import type { TicketSummary } from '../../lib/chat';
 
 /** Converte o chamado do service desk no formato dos cards do chat. */
