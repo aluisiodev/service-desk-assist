@@ -14,6 +14,15 @@ function postTicket_(config, payload, idempotencyKey) {
   });
 }
 
+/** Open, overdue and critical tickets of every employee, for the daily robot. */
+function fetchReport_(config) {
+  return requestWithRetry_(`${config.url}/api/integrations/workspace/report`, {
+    method: 'get',
+    headers: { 'x-integration-key': config.key },
+    muteHttpExceptions: true,
+  });
+}
+
 function requestWithRetry_(url, options) {
   let last;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {

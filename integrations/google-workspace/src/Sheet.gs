@@ -13,6 +13,20 @@ const RESULT_COLUMNS = {
 const LOG_SHEET = 'Log';
 const LOG_COLUMNS = ['Date', 'Response ID', 'HTTP', 'Latency (ms)', 'Attempts', 'Result', 'Detail'];
 
+const DASHBOARD_SHEET = 'Dashboard';
+const ROBOT_LOG_SHEET = 'Robot log';
+const ROBOT_LOG_COLUMNS = [
+  'Start',
+  'End',
+  'Duration (s)',
+  'Sent again',
+  'Opened',
+  'Still pending',
+  'Open tickets',
+  'Summary sent to',
+  'Errors',
+];
+
 /** The sheet that receives the Forms responses (the only one with a linked form). */
 function findResponseSheet_() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet()
@@ -58,15 +72,19 @@ function writeResult_(sheet, row, fields) {
   SpreadsheetApp.flush();
 }
 
-/** One row per run: this is where the measured numbers come from (latency, failures). */
-function appendLog_(entry) {
+/** Finds the sheet by name or creates it at the end, with the header row (if there is one). */
+function getOrCreateSheet_(name, header) {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  let log = spreadsheet.getSheetByName(LOG_SHEET);
-  if (!log) {
-    log = spreadsheet.insertSheet(LOG_SHEET, spreadsheet.getSheets().length);
-    log.appendRow(LOG_COLUMNS);
-  }
-  log.appendRow([
+  const existing = spreadsheet.getSheetByName(name);
+  if (existing) return existing;
+  const sheet = spreadsheet.insertSheet(name, spreadsheet.getSheets().length);
+  if (header) sheet.appendRow(header);
+  return sheet;
+}
+
+/** One row per response sent: this is where the measured numbers come from (latency, failures). */
+function appendLog_(entry) {
+  getOrCreateSheet_(LOG_SHEET, LOG_COLUMNS).appendRow([
     new Date(),
     entry.key,
     entry.http,
@@ -74,5 +92,42 @@ function appendLog_(entry) {
     entry.attempts,
     entry.status,
     asPlainText(entry.detail),
+  ]);
+}
+
+/** One row per run of the daily robot. */
+function appendRobotLog_(run, startedAt, finishedAt) {
+  getOrCreateSheet_(ROBOT_LOG_SHEET, ROBOT_LOG_COLUMNS).appendRow([
+    startedAt,
+    finishedAt,
+    Math.round((finishedAt.getTime() - startedAt.getTime()) / 1000),
+    run.resent,
+    run.opened,
+    run.pending,
+    run.openTickets,
+    run.emailsTo,
+    asPlainText(run.errors.join(' | ')),
+  ]);
+}
+
+/** Rewrites the whole Dashboard sheet: it always shows the last report, never a mix of two days. */
+function writeDashboard_(report) {
+  const sheet = getOrCreateSheet_(DASHBOARD_SHEET);
+  const rows = buildDashboard(report, formatDateTime_);
+  sheet.clear();
+  sheet.getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  sheet.getRange(1, 1).setFontWeight('bold').setFontSize(14);
+  sheet.getRange(DASHBOARD_TABLE_ROW, 1, 1, rows[0].length).setFontWeight('bold').setBackground('#e8eaed');
+
+  // Conditional formatting, and not a fixed color: it stays right if someone sorts or filters the table.
+  const highlight = (text, column, color) =>
+    SpreadsheetApp.newConditionalFormatRule()
+      .whenTextEqualTo(text)
+      .setBackground(color)
+      .setRanges([sheet.getRange(DASHBOARD_TABLE_ROW + 1, column, Math.max(1, report.open.length), 1)])
+      .build();
+  sheet.setConditionalFormatRules([
+    highlight(PRIORITY_NAMES.critical, DASHBOARD_COLUMNS.indexOf('Priority') + 1, '#fce8b2'),
+    highlight(SITUATION.OVERDUE, DASHBOARD_COLUMNS.indexOf('Situation') + 1, '#f4c7c3'),
   ]);
 }

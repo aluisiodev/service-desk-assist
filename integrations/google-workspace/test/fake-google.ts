@@ -21,6 +21,10 @@ export class FakeSheet {
   getMaxColumns = () => this.maxColumns;
   insertColumnsAfter = (_after: number, count: number) => void (this.maxColumns += count);
   appendRow = (row: Cell[]) => void this.rows.push([...row]);
+  /** Text and color of each conditional formatting rule. */
+  formatRules: { text: string; color: string; firstRow: number }[] = [];
+  setConditionalFormatRules = (rules: typeof this.formatRules) => void (this.formatRules = [...rules]);
+  clear = () => void this.rows.splice(0);
   getRange(row: number, column: number, height = 1, width = 1) {
     if (column + width - 1 > this.maxColumns) throw new Error('Coordinates outside the sheet.');
     const set = (r: number, c: number, value: Cell) => {
@@ -28,9 +32,13 @@ export class FakeSheet {
       while (line.length < c) line.push('');
       line[c] = value;
     };
-    return {
+    const range = {
       getSheet: () => this,
       getRow: () => row,
+      // The look of the cells does not matter for the tests.
+      setFontWeight: () => range,
+      setFontSize: () => range,
+      setBackground: () => range,
       getValues: () =>
         Array.from({ length: height }, (_, r) =>
           Array.from({ length: width }, (_v, c) => this.rows[row - 1 + r]?.[column - 1 + c] ?? ''),
@@ -39,6 +47,7 @@ export class FakeSheet {
         values.forEach((line, r) => line.forEach((v, c) => set(row - 1 + r, column - 1 + c, v))),
       setValue: (value: Cell) => set(row - 1, column - 1, value),
     };
+    return range;
   }
   /** Row as { header: value }, for the assertions. */
   record(row: number): Record<string, Cell> {
@@ -61,13 +70,25 @@ export function createFakeGoogle(opts: {
   properties: Record<string, string>;
   /** Answers each HTTP call; throwing an error imitates a network failure. */
   fetch: (request: FakeRequest) => FakeReply;
+  /** The script's clock. Waits (Utilities.sleep) move it forward. */
+  now?: Date;
 }) {
+  let now = (opts.now ?? new Date('2026-12-23T11:05:00.000Z')).getTime();
+  class FakeDate extends Date {
+    constructor(...args: [] | [string | number]) {
+      super(...((args.length ? args : [now]) as [number]));
+    }
+    static override now = () => now;
+  }
   const sheets = [opts.sheet];
   const emails: { to: string; subject: string; body: string }[] = [];
   const sleeps: number[] = [];
   const triggers: { handler: string }[] = [];
+  /** Names of the locks in use. A test can add one to imitate another run in progress. */
+  const locks = new Set<string>();
   const spreadsheet = {
     getId: () => 'spreadsheet-1',
+    getUrl: () => 'https://spreadsheet.test',
     getSheets: () => sheets,
     getSheetByName: (name: string) => sheets.find((s) => s.name === name) ?? null,
     insertSheet: (name: string) => {
@@ -77,7 +98,27 @@ export function createFakeGoogle(opts: {
     },
   };
   const services = {
-    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, flush: () => {} },
+    Date: FakeDate,
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => spreadsheet,
+      flush: () => {},
+      newConditionalFormatRule: () => {
+        const rule = { text: '', color: '', firstRow: 0 };
+        const builder = {
+          whenTextEqualTo: (text: string) => ((rule.text = text), builder),
+          setBackground: (color: string) => ((rule.color = color), builder),
+          setRanges: (ranges: { getRow(): number }[]) => ((rule.firstRow = ranges[0]!.getRow()), builder),
+          build: () => rule,
+        };
+        return builder;
+      },
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => !locks.has('script') && !!locks.add('script'),
+        releaseLock: () => void locks.delete('script'),
+      }),
+    },
     PropertiesService: {
       getScriptProperties: () => ({ getProperty: (name: string) => opts.properties[name] ?? null }),
     },
@@ -93,7 +134,10 @@ export function createFakeGoogle(opts: {
     },
     MailApp: { sendEmail: (mail: { to: string; subject: string; body: string }) => void emails.push(mail) },
     Utilities: {
-      sleep: (ms: number) => void sleeps.push(ms),
+      sleep: (ms: number) => {
+        sleeps.push(ms);
+        now += ms;
+      },
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
       // Apps Script returns signed bytes (-128 to 127), as Java does.
@@ -112,10 +156,23 @@ export function createFakeGoogle(opts: {
           triggers.findIndex((x) => x.handler === t.handler),
           1,
         ),
-      newTrigger: (handler: string) => ({
-        forSpreadsheet: () => ({ onFormSubmit: () => ({ create: () => void triggers.push({ handler }) }) }),
-      }),
+      newTrigger: (handler: string) => {
+        const create = () => void triggers.push({ handler });
+        const clock = { everyDays: () => clock, atHour: () => clock, inTimezone: () => clock, create };
+        return { forSpreadsheet: () => ({ onFormSubmit: () => ({ create }) }), timeBased: () => clock };
+      },
     },
   };
-  return { services, sheets, emails, sleeps, triggers, log: () => sheets.find((s) => s.name === 'Log') };
+  const sheetNamed = (name: string) => sheets.find((s) => s.name === name);
+  return {
+    services,
+    sheets,
+    emails,
+    sleeps,
+    triggers,
+    locks,
+    sheetNamed,
+    log: () => sheetNamed('Log'),
+    advance: (ms: number) => void (now += ms),
+  };
 }

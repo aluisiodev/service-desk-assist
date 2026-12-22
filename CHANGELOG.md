@@ -5,6 +5,9 @@
 - The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
 - Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Deploying" in the README).
 - Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.
+- Daily robot in Google Apps Script: sends pending responses again, updates the Dashboard sheet and emails a summary to the analysts (`REPORT_RECIPIENTS` property).
+- Benchmark of the integration with simulated outages (`npm run benchmark:workspace`).
+- GitHub Actions runs formatting, type checking and every test on each push.
 - The Google form must be created again: the questions, options and columns are the contract with `Mapping.gs`.
 - The project was renamed from "Nexo Assist" to "Service-desk assist".
 - Packages moved to the `@sda/*` scope, and the sample emails to `@example.com` (a domain reserved for examples, RFC 2606).

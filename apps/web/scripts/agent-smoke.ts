@@ -1,7 +1,7 @@
 /**
  * Checks the agent with the real AI providers (uses the keys in .env).
  *
- *   npm run agent:smoke            → testa Gemini e Groq
+ *   npm run agent:smoke            → tests Gemini and Groq
  *   npm run agent:smoke -- groq    → tests a single provider
  *
  * Runs the service desk in memory (sample data, without touching your databases) and

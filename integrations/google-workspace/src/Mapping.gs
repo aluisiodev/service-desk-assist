@@ -54,6 +54,8 @@ const PRIORITY_NAMES = { critical: 'Critical', high: 'High', medium: 'Medium', l
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 4000;
 const MAX_ATTEMPTS = 3;
+/** Google stops any run at 6 minutes, so after 10 nobody else is working on the response. */
+const MIN_AGE_MS = 10 * 60 * 1000;
 
 /** Forms names the email column in the account's language ("Email Address", "Endereço de e-mail"…). */
 function readEmail(answers) {
@@ -131,8 +133,23 @@ function interpretApiResponse(http, bodyText) {
   if (http === 400 || (http === 404 && error.code === 'employee_not_found')) {
     return { status: STATUS.REJECTED, reason: error.message || `The API refused the data (HTTP ${http}).` };
   }
-  const detail = http === 0 ? 'no response from the app' : `HTTP ${http}`;
-  return { status: STATUS.PENDING, reason: `${error.message || 'Could not call the app.'} (${detail})` };
+  return { status: STATUS.PENDING, reason: `${error.message || 'Could not call the app.'} (${describeHttp(http)})` };
+}
+
+function describeHttp(http) {
+  return http === 0 ? 'no response from the app' : `HTTP ${http}`;
+}
+
+/**
+ * Should the daily robot send this response again? Yes if it is "Pending", or if it has no status at
+ * all (the trigger did not run, e.g. Google's daily quota ran out). Recent ones are left alone:
+ * onFormSubmit may still be working on them, and it would send a second confirmation email.
+ */
+function needsReprocessing(status, submittedAt, now) {
+  if (status && status !== STATUS.PENDING) return false;
+  const age = now.getTime() - new Date(submittedAt).getTime();
+  // An empty or invalid date gives NaN, and the comparison is false: it is not a real response.
+  return age > MIN_AGE_MS;
 }
 
 /** Worth repeating? Only temporary failures: no response (0), too many requests or a server error. */
@@ -159,6 +176,13 @@ function parseEmailAliases(json) {
     aliases[from.trim().toLowerCase()] = String(parsed[from]).trim().toLowerCase();
   });
   return aliases;
+}
+
+/** "a@x.com, b@x.com" → ['a@x.com', 'b@x.com']. Empty = the robot runs without sending the summary. */
+function parseRecipients(text) {
+  return String(text || '')
+    .split(/[\s,;]+/)
+    .filter((part) => part.includes('@'));
 }
 
 /** Text that starts with = + - @ would become a formula in the cell; the apostrophe keeps it as text. */

@@ -1,0 +1,55 @@
+# Runs on every push and on every pull request. No secrets and no AI keys: without them
+# the app falls back to basic mode, which is what the tests use.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The workflow only reads the code.
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run that became outdated.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Format, types and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+
+  # Separate job: it takes longer, and this way the quick checks answer first.
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      # The report has a screenshot and a trace of what failed.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/.report
+          include-hidden-files: true
+          retention-days: 7
