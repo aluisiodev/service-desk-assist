@@ -25,6 +25,7 @@
     "@mastra/core": "^1.79.0",
     "@sda/domain": "*",
     "@sda/service-desk-client": "*",
+    "@sda/ticket-desk": "*",
     "ai": "^7.0.155",
     "lucide-react": "^1.62.0",
     "next": "^16.5.3",

@@ -47,9 +47,9 @@ export function kindFromStatus(status: number): ServiceDeskErrorKind {
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not_found';
   if (status === 409) return 'conflict';
-  if (status === 502 || status === 503 || status === 504) return 'unavailable';
+  if (isTransientStatus(status)) return 'unavailable';
   return 'unknown';
 }
 
-/** Is it worth trying again? Only for transient legacy failures. */
-export const isTransientStatus = (status: number): boolean => status === 502 || status === 503 || status === 504;
+/** Is it worth trying again? Only for transient failures and for "too many requests". */
+export const isTransientStatus = (status: number): boolean => [429, 502, 503, 504].includes(status);

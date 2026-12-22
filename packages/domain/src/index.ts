@@ -6,3 +6,4 @@ export * from './similarity';
 export * from './reopen';
 export * from './ticket-view';
 export * from './conversation';
+export * from './similar-tickets';

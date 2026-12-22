@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Typed service desk client with timeout, retry with backoff and idempotency for the unstable legacy system.",
+  "description": "Client and connector for the built-in service desk.",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@sda/domain": "*",
+    "@sda/ticket-desk": "*",
     "zod": "^4.6.7"
   }
 }

@@ -38,5 +38,8 @@ export function buildResponder(
   const chain = new FallbackResponder([...ais, basic]);
   // The quota only counts replies that go through the AI; rule shortcuts cost nothing.
   const ai = budget && budget.dailyLimit > 0 ? new BudgetedResponder(chain, basic, budget) : chain;
-  return { responder: new RoutedResponder(basic, ai), chain: [...ais.map((a) => a.name), basic.name] };
+  return {
+    responder: new RoutedResponder(basic, ai, deps.serviceDesk.numbers),
+    chain: [...ais.map((a) => a.name), basic.name],
+  };
 }

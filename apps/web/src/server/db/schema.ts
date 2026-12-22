@@ -74,6 +74,17 @@ CREATE TABLE IF NOT EXISTS ticket_drafts (
 );
 CREATE INDEX IF NOT EXISTS idx_drafts_conversation ON ticket_drafts (conversation_id, status);
 
+-- Writes already sent to the ticket system: the same request never opens two tickets.
+CREATE TABLE IF NOT EXISTS ticket_operations (
+  actor_id       TEXT NOT NULL,
+  key            TEXT NOT NULL,
+  status         TEXT NOT NULL CHECK (status IN ('running', 'uncertain', 'done')),
+  ticket_id      TEXT,
+  first_tried_at TEXT NOT NULL,
+  touched_at     TEXT NOT NULL,
+  PRIMARY KEY (actor_id, key)
+);
+
 -- AI replies per day (São Paulo time), for the daily quota.
 CREATE TABLE IF NOT EXISTS ai_usage (
   day   TEXT PRIMARY KEY,                 -- "2026-10-27"

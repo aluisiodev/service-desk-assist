@@ -10,7 +10,7 @@ import {
   type Priority,
   type TicketView,
 } from '@sda/domain';
-import { ServiceDeskError, type ServiceDeskClient } from '@sda/service-desk-client';
+import { ServiceDeskError, type TicketDesk } from '@sda/ticket-desk';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiError, describeError, readJson } from '../api-error';
@@ -87,7 +87,7 @@ export interface WorkspaceApi {
 export interface WorkspaceDeps {
   /** Without a key, the integration is off. */
   readonly integrationKey: string | undefined;
-  readonly serviceDesk: Pick<ServiceDeskClient, 'findEmployeeByEmail' | 'forActor' | 'searchArticles'>;
+  readonly serviceDesk: Pick<TicketDesk, 'findEmployeeByEmail' | 'forActor' | 'searchArticles'>;
   readonly rateLimit: RateLimiter;
   readonly clock?: () => Date;
 }

@@ -162,7 +162,8 @@ export class LlmResponder implements AgentResponder {
     // privacy enforced by the service desk).
     const shown = [];
     for (const id of final.showTickets) {
-      const key = id.trim().toUpperCase();
+      const key = this.deps.serviceDesk.numbers.normalize(id);
+      if (!key) continue;
       const ticket = turn.tickets.get(key) ?? (await turn.sd.getTicket(key).catch(() => null));
       if (ticket) shown.push(ticket);
     }

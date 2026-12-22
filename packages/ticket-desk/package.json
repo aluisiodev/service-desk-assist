@@ -1,0 +1,18 @@
+{
+  "name": "@sda/ticket-desk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ticket core: the rules every ticket system gets (privacy, duplicates, deadlines, safe repeats) and the connector contract.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract-tests": "./src/contract-tests.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@sda/domain": "*",
+    "zod": "^4.6.7"
+  }
+}

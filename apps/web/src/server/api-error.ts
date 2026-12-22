@@ -1,4 +1,4 @@
-import { ServiceDeskError } from '@sda/service-desk-client';
+import { ServiceDeskError } from '@sda/ticket-desk';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ConversationError } from './conversations/service';
