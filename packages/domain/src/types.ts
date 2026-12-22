@@ -1,89 +1,84 @@
 import { z } from 'zod';
 
 /**
- * Vocabulário do service desk (Anexo A do PRD).
- * Os valores internos são estáveis e sem acento; os rótulos ficam nos mapas *_LABELS.
+ * Service desk vocabulary (Appendix A of the PRD).
+ * Internal values are stable identifiers; the labels people see live in the *_LABELS maps.
  */
 
-// ─── Tipo de chamado ─────────────────────────────────────────────────────────
+// ─── Ticket type ─────────────────────────────────────────────────────────────
 export const TICKET_TYPES = ['INC', 'REQ'] as const;
 export const TicketTypeSchema = z.enum(TICKET_TYPES);
 export type TicketType = z.infer<typeof TicketTypeSchema>;
 export const TICKET_TYPE_LABELS: Record<TicketType, string> = {
-  INC: 'Incidente',
-  REQ: 'Requisição',
+  INC: 'Incident',
+  REQ: 'Request',
 };
 
-// ─── Categoria ───────────────────────────────────────────────────────────────
-export const CATEGORIES = ['acesso', 'rede_vpn', 'hardware', 'software', 'email', 'outros'] as const;
+// ─── Category ────────────────────────────────────────────────────────────────
+export const CATEGORIES = ['access', 'network_vpn', 'hardware', 'software', 'email', 'other'] as const;
 export const CategorySchema = z.enum(CATEGORIES);
 export type Category = z.infer<typeof CategorySchema>;
 export const CATEGORY_LABELS: Record<Category, string> = {
-  acesso: 'Acesso',
-  rede_vpn: 'Rede e VPN',
+  access: 'Access',
+  network_vpn: 'Network and VPN',
   hardware: 'Hardware',
   software: 'Software',
-  email: 'E-mail',
-  outros: 'Outros',
+  email: 'Email',
+  other: 'Other',
 };
 
-// ─── Prioridade ──────────────────────────────────────────────────────────────
-export const PRIORITIES = ['critica', 'alta', 'media', 'baixa'] as const;
+// ─── Priority ────────────────────────────────────────────────────────────────
+export const PRIORITIES = ['critical', 'high', 'medium', 'low'] as const;
 export const PrioritySchema = z.enum(PRIORITIES);
 export type Priority = z.infer<typeof PrioritySchema>;
 export const PRIORITY_LABELS: Record<Priority, string> = {
-  critica: 'Crítica',
-  alta: 'Alta',
-  media: 'Média',
-  baixa: 'Baixa',
+  critical: 'Critical',
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
 };
 
-// ─── Quem é afetado (impacto) ────────────────────────────────────────────────
-export const IMPACTS = ['individual', 'equipe', 'empresa', 'desconhecido'] as const;
+// ─── Who is affected (impact) ────────────────────────────────────────────────
+export const IMPACTS = ['individual', 'team', 'company', 'unknown'] as const;
 export const ImpactSchema = z.enum(IMPACTS);
 export type Impact = z.infer<typeof ImpactSchema>;
 export const IMPACT_LABELS: Record<Impact, string> = {
-  individual: 'Somente você',
-  equipe: 'Sua equipe',
-  empresa: 'Toda a empresa',
-  desconhecido: 'Não informado',
+  individual: 'Only you',
+  team: 'Your team',
+  company: 'The whole company',
+  unknown: 'Not provided',
 };
 
 // ─── Status ──────────────────────────────────────────────────────────────────
 export const TICKET_STATUSES = [
-  'aguardando_analista',
-  'em_andamento',
-  'aguardando_usuario',
-  'aprovado',
-  'resolvido',
-  'fechado',
+  'awaiting_analyst',
+  'in_progress',
+  'awaiting_user',
+  'approved',
+  'resolved',
+  'closed',
 ] as const;
 export const TicketStatusSchema = z.enum(TICKET_STATUSES);
 export type TicketStatus = z.infer<typeof TicketStatusSchema>;
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
-  aguardando_analista: 'Aguardando analista',
-  em_andamento: 'Em andamento',
-  aguardando_usuario: 'Aguardando você',
-  aprovado: 'Aprovado',
-  resolvido: 'Resolvido',
-  fechado: 'Fechado',
+  awaiting_analyst: 'Waiting for an analyst',
+  in_progress: 'In progress',
+  awaiting_user: 'Waiting for you',
+  approved: 'Approved',
+  resolved: 'Resolved',
+  closed: 'Closed',
 };
 
-/** Status em que o chamado ainda está "aberto" (conta para duplicidade). */
-export const OPEN_STATUSES: readonly TicketStatus[] = [
-  'aguardando_analista',
-  'em_andamento',
-  'aguardando_usuario',
-  'aprovado',
-];
+/** Statuses in which the ticket is still "open" (counts for duplicates). */
+export const OPEN_STATUSES: readonly TicketStatus[] = ['awaiting_analyst', 'in_progress', 'awaiting_user', 'approved'];
 export function isOpenStatus(status: TicketStatus): boolean {
   return OPEN_STATUSES.includes(status);
 }
 
-/** Status em que o prazo está correndo contra o suporte. */
-export const SLA_RUNNING_STATUSES: readonly TicketStatus[] = ['aguardando_analista', 'em_andamento', 'aprovado'];
+/** Statuses in which the clock is running against support. */
+export const SLA_RUNNING_STATUSES: readonly TicketStatus[] = ['awaiting_analyst', 'in_progress', 'approved'];
 
-// ─── Grupos de suporte e atores ──────────────────────────────────────────────
+// ─── Support groups and actors ───────────────────────────────────────────────
 export const SUPPORT_GROUPS = ['N1', 'N2'] as const;
 export const SupportGroupSchema = z.enum(SUPPORT_GROUPS);
 export type SupportGroup = z.infer<typeof SupportGroupSchema>;
@@ -104,7 +99,7 @@ export const TICKET_EVENT_KINDS = ['created', 'comment', 'status_changed', 'tran
 export const TicketEventKindSchema = z.enum(TICKET_EVENT_KINDS);
 export type TicketEventKind = z.infer<typeof TicketEventKindSchema>;
 
-// ─── Entidades ───────────────────────────────────────────────────────────────
+// ─── Entities ────────────────────────────────────────────────────────────────
 const IsoDate = z.iso.datetime();
 
 export const EmployeeSchema = z.object({
@@ -118,8 +113,8 @@ export const EmployeeSchema = z.object({
 export type Employee = z.infer<typeof EmployeeSchema>;
 
 /**
- * Conta técnica da integração com o Google Workspace: tem papel de analista só para LER a
- * lista de chamados (relatório). Não é uma pessoa, então não entra no app nem abre chamados.
+ * Service account for the Google Workspace integration: it has the analyst role only to READ
+ * the ticket list (report). It is not a person, so it cannot sign in or open tickets.
  */
 export const WORKSPACE_ACTOR_ID = 'svc-workspace';
 export const isServiceAccount = (employee: Pick<Employee, 'id'>): boolean => employee.id.startsWith('svc-');
@@ -131,7 +126,7 @@ export const TicketSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   priority: PrioritySchema,
-  /** Por que esta prioridade foi escolhida (transparência). */
+  /** Why this priority was chosen (transparency). */
   priorityReason: z.string().nullable(),
   impact: ImpactSchema,
   status: TicketStatusSchema,
@@ -141,24 +136,24 @@ export const TicketSchema = z.object({
   source: TicketSourceSchema,
   createdAt: IsoDate,
   updatedAt: IsoDate,
-  /** Início da contagem do prazo atual (abertura, última resposta do suporte ou reabertura). */
+  /** When the current deadline starts counting (opening, last support reply or reopening). */
   slaReferenceAt: IsoDate,
   resolvedAt: IsoDate.nullable(),
 });
 export type Ticket = z.infer<typeof TicketSchema>;
 
 export const SlaInfoSchema = z.object({
-  /** Quando vence o prazo atual; null se o prazo estiver pausado ou encerrado. */
+  /** When the current deadline is due; null if the clock is paused or stopped. */
   dueAt: IsoDate.nullable(),
   overdue: z.boolean(),
-  /** Ex.: "4 horas úteis". */
+  /** E.g. "4 business hours". */
   target: z.string(),
-  /** Prazo não corre (chamado aguardando o funcionário, resolvido ou fechado). */
+  /** The clock is not running (ticket waiting for the employee, resolved or closed). */
   paused: z.boolean(),
 });
 export type SlaInfo = z.infer<typeof SlaInfoSchema>;
 
-/** Chamado como é devolvido pela API: com prazo e reabertura já calculados. */
+/** Ticket as returned by the API, with the deadline and reopening already computed. */
 export const TicketViewSchema = TicketSchema.extend({
   sla: SlaInfoSchema,
   canReopen: z.boolean(),
@@ -192,12 +187,12 @@ export const SIMILAR_REASONS = ['open_duplicate', 'reopenable'] as const;
 export const SimilarTicketSchema = z.object({
   ticket: TicketViewSchema,
   score: z.number(),
-  /** open_duplicate: atualizar em vez de abrir outro; reopenable: resolvido há até 7 dias. */
+  /** open_duplicate: update it instead of opening another; reopenable: resolved up to 7 days ago. */
   reason: z.enum(SIMILAR_REASONS),
 });
 export type SimilarTicket = z.infer<typeof SimilarTicketSchema>;
 
-// ─── Entradas das operações ──────────────────────────────────────────────────
+// ─── Operation inputs ────────────────────────────────────────────────────────
 export const CreateTicketInputSchema = z.object({
   type: TicketTypeSchema,
   category: CategorySchema,
@@ -206,12 +201,12 @@ export const CreateTicketInputSchema = z.object({
   priority: PrioritySchema,
   priorityReason: z.string().trim().max(500).optional(),
   impact: ImpactSchema,
-  /** Só analistas podem abrir em nome de outra pessoa. */
+  /** Only analysts can open a ticket on someone else's behalf. */
   requesterId: z.string().min(1).optional(),
   source: TicketSourceSchema.default('agent'),
   /**
-   * O serviço recusa (409) um chamado quase idêntico a outro aberto do mesmo funcionário.
-   * Só envie true depois que o funcionário confirmar que é um problema diferente.
+   * The service refuses (409) a ticket almost identical to another open one from the same employee.
+   * Only send true after the employee confirms it is a different problem.
    */
   confirmedNotDuplicate: z.boolean().default(false),
 });
@@ -229,7 +224,7 @@ export type ReopenTicketInput = z.infer<typeof ReopenTicketInputSchema>;
 
 export const TransferTicketInputSchema = z.object({
   group: SupportGroupSchema,
-  /** Resumo do caso para o analista não precisar perguntar tudo de novo. */
+  /** Case summary, so the analyst does not have to ask everything again. */
   summary: z.string().trim().min(10).max(2000),
 });
 export type TransferTicketInput = z.infer<typeof TransferTicketInputSchema>;
@@ -243,5 +238,5 @@ export type ChangeStatusInput = z.infer<typeof ChangeStatusInputSchema>;
 export const TICKET_LIST_FILTERS = ['open', 'closed', 'all'] as const;
 export const TicketListFilterSchema = z.enum(TICKET_LIST_FILTERS);
 export type TicketListFilter = z.infer<typeof TicketListFilterSchema>;
-/** Máximo de chamados por listagem (sem paginação). Quem lista usa isto para saber se veio tudo. */
+/** Maximum tickets per listing (no pagination). Callers use it to know whether they got everything. */
 export const TICKET_LIST_LIMIT = 100;

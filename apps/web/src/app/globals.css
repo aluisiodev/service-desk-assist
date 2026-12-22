@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 /*
- * Tokens do protótipo (arquivo do Pencil). Nomes iguais aos do Pencil para facilitar a
- * comparação: bg-ink, text-ink-3, border-rule, bg-cta, font-display…
+ * Prototype tokens (Pencil file). Same names as in Pencil to make comparison easier:
+ * bg-ink, text-ink-3, border-rule, bg-cta, font-display…
  */
 @theme {
   --color-paper: #ffffff;
@@ -39,7 +39,7 @@
   --shadow-cta: 0 1px 2px #0062c433, 0 6px 16px #0062c426;
 }
 
-/* Estilos base dentro da camada "base", para que as classes utilitárias possam sobrescrever. */
+/* Base styles inside the "base" layer, so that utility classes can override them. */
 @layer base {
   html,
   body {

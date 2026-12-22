@@ -9,96 +9,98 @@ beforeEach(async () => {
   s = await createTestServer();
 });
 
-describe('autenticação', () => {
-  it('exige a chave de API', async () => {
+describe('authentication', () => {
+  it('requires the API key', async () => {
     const res = await s.app.request('/tickets', { headers: { 'x-actor-id': ANA } });
     expect(res.status).toBe(401);
   });
 
-  it('exige saber em nome de quem é a chamada', async () => {
+  it('requires knowing on whose behalf the call is made', async () => {
     const res = await s.call('/tickets');
     expect(res.status).toBe(401);
   });
 
-  it('health não exige nada', async () => {
+  it('health requires nothing', async () => {
     expect((await s.app.request('/health')).status).toBe(200);
   });
 });
 
-describe('privacidade: chamados de um funcionário nunca aparecem para outro', () => {
-  it('lista só os chamados abertos do próprio funcionário', async () => {
+describe("privacy: one employee's tickets never show up for another", () => {
+  it('lists only the open tickets of the employee', async () => {
     const body = await json(await s.call('/tickets', { actor: ANA }));
     const ids = body.tickets.map((t: Json) => t.id).sort();
     expect(ids).toEqual(['INC-20298', 'INC-20311', 'REQ-10442']);
   });
 
-  it('responde 404 (e não 403) para o chamado de outra pessoa', async () => {
+  it("answers 404 (not 403) for someone else's ticket", async () => {
     const res = await s.call('/tickets/INC-20330', { actor: ANA });
     expect(res.status).toBe(404);
     expect((await s.call('/tickets/INC-20330/events', { actor: ANA })).status).toBe(404);
   });
 
-  it('funcionário não lista chamados de outra pessoa nem pedindo explicitamente', async () => {
+  it("employees cannot list someone else's tickets even when asking explicitly", async () => {
     const res = await s.call(`/tickets?requesterId=${BRUNO}`, { actor: ANA });
     expect(res.status).toBe(403);
   });
 
-  it('funcionário não comenta nem transfere chamado alheio', async () => {
+  it("employees cannot comment on or transfer someone else's ticket", async () => {
     expect((await s.call('/tickets/INC-20330/comments', { actor: ANA, body: { body: 'oi' } })).status).toBe(404);
     expect(
       (
         await s.call('/tickets/INC-20330/transfer', {
           actor: ANA,
-          body: { group: 'N2', summary: 'resumo qualquer aqui' },
+          body: { group: 'N2', summary: 'any summary here' },
         })
       ).status,
     ).toBe(404);
   });
 
-  it('a busca de duplicados não vaza chamados de outros (Bruno tem um sobre VPN 809)', async () => {
-    const body = await json(await s.call('/tickets/similar?text=vpn%20erro%20809&category=rede_vpn', { actor: ANA }));
+  it("the duplicate search does not leak other people's tickets (Bruno has one about VPN 809)", async () => {
+    const body = await json(
+      await s.call('/tickets/similar?text=vpn%20error%20809&category=network_vpn', { actor: ANA }),
+    );
     expect(body.matches).toEqual([]);
   });
 
-  it('analista vê chamados de qualquer funcionário', async () => {
+  it('analysts see tickets from any employee', async () => {
     const body = await json(await s.call(`/tickets?requesterId=${BRUNO}`, { actor: RAFAEL }));
     expect(body.tickets.map((t: Json) => t.id)).toEqual(['INC-20330']);
   });
 });
 
-describe('consulta com prazo calculado', () => {
-  it('INC-20311 está vencido (sem resposta há 6 dias, prazo de 3 dias úteis)', async () => {
+describe('reading tickets with a computed deadline', () => {
+  it('INC-20311 is overdue (no reply for 6 days, 3-business-day deadline)', async () => {
     const { ticket } = await json(await s.call('/tickets/inc-20311', { actor: ANA }));
     expect(ticket.id).toBe('INC-20311');
-    expect(ticket.sla).toMatchObject({ overdue: true, target: '3 dias úteis', paused: false });
+    expect(ticket.sla).toMatchObject({ overdue: true, target: '3 business days', paused: false });
   });
 
-  it('chamado aguardando o funcionário tem o prazo pausado', async () => {
+  it('a ticket waiting for the employee has its clock paused', async () => {
     const { ticket } = await json(await s.call('/tickets/INC-20325', { actor: DIEGO }));
     expect(ticket.sla).toMatchObject({ paused: true, overdue: false });
   });
 
-  it('marca o que pode ser reaberto', async () => {
+  it('marks what can be reopened', async () => {
     const { tickets } = await json(await s.call('/tickets?status=closed', { actor: ANA }));
     const reopenable = tickets.filter((t: Json) => t.canReopen).map((t: Json) => t.id);
     expect(reopenable).toEqual(['INC-20150']);
   });
 
-  it('valida o filtro', async () => {
-    expect((await s.call('/tickets?status=qualquer', { actor: ANA })).status).toBe(400);
+  it('validates the filter', async () => {
+    expect((await s.call('/tickets?status=anything', { actor: ANA })).status).toBe(400);
   });
 });
 
-describe('abertura de chamado', () => {
-  it('cria com número sequencial, prazo e evento de abertura feito pelo agent', async () => {
+describe('opening a ticket', () => {
+  it('creates with a sequential number, a deadline and an opening event made by the agent', async () => {
     const res = await s.call('/tickets', { actor: ANA, body: vpnTicket, headers: { 'x-actor-via': 'agent' } });
     expect(res.status).toBe(201);
     const { ticket } = await json(res);
     expect(ticket).toMatchObject({
       id: 'INC-20517',
       requesterId: ANA,
-      status: 'aguardando_analista',
-      priority: 'alta',
+      status: 'awaiting_analyst',
+      priority: 'high',
       source: 'agent',
     });
     expect(ticket.sla.dueAt).toBe(new Date('2026-10-27T14:00:00-03:00').toISOString());
@@ -108,22 +110,22 @@ describe('abertura de chamado', () => {
     expect(events[0]).toMatchObject({ kind: 'created', actorType: 'agent', actorId: ANA });
   });
 
-  it('numera requisições separadamente', async () => {
+  it('numbers requests separately', async () => {
     const res = await s.call('/tickets', {
       actor: ANA,
       body: {
         ...vpnTicket,
         type: 'REQ',
         category: 'software',
-        title: 'Instalar o Power BI Desktop',
-        description: 'Preciso do Power BI Desktop para os relatórios do fechamento.',
-        priority: 'baixa',
+        title: 'Install Power BI Desktop',
+        description: 'I need Power BI Desktop for the month-end closing reports.',
+        priority: 'low',
       },
     });
     expect((await json(res)).ticket.id).toBe('REQ-10461');
   });
 
-  it('rejeita dados incompletos com detalhes', async () => {
+  it('rejects incomplete data with details', async () => {
     const res = await s.call('/tickets', { actor: ANA, body: { ...vpnTicket, title: 'VPN', impact: undefined } });
     expect(res.status).toBe(400);
     const body = await json(res);
@@ -131,18 +133,18 @@ describe('abertura de chamado', () => {
     expect(body.error.details.map((d: Json) => d.path)).toEqual(expect.arrayContaining(['title', 'impact']));
   });
 
-  it('funcionário não abre chamado em nome de outra pessoa', async () => {
+  it("employees cannot open a ticket on someone else's behalf", async () => {
     const res = await s.call('/tickets', { actor: ANA, body: { ...vpnTicket, requesterId: BRUNO } });
     expect(res.status).toBe(403);
   });
 
-  it('bloqueia duplicado de um chamado aberto e libera após confirmação', async () => {
+  it('blocks a duplicate of an open ticket and allows it after confirmation', async () => {
     const dup = {
       ...vpnTicket,
       category: 'hardware',
-      title: 'Notebook lento após atualização do Windows',
-      description: 'Lentidão geral no notebook desde a atualização do Windows.',
-      priority: 'media',
+      title: 'Laptop slow after Windows update',
+      description: 'The laptop has been slow overall since the Windows update.',
+      priority: 'medium',
     };
     const blocked = await s.call('/tickets', { actor: ANA, body: dup });
     expect(blocked.status).toBe(409);
@@ -156,8 +158,8 @@ describe('abertura de chamado', () => {
   });
 });
 
-describe('idempotência (retry seguro depois de queda)', () => {
-  it('a mesma Idempotency-Key devolve o mesmo chamado sem criar outro', async () => {
+describe('idempotency (safe retry after an outage)', () => {
+  it('the same Idempotency-Key returns the same ticket without creating another', async () => {
     const headers = { 'idempotency-key': 'draft-D-381' };
     const first = await json(await s.call('/tickets', { actor: ANA, body: vpnTicket, headers }));
     const replay = await s.call('/tickets', { actor: ANA, body: vpnTicket, headers });
@@ -168,7 +170,7 @@ describe('idempotência (retry seguro depois de queda)', () => {
     expect(tickets.filter((t: Json) => t.title === vpnTicket.title)).toHaveLength(1);
   });
 
-  it('pedidos iguais ao mesmo tempo também criam um chamado só', async () => {
+  it('identical requests at the same time also create a single ticket', async () => {
     const headers = { 'idempotency-key': 'simultaneo' };
     const send = () => s.call('/tickets', { actor: ANA, body: vpnTicket, headers });
     const replies = await Promise.all([send(), send(), send()]);
@@ -178,64 +180,64 @@ describe('idempotência (retry seguro depois de queda)', () => {
     expect(new Set(ids).size).toBe(1);
   });
 
-  it('a chave é por funcionário', async () => {
-    const headers = { 'idempotency-key': 'mesma-chave' };
+  it('the key is per employee', async () => {
+    const headers = { 'idempotency-key': 'same-key' };
     const a = await json(await s.call('/tickets', { actor: ANA, body: vpnTicket, headers }));
     const b = await json(
-      await s.call('/tickets', { actor: DIEGO, body: { ...vpnTicket, title: 'Outlook trava ao abrir' }, headers }),
+      await s.call('/tickets', { actor: DIEGO, body: { ...vpnTicket, title: 'Outlook freezes on startup' }, headers }),
     );
     expect(a.ticket.id).not.toBe(b.ticket.id);
     expect(b.ticket.requesterId).toBe(DIEGO);
   });
 
-  it('não reaproveita a chave em outra operação', async () => {
+  it('does not reuse the key in another operation', async () => {
     const headers = { 'idempotency-key': 'k1' };
     await s.call('/tickets', { actor: ANA, body: vpnTicket, headers });
-    const res = await s.call('/tickets/INC-20311/comments', { actor: ANA, body: { body: 'mais info' }, headers });
+    const res = await s.call('/tickets/INC-20311/comments', { actor: ANA, body: { body: 'more info' }, headers });
     expect(res.status).toBe(422);
   });
 });
 
-describe('atualização, reabertura e transferência', () => {
-  it('complementa um chamado aberto', async () => {
+describe('updating, reopening and transferring', () => {
+  it('adds information to an open ticket', async () => {
     const res = await s.call('/tickets/INC-20311/comments', {
       actor: ANA,
-      body: { body: 'Agora também trava ao abrir o Excel.' },
+      body: { body: 'Now Excel also freezes on startup.' },
     });
     expect(res.status).toBe(200);
     const { events } = await json(await s.call('/tickets/INC-20311/events', { actor: ANA }));
-    expect(events.at(-1)).toMatchObject({ kind: 'comment', body: 'Agora também trava ao abrir o Excel.' });
+    expect(events.at(-1)).toMatchObject({ kind: 'comment', body: 'Now Excel also freezes on startup.' });
   });
 
-  it('resposta do funcionário devolve o chamado à fila e reinicia o prazo', async () => {
+  it("the employee's reply sends the ticket back to the queue and restarts the clock", async () => {
     const { ticket } = await json(
-      await s.call('/tickets/INC-20325/comments', { actor: DIEGO, body: { body: 'Windows 11, print em anexo.' } }),
+      await s.call('/tickets/INC-20325/comments', { actor: DIEGO, body: { body: 'Windows 11, screenshot attached.' } }),
     );
-    expect(ticket.status).toBe('aguardando_analista');
+    expect(ticket.status).toBe('awaiting_analyst');
     expect(ticket.sla.paused).toBe(false);
   });
 
-  it('não comenta em chamado resolvido e indica a reabertura', async () => {
-    const res = await s.call('/tickets/INC-20150/comments', { actor: ANA, body: { body: 'Bloqueou de novo' } });
+  it('does not comment on a resolved ticket and points to reopening', async () => {
+    const res = await s.call('/tickets/INC-20150/comments', { actor: ANA, body: { body: 'It got locked again' } });
     expect(res.status).toBe(409);
     expect((await json(res)).error).toMatchObject({ code: 'ticket_closed', details: { canReopen: true } });
   });
 
-  it('reabre resolvido há até 7 dias', async () => {
-    const res = await s.call('/tickets/INC-20150/reopen', { actor: ANA, body: { reason: 'O SAP bloqueou de novo.' } });
+  it('reopens a ticket resolved up to 7 days ago', async () => {
+    const res = await s.call('/tickets/INC-20150/reopen', { actor: ANA, body: { reason: 'SAP locked me out again.' } });
     expect(res.status).toBe(200);
     const { ticket } = await json(res);
-    expect(ticket).toMatchObject({ status: 'aguardando_analista', resolvedAt: null, canReopen: false });
+    expect(ticket).toMatchObject({ status: 'awaiting_analyst', resolvedAt: null, canReopen: false });
   });
 
-  it('não reabre depois de 7 dias', async () => {
-    const res = await s.call('/tickets/INC-19877/reopen', { actor: ANA, body: { reason: 'Parou de novo.' } });
+  it('does not reopen after 7 days', async () => {
+    const res = await s.call('/tickets/INC-19877/reopen', { actor: ANA, body: { reason: 'It stopped again.' } });
     expect(res.status).toBe(409);
     expect((await json(res)).error.code).toBe('reopen_window_expired');
   });
 
-  it('transfere para um grupo levando o resumo', async () => {
-    const summary = 'Chamado vencido há 3 dias úteis; funcionária pediu para falar com analista.';
+  it('transfers to a group along with the summary', async () => {
+    const summary = 'Ticket overdue by 3 business days; the employee asked to talk to an analyst.';
     const { ticket } = await json(
       await s.call('/tickets/INC-20311/transfer', { actor: ANA, body: { group: 'N2', summary } }),
     );
@@ -245,17 +247,17 @@ describe('atualização, reabertura e transferência', () => {
     expect(events.at(-1).body).toContain(summary);
   });
 
-  it('só analista muda status; assumir registra o responsável e resolver permite reabrir', async () => {
-    expect((await s.call('/tickets/INC-20311/status', { actor: ANA, body: { status: 'resolvido' } })).status).toBe(403);
+  it('only analysts change the status; taking it records the assignee and resolving it allows reopening', async () => {
+    expect((await s.call('/tickets/INC-20311/status', { actor: ANA, body: { status: 'resolved' } })).status).toBe(403);
 
     const taken = await json(
-      await s.call('/tickets/INC-20311/status', { actor: RAFAEL, body: { status: 'em_andamento' } }),
+      await s.call('/tickets/INC-20311/status', { actor: RAFAEL, body: { status: 'in_progress' } }),
     );
-    expect(taken.ticket).toMatchObject({ status: 'em_andamento', assigneeId: RAFAEL });
+    expect(taken.ticket).toMatchObject({ status: 'in_progress', assigneeId: RAFAEL });
     expect(taken.ticket.sla.overdue).toBe(false);
 
     const resolved = await json(
-      await s.call('/tickets/INC-20311/status', { actor: RAFAEL, body: { status: 'resolvido' } }),
+      await s.call('/tickets/INC-20311/status', { actor: RAFAEL, body: { status: 'resolved' } }),
     );
     expect(resolved.ticket.canReopen).toBe(true);
   });

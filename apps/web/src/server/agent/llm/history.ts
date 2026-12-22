@@ -2,30 +2,30 @@ import type { ChatMessage, MessageBlock } from '../../../lib/chat';
 
 export type ModelMessage = { role: 'user'; content: string } | { role: 'assistant'; content: string };
 
-/** Quantas mensagens recentes vão para o modelo (custo × contexto). */
+/** How many recent messages go to the model (cost × context). */
 export const HISTORY_WINDOW = 14;
 
-/** Uma linha por card, para o modelo saber o que o funcionário viu sem gastar tokens. */
+/** One line per card, so the model knows what the employee saw without spending tokens. */
 function describeBlocks(blocks: readonly MessageBlock[]): string {
   const notes: string[] = [];
   for (const b of blocks) {
     switch (b.type) {
       case 'ticket_list':
-        notes.push(`[mostrou a lista: ${b.tickets.map((t) => `${t.id}${t.overdue ? ' (vencido)' : ''}`).join(', ')}]`);
+        notes.push(`[showed the list: ${b.tickets.map((t) => `${t.id}${t.overdue ? ' (overdue)' : ''}`).join(', ')}]`);
         break;
       case 'ticket_card':
-        notes.push(`[mostrou o card do ${b.ticket.id}${b.ticket.overdue ? ', prazo vencido' : ''}]`);
+        notes.push(`[showed the ${b.ticket.id} card${b.ticket.overdue ? ', overdue' : ''}]`);
         break;
       case 'ticket_draft':
         notes.push(
-          `[mostrou o rascunho ${b.draft.id}, status ${b.draft.status}${b.draft.ticketId ? `, virou ${b.draft.ticketId}` : ''}]`,
+          `[showed draft ${b.draft.id}, status ${b.draft.status}${b.draft.ticketId ? `, became ${b.draft.ticketId}` : ''}]`,
         );
         break;
       case 'article':
-        notes.push(`[mostrou o artigo "${b.title}"]`);
+        notes.push(`[showed the article "${b.title}"]`);
         break;
       case 'quick_replies':
-        notes.push(`[opções: ${b.options.map((o) => o.label).join(' | ')}]`);
+        notes.push(`[options: ${b.options.map((o) => o.label).join(' | ')}]`);
         break;
     }
   }
@@ -33,8 +33,8 @@ function describeBlocks(blocks: readonly MessageBlock[]): string {
 }
 
 /**
- * Converte o histórico do chat em mensagens para o modelo. O histórico vem do nosso
- * banco (não usamos a memória do Mastra): uma fonte de verdade, e controle do tamanho.
+ * Converts the chat history into messages for the model. The history comes from our own
+ * database (we do not use Mastra's memory): one source of truth, and control over the size.
  */
 export function toModelMessages(history: readonly ChatMessage[]): ModelMessage[] {
   const out: ModelMessage[] = [];
@@ -45,12 +45,12 @@ export function toModelMessages(history: readonly ChatMessage[]): ModelMessage[]
       const notes = describeBlocks(m.blocks);
       out.push({ role: 'assistant', content: notes ? `${m.text}\n${notes}` : m.text });
     } else if (m.role === 'analyst') {
-      out.push({ role: 'assistant', content: `(Analista ${m.authorName ?? ''} escreveu): ${m.text}` });
+      out.push({ role: 'assistant', content: `(Analyst ${m.authorName ?? ''} wrote): ${m.text}` });
     } else {
-      out.push({ role: 'assistant', content: `[sistema: ${m.text}]` });
+      out.push({ role: 'assistant', content: `[system: ${m.text}]` });
     }
   }
-  // Os provedores exigem que a conversa comece pelo usuário.
+  // Providers require the conversation to start with the user.
   while (out.length > 0 && out[0]!.role !== 'user') out.shift();
   return out;
 }

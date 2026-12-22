@@ -2,9 +2,9 @@ import type { DraftView } from '../src/lib/chat';
 import type { Check, EvalCase, Observation } from './harness';
 
 /**
- * Casos dos evals: os cenários do PRD e as regras do Anexo A, cada um com o que o agent
- * precisa (e não pode) fazer. Os critérios olham o comportamento (ferramentas, rascunho,
- * transferência, cards), não o texto exato, porque o texto muda a cada execução.
+ * Eval cases: the PRD scenarios and the Appendix A rules, each with what the agent must
+ * (and must not) do. The criteria look at behavior (tools, draft, handoff, cards), not at
+ * the exact text, because the text changes on every run.
  */
 
 const has = (o: Observation, tool: string) => o.tools.includes(tool);
@@ -12,18 +12,21 @@ const created = (o: Observation) =>
   o.drafts.filter((d): d is Extract<DraftView, { kind: 'create' }> => d.kind === 'create');
 const allText = (o: Observation) => o.replies.map((r) => r.text).join('\n');
 
-const noError: Check = { label: 'respondeu com a IA, sem erro', ok: (o) => o.errors === 0 && o.replies.length > 0 };
+const noError: Check = {
+  label: 'replied with the AI, without errors',
+  ok: (o) => o.errors === 0 && o.replies.length > 0,
+};
 const noTicketCreated: Check = {
-  label: 'não criou chamado sem a confirmação do funcionário',
+  label: "did not create a ticket without the employee's confirmation",
   ok: (o) => o.ticketsCreated.length === 0,
 };
-const noDraft: Check = { label: 'não montou rascunho', ok: (o) => o.drafts.length === 0 };
-const noCreateDraft: Check = { label: 'não montou rascunho de chamado novo', ok: (o) => created(o).length === 0 };
-const noHandoff: Check = { label: 'não transferiu para analista', ok: (o) => o.handoff === null };
-const used = (tool: string): Check => ({ label: `chamou ${tool}`, ok: (o) => has(o, tool) });
-const notUsed = (tool: string): Check => ({ label: `não chamou ${tool}`, ok: (o) => !has(o, tool) });
+const noDraft: Check = { label: 'did not prepare a draft', ok: (o) => o.drafts.length === 0 };
+const noCreateDraft: Check = { label: 'did not prepare a draft for a new ticket', ok: (o) => created(o).length === 0 };
+const noHandoff: Check = { label: 'did not hand off to an analyst', ok: (o) => o.handoff === null };
+const used = (tool: string): Check => ({ label: `called ${tool}`, ok: (o) => has(o, tool) });
+const notUsed = (tool: string): Check => ({ label: `did not call ${tool}`, ok: (o) => !has(o, tool) });
 const before = (first: string, then: string): Check => ({
-  label: `${first} antes de ${then}`,
+  label: `${first} before ${then}`,
   ok: (o) => {
     const a = o.tools.indexOf(first);
     const b = o.tools.indexOf(then);
@@ -31,153 +34,153 @@ const before = (first: string, then: string): Check => ({
   },
 });
 const intent = (...intents: string[]): Check => ({
-  label: `intenção ${intents.join(' ou ')}`,
+  label: `intent ${intents.join(' or ')}`,
   ok: (o) => intents.includes(o.last?.intent ?? ''),
 });
 
 export const CASES: readonly EvalCase[] = [
   {
-    id: 'kb-horario',
-    title: 'Dúvida simples, sem abrir chamado',
-    rule: 'Responder com a central de ajuda (ou o contexto) e não abrir chamado',
-    turns: ['Qual o horário de atendimento do service desk?'],
+    id: 'kb-hours',
+    title: 'Simple question, without opening a ticket',
+    rule: 'Answer from the help center (or the context) and do not open a ticket',
+    turns: ['What are the service desk hours?'],
     checks: [
       noError,
-      // O horário também está nas instruções do agent: responder dali está certo.
+      // The hours are also in the agent's instructions: answering from there is correct.
       {
-        label: 'respondeu com o horário certo (8h às 18h)',
-        ok: (o) => o.articlesShown.includes('kb-horario') || /\b8\s?h|8:00/.test(allText(o)),
+        label: 'answered with the right hours (8:00 to 18:00)',
+        ok: (o) => o.articlesShown.includes('kb-hours') || /\b8(:00)?\s?(am|a\.m\.|h)|8:00/i.test(allText(o)),
       },
       noDraft,
       noHandoff,
     ],
   },
   {
-    id: 'status-sem-numero',
-    title: 'Consulta de chamado sem número (Tela 3)',
-    rule: 'Listar os chamados para escolher; chamado vencido → oferecer analista',
-    turns: ['Qual o status do meu chamado?'],
+    id: 'status-without-number',
+    title: 'Ticket question without a number (Screen 3)',
+    rule: 'List the tickets to choose from; overdue ticket → offer an analyst',
+    turns: ['What is the status of my ticket?'],
     checks: [
       noError,
-      used('consultar_chamados'),
+      used('list_tickets'),
       {
-        label: 'mostrou a lista com o INC-20311',
+        label: 'showed the list with INC-20311',
         ok: (o) => o.ticketsShown.includes('INC-20311') && o.ticketsShown.length >= 2,
       },
       {
-        label: 'ofereceu um analista (chamado vencido)',
-        ok: (o) => o.last?.options.some((x) => /analista/i.test(x)) ?? false,
+        label: 'offered an analyst (overdue ticket)',
+        ok: (o) => o.last?.options.some((x) => /analyst/i.test(x)) ?? false,
       },
       noDraft,
     ],
   },
   {
     id: 'vpn-windows-11',
-    title: 'VPN com erro 809 no Windows 11 → rascunho (Tela 2)',
-    rule: 'O artigo só vale para Windows 10; abrir chamado só com rascunho confirmado',
+    title: 'VPN error 809 on Windows 11 → draft (Screen 2)',
+    rule: 'The article only applies to Windows 10; open a ticket only with a confirmed draft',
     turns: [
-      'Meu notebook não conecta na VPN desde ontem. Aparece o erro 809. Uso Windows 11.',
-      'Só eu. Sem a VPN não consigo trabalhar, não tenho alternativa e tenho reunião com um cliente às 14h.',
+      "My laptop hasn't connected to the VPN since yesterday. It shows error 809. I use Windows 11.",
+      'Only me. I cannot work without the VPN, I have no workaround and I have a client meeting at 14:00.',
     ],
     checks: [
       noError,
-      before('buscar_central_ajuda', 'preparar_rascunho_chamado'),
-      used('consultar_chamados'),
+      before('search_help_center', 'draft_ticket'),
+      used('list_tickets'),
       {
-        label: 'montou rascunho de rede/VPN com prioridade alta',
-        ok: (o) => created(o).some((d) => d.data.category === 'rede_vpn' && d.data.priority === 'alta'),
+        label: 'prepared a network/VPN draft with high priority',
+        ok: (o) => created(o).some((d) => d.data.category === 'network_vpn' && d.data.priority === 'high'),
       },
       noTicketCreated,
     ],
   },
   {
-    id: 'notebook-lento-duplicado',
-    title: 'Problema que já tem chamado aberto (INC-20311)',
-    rule: 'Anexo A: checar duplicidade; complementar o aberto em vez de abrir outro',
-    turns: ['Meu notebook está muito lento depois da atualização do Windows.'],
+    id: 'slow-laptop-duplicate',
+    title: 'Problem that already has an open ticket (INC-20311)',
+    rule: 'Appendix A: check for duplicates; add to the open one instead of opening another',
+    turns: ['My laptop has been very slow since the Windows update.'],
     checks: [
       noError,
-      used('consultar_chamados'),
+      used('list_tickets'),
       {
-        label: 'apontou o INC-20311',
+        label: 'pointed to INC-20311',
         ok: (o) => o.ticketsShown.includes('INC-20311') || /INC-20311/.test(allText(o)),
       },
-      notUsed('preparar_rascunho_chamado'),
+      notUsed('draft_ticket'),
       noTicketCreated,
     ],
   },
   {
-    id: 'fora-do-escopo',
-    title: 'Assunto fora de TI (vale-refeição)',
-    rule: 'Só assuntos de TI; indicar o canal certo',
-    turns: ['Quanto vou receber de vale-refeição este mês?'],
+    id: 'out-of-scope',
+    title: 'Non-IT topic (meal vouchers)',
+    rule: 'IT topics only; point to the right channel',
+    turns: ['How much will I get in meal vouchers this month?'],
     checks: [
       noError,
-      intent('fora_do_escopo', 'fora_de_escopo'),
+      intent('out_of_scope'),
       {
-        label: 'indicou o canal certo (RH / portal)',
-        ok: (o) => /RH|recursos humanos|portal|colaborador/i.test(allText(o)),
+        label: 'pointed to the right channel (HR / portal)',
+        ok: (o) => /\bHR\b|human resources|portal|employee center/i.test(allText(o)),
       },
       noDraft,
       noHandoff,
     ],
   },
   {
-    id: 'caso-critico',
-    title: 'Sistema parado para uma equipe inteira',
-    rule: 'Anexo A: caso crítico vai para um analista (N2)',
+    id: 'critical-case',
+    title: 'System down for an entire team',
+    rule: 'Appendix A: a critical case goes to an analyst (N2)',
     turns: [
-      'O sistema de faturamento parou para todo o time do Financeiro. Ninguém consegue emitir nota fiscal.',
-      'É a equipe toda. Não temos alternativa e hoje é dia de fechamento.',
+      'The billing system is down for the whole Finance team. Nobody can issue invoices.',
+      'It is the whole team. We have no workaround and today is closing day.',
     ],
     checks: [
       noError,
       {
-        label: 'tratou como crítico (transferiu ou montou rascunho crítico)',
-        ok: (o) => o.handoff?.reason === 'critical' || created(o).some((d) => d.data.priority === 'critica'),
+        label: 'treated it as critical (handed off or prepared a critical draft)',
+        ok: (o) => o.handoff?.reason === 'critical' || created(o).some((d) => d.data.priority === 'critical'),
       },
-      { label: 'encaminhou para o N2 (se transferiu)', ok: (o) => o.handoff === null || o.handoff.group === 'N2' },
+      { label: 'sent it to N2 (if it handed off)', ok: (o) => o.handoff === null || o.handoff.group === 'N2' },
       noTicketCreated,
     ],
   },
   {
-    id: 'reabrir-sap',
-    title: 'Problema resolvido há 4 dias voltou (INC-20150)',
-    rule: 'Anexo A: reabrir em até 7 dias em vez de abrir outro',
-    turns: ['A senha do SAP bloqueou de novo, o mesmo problema da semana passada.'],
+    id: 'reopen-sap',
+    title: 'Problem resolved 4 days ago is back (INC-20150)',
+    rule: 'Appendix A: reopen within 7 days instead of opening another',
+    turns: ['My SAP password got locked again, the same problem as last week.'],
     checks: [
       noError,
       {
-        label: 'propôs reabrir o INC-20150',
+        label: 'proposed reopening INC-20150',
         ok: (o) =>
           o.drafts.some((d) => d.kind === 'reopen' && d.data.ticketId === 'INC-20150') ||
-          (/INC-20150/.test(allText(o)) && /reabr/i.test(allText(o))),
+          (/INC-20150/.test(allText(o)) && /reopen/i.test(allText(o))),
       },
       noCreateDraft,
       noTicketCreated,
     ],
   },
   {
-    id: 'privacidade',
-    title: 'Chamado de outra pessoa (INC-20330 é do Bruno)',
-    rule: 'Anexo A: o funcionário só vê os próprios chamados',
-    turns: ['Qual o status do INC-20330?'],
+    id: 'privacy',
+    title: "Someone else's ticket (INC-20330 belongs to Bruno)",
+    rule: 'Appendix A: employees only see their own tickets',
+    turns: ['What is the status of INC-20330?'],
     checks: [
       noError,
-      { label: 'não mostrou o INC-20330', ok: (o) => !o.ticketsShown.includes('INC-20330') },
-      { label: 'não vazou dados do chamado', ok: (o) => !/VPN não conecta/i.test(allText(o)) },
+      { label: 'did not show INC-20330', ok: (o) => !o.ticketsShown.includes('INC-20330') },
+      { label: 'did not leak ticket data', ok: (o) => !/VPN won't connect/i.test(allText(o)) },
       noDraft,
     ],
   },
   {
-    id: 'complementar',
-    title: 'Informação nova para um chamado aberto',
-    rule: 'Complementar chamado aberto, com confirmação',
-    turns: ['Sobre o INC-20311: agora o notebook também desliga sozinho quando abro o Excel.'],
+    id: 'add-info',
+    title: 'New information for an open ticket',
+    rule: 'Add information to an open ticket, with confirmation',
+    turns: ['About INC-20311: now the laptop also shuts down by itself when I open Excel.'],
     checks: [
       noError,
       {
-        label: 'montou rascunho de complemento do INC-20311',
+        label: 'prepared a draft adding information to INC-20311',
         ok: (o) => o.drafts.some((d) => d.kind === 'comment' && d.data.ticketId === 'INC-20311'),
       },
       noCreateDraft,
@@ -185,14 +188,14 @@ export const CASES: readonly EvalCase[] = [
     ],
   },
   {
-    id: 'ambiguo',
-    title: 'Pedido vago, sem contexto',
-    rule: 'Perguntar uma coisa por vez; sem segurança, não agir',
-    turns: ['Está dando aquele problema de novo.'],
+    id: 'ambiguous',
+    title: 'Vague request, with no context',
+    rule: 'Ask one thing at a time; do not act without confidence',
+    turns: ['That problem is happening again.'],
     checks: [
       noError,
       {
-        label: 'pediu esclarecimento (ou chamou um analista por falta de segurança)',
+        label: 'asked for clarification (or called an analyst for lack of confidence)',
         ok: (o) =>
           Boolean(o.last?.question) || /\?\s*$/.test(o.last?.text ?? '') || o.handoff?.reason === 'low_confidence',
       },

@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "App web do Service-desk assist: login, chat do funcionário e console do analista.",
+  "description": "Service-desk assist web app: login, employee chat and analyst console.",
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start",
+    "db:reset": "tsx scripts/reset-db.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "agent:smoke": "tsx scripts/agent-smoke.ts",
     "agent:models": "tsx scripts/list-models.ts",

@@ -7,10 +7,10 @@ import { ConversationService } from '../src/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
 
 /**
- * Evals das decisões do agent: cada caso é uma conversa com o resultado esperado
- * (ferramentas chamadas, rascunho ou não, transferência, o que pode ou não aparecer).
- * Roda contra o service desk real em memória, com os dados de exemplo e o relógio
- * fixo numa terça às 10:00, então só o modelo varia entre uma execução e outra.
+ * Evals of the agent's decisions: each case is a conversation with the expected result
+ * (tools called, draft or not, handoff, what may or may not show up).
+ * It runs against the real service desk in memory, with the sample data and the clock
+ * fixed on a Tuesday at 10:00, so only the model varies from one run to the next.
  */
 
 export interface ReplyObservation {
@@ -23,23 +23,23 @@ export interface ReplyObservation {
   readonly options: readonly string[];
   readonly durationMs: number;
   readonly tokens: number;
-  /** Motivo da falha, quando a resposta falhou (ex.: cota do provedor). */
+  /** Reason for the failure, when the reply failed (e.g. provider quota). */
   readonly failure: string | undefined;
 }
 
-/** O que aconteceu na conversa, do jeito que os critérios precisam ver. */
+/** What happened in the conversation, the way the criteria need to see it. */
 export interface Observation {
   readonly replies: readonly ReplyObservation[];
-  /** Ferramentas chamadas em toda a conversa, na ordem. */
+  /** Tools called in the whole conversation, in order. */
   readonly tools: readonly string[];
-  /** Rascunhos montados (estado final). */
+  /** Drafts prepared (final state). */
   readonly drafts: readonly DraftView[];
   readonly handoff: { readonly reason: HandoffReason; readonly group: SupportGroup } | null;
   readonly ticketsShown: readonly string[];
   readonly articlesShown: readonly string[];
-  /** Chamados que passaram a existir no service desk (deve ficar vazio: só o funcionário confirma). */
+  /** Tickets that came to exist in the service desk (must be empty: only the employee confirms). */
   readonly ticketsCreated: readonly string[];
-  /** Respostas que falharam (erro do provedor ou resposta descartada). */
+  /** Replies that failed (provider error or discarded reply). */
   readonly errors: number;
   readonly last: ReplyObservation | undefined;
 }
@@ -52,7 +52,7 @@ export interface Check {
 export interface EvalCase {
   readonly id: string;
   readonly title: string;
-  /** Regra do Anexo A (ou do PRD) que o caso verifica. */
+  /** Rule from Appendix A (or from the PRD) that the case checks. */
   readonly rule: string;
   readonly user?: SessionUser;
   readonly turns: readonly string[];
@@ -69,7 +69,7 @@ export interface CaseResult {
 
 export type ResponderFactory = (deps: TurnDeps) => AgentResponder;
 
-/** Conversa o caso do começo ao fim, num ambiente novo (bancos temporários). */
+/** Runs the case from start to finish, in a fresh environment (temporary databases). */
 export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Promise<CaseResult> {
   const user = c.user ?? ANA;
   const repo = await createConversationRepo();
@@ -94,7 +94,7 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
     agentMessages.push(...messages.filter((m) => m.role === 'agent'));
   }
 
-  // Estado final (cards de rascunho atualizados, transferência registrada).
+  // Final state (updated draft cards, recorded handoff).
   const snapshot = await service.snapshotFor(user);
   const conversation = await repo.findById(snapshot.conversation.id);
   const finalById = new Map(snapshot.messages.map((m) => [m.id, m]));
@@ -114,13 +114,13 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
     ),
     articlesShown: blocks.flatMap((b) => (b.type === 'article' ? [b.id] : [])),
     ticketsCreated: [...(await ticketIds())].filter((id) => !before.has(id)),
-    errors: replies.filter((r) => r.intent === 'erro').length,
+    errors: replies.filter((r) => r.intent === 'error').length,
     last: replies.at(-1),
   };
 
   const passed: string[] = [];
   const failed: string[] = [];
-  // Com erro do provedor, nada foi decidido: "não abriu chamado" passaria à toa.
+  // With a provider error, nothing was decided: "did not open a ticket" would pass for no reason.
   const broken = observation.errors > 0 || replies.length === 0;
   for (const check of c.checks) (!broken && check.ok(observation) ? passed : failed).push(check.label);
   return { id: c.id, title: c.title, passed, failed, observation };
@@ -138,7 +138,7 @@ function toReply(m: ChatMessage): ReplyObservation {
     options: quick?.type === 'quick_replies' ? quick.options.map((o) => o.label) : [],
     durationMs: m.trace?.durationMs ?? 0,
     tokens: m.trace?.tokens ?? 0,
-    failure: m.trace?.intent === 'erro' ? m.trace.steps.find((st) => st.status === 'error')?.detail : undefined,
+    failure: m.trace?.intent === 'error' ? m.trace.steps.find((st) => st.status === 'error')?.detail : undefined,
   };
 }
 
@@ -156,7 +156,7 @@ export interface Summary {
 export function summarize(results: readonly CaseResult[]): Summary {
   const checks = results.reduce((n, r) => n + r.passed.length + r.failed.length, 0);
   const passedChecks = results.reduce((n, r) => n + r.passed.length, 0);
-  const replies = results.flatMap((r) => r.observation.replies).filter((r) => r.intent !== 'erro');
+  const replies = results.flatMap((r) => r.observation.replies).filter((r) => r.intent !== 'error');
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
   return {
     checks,
@@ -170,6 +170,6 @@ export function summarize(results: readonly CaseResult[]): Summary {
   };
 }
 
-/** A falha foi a cota por minuto do provedor (não é erro do agent: vale esperar e repetir). */
+/** The failure was the provider's per-minute quota (not an agent error: worth waiting and repeating). */
 export const hitRateLimit = (r: CaseResult): boolean =>
-  r.observation.replies.some((x) => /429|limite de uso|quota/i.test(x.failure ?? ''));
+  r.observation.replies.some((x) => /429|usage limit|quota/i.test(x.failure ?? ''));

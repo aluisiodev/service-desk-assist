@@ -27,18 +27,18 @@ export interface RetryInfo {
 export interface ServiceDeskClientOptions {
   readonly baseUrl: string;
   readonly apiKey: string;
-  /** Tempo máximo por tentativa. */
+  /** Maximum time per attempt. */
   readonly timeoutMs?: number;
-  /** Tentativas extras após a primeira, só para falhas transitórias. */
+  /** Extra attempts after the first one, only for transient failures. */
   readonly maxRetries?: number;
-  /** Base do backoff exponencial. */
+  /** Base of the exponential backoff. */
   readonly baseDelayMs?: number;
-  /** Teto de espera entre tentativas (inclusive vindo de Retry-After). */
+  /** Maximum wait between attempts (including one coming from Retry-After). */
   readonly maxDelayMs?: number;
   readonly fetch?: typeof fetch;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
-  /** Observabilidade: chamado antes de cada nova tentativa (o agent registra isso no trace). */
+  /** Observability: called before each new attempt (the agent records it in the trace). */
   readonly onRetry?: (info: RetryInfo) => void;
 }
 
@@ -59,14 +59,14 @@ const ErrorBodySchema = z.object({
 const TicketEnvelope = z.object({ ticket: TicketViewSchema });
 
 /**
- * Cliente do service desk legado.
+ * Client for the legacy service desk.
  *
- * - Timeout por tentativa e retry com backoff exponencial + jitter em 502/503/504,
- *   timeout e erro de rede, respeitando Retry-After.
- * - GET sempre pode repetir. POST só repete com Idempotency-Key, que o serviço usa
- *   para não executar a mesma operação duas vezes. Por isso os métodos de escrita exigem
- *   a chave (ex.: id do rascunho confirmado).
- * - Toda resposta é validada contra o contrato (zod) antes de chegar ao agent.
+ * - Per-attempt timeout and retry with exponential backoff + jitter on 502/503/504,
+ *   timeouts and network errors, honoring Retry-After.
+ * - GET can always be repeated. POST is only repeated with an Idempotency-Key, which the
+ *   service uses to avoid running the same operation twice. That is why write methods require
+ *   a key (e.g. the id of the confirmed draft).
+ * - Every response is validated against the contract (zod) before it reaches the agent.
  */
 export function createServiceDeskClient(options: ServiceDeskClientOptions) {
   const baseUrl = options.baseUrl.replace(/\/+$/, '');
@@ -116,14 +116,14 @@ export function createServiceDeskClient(options: ServiceDeskClientOptions) {
         });
       } catch (err) {
         lastProblem =
-          err instanceof Error && err.name === 'TimeoutError' ? `timeout de ${timeoutMs} ms` : 'falha de rede';
+          err instanceof Error && err.name === 'TimeoutError' ? `timed out after ${timeoutMs} ms` : 'network failure';
         if (attempt < attemptsAllowed) {
           const delayMs = backoff(attempt, null);
           options.onRetry?.({ attempt, delayMs, reason: lastProblem, method, path });
           await sleep(delayMs);
           continue;
         }
-        throw new ServiceDeskError('unavailable', `Sistema de chamados indisponível (${lastProblem}).`, {
+        throw new ServiceDeskError('unavailable', `Ticket system unavailable (${lastProblem}).`, {
           attempts: attempt,
           cause: err,
         });
@@ -151,20 +151,20 @@ export function createServiceDeskClient(options: ServiceDeskClientOptions) {
 
       const parsed = schema.safeParse(payload);
       if (!parsed.success) {
-        throw new ServiceDeskError('invalid_response', `Resposta inesperada do service desk em ${method} ${path}.`, {
+        throw new ServiceDeskError('invalid_response', `Unexpected service desk response on ${method} ${path}.`, {
           status: response.status,
           details: parsed.error.issues,
         });
       }
       return parsed.data;
     }
-    // Inalcançável: o laço sempre retorna ou lança.
-    throw new ServiceDeskError('unavailable', 'Sistema de chamados indisponível.');
+    // Unreachable: the loop always returns or throws.
+    throw new ServiceDeskError('unavailable', 'Ticket system unavailable.');
   }
 
   const enc = encodeURIComponent;
 
-  /** Operações em nome de um funcionário (o id vem da sessão, nunca do LLM). */
+  /** Operations on behalf of an employee (the id comes from the session, never from the LLM). */
   function forActor(actorId: string, opts: { viaAgent?: boolean } = {}) {
     const base = { actorId, viaAgent: opts.viaAgent ?? false };
     return {
@@ -241,7 +241,7 @@ export function createServiceDeskClient(options: ServiceDeskClientOptions) {
         return false;
       }
     },
-    /** Login: procura o funcionário pelo e-mail corporativo. Devolve null se não existir. */
+    /** Login: looks up the employee by corporate email. Returns null if there is none. */
     async findEmployeeByEmail(email: string) {
       try {
         return (await request(z.object({ employee: EmployeeSchema }), 'GET', '/employees/lookup', { query: { email } }))

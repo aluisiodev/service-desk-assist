@@ -1,48 +1,48 @@
 /**
- * Pontos de entrada. No menu "Executar" do editor aparecem três funções:
- *   installTriggers        rode uma vez, depois de preencher as Propriedades do script;
- *   reprocessLastResponse  reenvia a última resposta (prova que não abre um segundo chamado);
- *   onFormSubmit           quem chama é o Google, a cada resposta do Forms. Não rode à mão.
+ * Entry points. The editor's "Run" menu shows three functions:
+ *   installTriggers        run it once, after filling in the Script properties;
+ *   reprocessLastResponse  sends the last response again (proves it does not open a second ticket);
+ *   onFormSubmit           called by Google on every Forms response. Do not run it by hand.
  */
 
-/** Cria o gatilho por código, para a instalação ser igual em qualquer conta. Pode rodar de novo. */
+/** Creates the trigger from code, so the setup is the same in any account. Safe to run again. */
 function installTriggers() {
-  getConfig_(); // falha cedo, com mensagem clara, se faltar alguma propriedade
+  getConfig_(); // fails early, with a clear message, if a property is missing
   ensureResultColumns_(findResponseSheet_());
 
   ScriptApp.getProjectTriggers()
     .filter((trigger) => trigger.getHandlerFunction() === 'onFormSubmit')
     .forEach((trigger) => ScriptApp.deleteTrigger(trigger));
   ScriptApp.newTrigger('onFormSubmit').forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet()).onFormSubmit().create();
-  console.log('Gatilho instalado: cada resposta do Forms agora abre um chamado.');
+  console.log('Trigger installed: every Forms response now opens a ticket.');
 }
 
 function onFormSubmit(e) {
-  if (!e || !e.range) throw new Error('Esta função é chamada pelo gatilho. Para testar, use reprocessLastResponse.');
+  if (!e || !e.range) throw new Error('This function is called by the trigger. To test, use reprocessLastResponse.');
   processResponse_(e.range.getSheet(), e.range.getRow());
 }
 
 function reprocessLastResponse() {
   const sheet = findResponseSheet_();
-  if (sheet.getLastRow() < 2) throw new Error('A planilha ainda não tem respostas.');
+  if (sheet.getLastRow() < 2) throw new Error('The spreadsheet has no responses yet.');
   processResponse_(sheet, sheet.getLastRow());
 }
 
-/** Uma resposta do Forms, do começo ao fim: chave → API → planilha → e-mail → log. */
+/** One Forms response, from start to finish: key → API → spreadsheet → email → log. */
 function processResponse_(sheet, row) {
   ensureResultColumns_(sheet);
   const answers = readRow_(sheet, row);
   const alreadyOpened = answers[RESULT_COLUMNS.status] === STATUS.OPENED;
   const key = answers[RESULT_COLUMNS.key] || newIdempotencyKey_(answers);
 
-  // Antes de chamar a API: se a execução cair no meio, a linha fica "Pendente" com a chave certa.
+  // Before calling the API: if the run stops halfway, the row stays "Pending" with the right key.
   if (!alreadyOpened) writeResult_(sheet, row, { key: key, status: STATUS.PENDING });
 
   const outcome = submit_(answers, key);
   const result = outcome.result;
   let detail = result.reason || '';
 
-  // Um chamado já aberto não volta para "Pendente" só porque um reenvio falhou.
+  // A ticket that is already open does not go back to "Pending" just because a resend failed.
   if (!alreadyOpened || result.status === STATUS.OPENED) {
     writeResult_(sheet, row, {
       ticketId: result.ticketId,
@@ -55,10 +55,10 @@ function processResponse_(sheet, row) {
 
   if (result.status === STATUS.OPENED && !alreadyOpened) {
     try {
-      // Vai para quem respondeu o Forms, mesmo que EMAIL_ALIASES troque o funcionário na API.
+      // Goes to whoever answered the form, even if EMAIL_ALIASES swaps the employee in the API.
       sendConfirmation_(readEmail(answers), result);
     } catch (err) {
-      detail = `Chamado aberto, mas o e-mail não foi enviado: ${err.message}`;
+      detail = `Ticket opened, but the email was not sent: ${err.message}`;
     }
   }
 
@@ -72,7 +72,7 @@ function processResponse_(sheet, row) {
   });
 }
 
-/** Nunca lança: qualquer problema vira um status que aparece na planilha. */
+/** Never throws: any problem becomes a status that shows up in the spreadsheet. */
 function submit_(answers, key) {
   const none = { http: '', latencyMs: '', attempts: 0 };
   let config;
@@ -91,7 +91,7 @@ function submit_(answers, key) {
   return Object.assign(response, { result: interpretApiResponse(response.http, response.body) });
 }
 
-/** Mesma resposta → mesma chave, sempre. O hash evita mandar o e-mail da pessoa no cabeçalho. */
+/** Same response → same key, always. The hash avoids sending the person's email in the header. */
 function newIdempotencyKey_(answers) {
   const source = responseFingerprint(SpreadsheetApp.getActiveSpreadsheet().getId(), answers);
   const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, source, Utilities.Charset.UTF_8);

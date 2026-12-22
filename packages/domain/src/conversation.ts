@@ -2,38 +2,38 @@ import { z } from 'zod';
 import { addBusinessMinutes, DEFAULT_CALENDAR, type BusinessCalendar } from './business-time';
 
 /**
- * Estados de uma conversa do chat (não confundir com o status de um chamado).
+ * States of a chat conversation (not to be confused with a ticket's status).
  *
  *   agent ──transfer──▶ waiting_analyst ──assume──▶ with_analyst
  *     ▲                     │                          │
  *     └────────return───────┴──────────return──────────┘
- *   (qualquer estado aberto) ──close──▶ closed
+ *   (any open state) ──close──▶ closed
  *
- * Regra do PRD: enquanto a conversa está com um analista (ou aguardando um), o agent
- * não responde.
+ * PRD rule: while the conversation is with an analyst (or waiting for one), the agent
+ * does not reply.
  */
 export const CONVERSATION_STATUSES = ['agent', 'waiting_analyst', 'with_analyst', 'closed'] as const;
 export const ConversationStatusSchema = z.enum(CONVERSATION_STATUSES);
 export type ConversationStatus = z.infer<typeof ConversationStatusSchema>;
 
 export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
-  agent: 'Agent atendendo',
-  waiting_analyst: 'Aguardando atendente',
-  with_analyst: 'Analista atendendo',
-  closed: 'Encerrada',
+  agent: 'Handled by the agent',
+  waiting_analyst: 'Waiting for an analyst',
+  with_analyst: 'Handled by an analyst',
+  closed: 'Closed',
 };
 
-/** Por que a conversa foi para um analista (Anexo A: transferência). */
+/** Why the conversation went to an analyst (Appendix A: handoff). */
 export const HANDOFF_REASONS = ['employee_request', 'critical', 'overdue', 'low_confidence', 'message_limit'] as const;
 export const HandoffReasonSchema = z.enum(HANDOFF_REASONS);
 export type HandoffReason = z.infer<typeof HandoffReasonSchema>;
 
 export const HANDOFF_REASON_LABELS: Record<HandoffReason, string> = {
-  employee_request: 'Funcionário pediu um analista',
-  critical: 'Caso crítico',
-  overdue: 'Chamado com prazo vencido',
-  low_confidence: 'Agent sem segurança para decidir',
-  message_limit: 'Limite de mensagens da sessão',
+  employee_request: 'Employee asked for an analyst',
+  critical: 'Critical case',
+  overdue: 'Overdue ticket',
+  low_confidence: 'Agent not confident enough to decide',
+  message_limit: 'Session message limit',
 };
 
 export const CLOSED_BY = ['agent', 'analyst', 'employee'] as const;
@@ -41,8 +41,8 @@ export const ClosedBySchema = z.enum(CLOSED_BY);
 export type ClosedBy = z.infer<typeof ClosedBySchema>;
 
 /**
- * Limite do PRD: 30 mensagens do funcionário por sessão (conversa). Conta só as mensagens
- * respondidas pelo assistente (o que gasta IA); a conversa com um analista não tem limite.
+ * PRD limit: 30 employee messages per session (conversation). Only messages answered by
+ * the assistant count (the ones that use AI); a conversation with an analyst has no limit.
  */
 export const MAX_EMPLOYEE_MESSAGES_PER_SESSION = 30;
 
@@ -65,14 +65,14 @@ export type TransitionErrorCode = 'invalid_transition' | 'not_assigned' | 'alrea
 
 const fail = (code: TransitionErrorCode, message: string): TransitionResult => ({ ok: false, code, message });
 
-/** Calcula o próximo estado, ou explica por que a ação não é permitida agora. */
+/** Computes the next state, or explains why the action is not allowed right now. */
 export function transition(state: ConversationState, action: ConversationAction): TransitionResult {
-  if (state.status === 'closed') return fail('already_closed', 'A conversa já foi encerrada.');
+  if (state.status === 'closed') return fail('already_closed', 'This conversation has already been closed.');
 
   switch (action.type) {
     case 'transfer':
       if (state.status !== 'agent') {
-        return fail('invalid_transition', 'A conversa já está com a equipe de atendimento.');
+        return fail('invalid_transition', 'This conversation is already with the support team.');
       }
       return { ok: true, next: { status: 'waiting_analyst', assignedAnalystId: null } };
 
@@ -80,33 +80,33 @@ export function transition(state: ConversationState, action: ConversationAction)
       if (state.status === 'with_analyst') {
         return state.assignedAnalystId === action.analystId
           ? { ok: true, next: state }
-          : fail('not_assigned', 'Outro analista já assumiu esta conversa.');
+          : fail('not_assigned', 'Another analyst has already taken this conversation.');
       }
-      // Pode assumir da fila ou direto de uma conversa com o agent.
+      // Can be taken from the queue or straight from a conversation with the agent.
       return { ok: true, next: { status: 'with_analyst', assignedAnalystId: action.analystId } };
 
     case 'return_to_agent':
-      if (state.status === 'agent') return fail('invalid_transition', 'A conversa já está com o agent.');
+      if (state.status === 'agent') return fail('invalid_transition', 'This conversation is already with the agent.');
       if (state.status === 'with_analyst' && state.assignedAnalystId !== action.analystId) {
-        return fail('not_assigned', 'Só o analista que assumiu pode devolver a conversa.');
+        return fail('not_assigned', 'Only the analyst who took the conversation can hand it back.');
       }
       return { ok: true, next: { status: 'agent', assignedAnalystId: null } };
 
     case 'close':
       if (action.by === 'analyst' && state.status === 'with_analyst' && state.assignedAnalystId !== action.analystId) {
-        return fail('not_assigned', 'Só o analista que assumiu pode encerrar a conversa.');
+        return fail('not_assigned', 'Only the analyst who took the conversation can close it.');
       }
       return { ok: true, next: { status: 'closed', assignedAnalystId: state.assignedAnalystId } };
   }
 }
 
-/** O agent só responde quando a conversa está com ele. */
+/** The agent only replies while the conversation is with it. */
 export const agentCanRespond = (status: ConversationStatus): boolean => status === 'agent';
 
 /**
- * Pode o funcionário mandar mais uma mensagem? Só não pode em conversa encerrada.
- * O limite de mensagens vale para o assistente (ver `nextRoute`), nunca para a conversa
- * com um analista: ninguém precisa recomeçar a conversa no meio de um atendimento.
+ * Can the employee send one more message? Only a closed conversation says no.
+ * The message limit applies to the assistant (see `nextRoute`), never to a conversation
+ * with an analyst: nobody should have to start over in the middle of being helped.
  */
 export function employeeCanSend(
   status: ConversationStatus,
@@ -115,10 +115,10 @@ export function employeeCanSend(
 }
 
 /**
- * Para onde vai a próxima mensagem do funcionário:
- * - `agent`: o assistente responde (e a mensagem conta no limite da sessão);
- * - `limit_handoff`: o limite com o assistente acabou, então a conversa vai para um analista;
- * - `team`: a conversa está com (ou aguardando) um analista; não conta no limite.
+ * Where the employee's next message goes:
+ * - `agent`: the assistant replies (and the message counts toward the session limit);
+ * - `limit_handoff`: the assistant limit is used up, so the conversation goes to an analyst;
+ * - `team`: the conversation is with (or waiting for) an analyst; it does not count.
  */
 export function nextRoute(status: ConversationStatus, agentMessageCount: number): 'agent' | 'limit_handoff' | 'team' {
   if (!agentCanRespond(status)) return 'team';
@@ -126,16 +126,16 @@ export function nextRoute(status: ConversationStatus, agentMessageCount: number)
 }
 
 /**
- * Até quando um analista deve falar com o funcionário depois da transferência.
- * Crítico segue o plantão (1 hora corrida); o resto, 2 horas úteis.
+ * Until when an analyst should talk to the employee after the handoff.
+ * Critical follows the on-call shift (1 clock hour); everything else, 2 business hours.
  */
 export function handoffDueAt(reason: HandoffReason, at: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
   return reason === 'critical' ? new Date(at.getTime() + 60 * 60_000) : addBusinessMinutes(at, 120, cal);
 }
 
 export const handoffTargetLabel = (reason: HandoffReason): string =>
-  reason === 'critical' ? '1 hora' : '2 horas úteis';
+  reason === 'critical' ? '1 hour' : '2 business hours';
 
-/** Só o analista que assumiu escreve na conversa. */
+/** Only the analyst who took the conversation writes in it. */
 export const analystCanWrite = (state: ConversationState, analystId: string): boolean =>
   state.status === 'with_analyst' && state.assignedAnalystId === analystId;

@@ -4,8 +4,8 @@ import { container } from '@/server/container';
 import { withUser } from '@/server/http';
 
 /**
- * GET /api/chat?after=<seq>&conversation=<id>: conversa atual e mensagens novas (usado
- * no polling). Com `conversation`, acompanha a conversa aberta na tela até o fim.
+ * GET /api/chat?after=<seq>&conversation=<id>: current conversation and new messages (used
+ * for polling). With `conversation`, follows the conversation open on screen until the end.
  */
 export const GET = withUser('employee', async (user, req) => {
   const params = new URL(req.url).searchParams;

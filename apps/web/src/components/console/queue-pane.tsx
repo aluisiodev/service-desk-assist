@@ -26,13 +26,13 @@ interface Props {
 }
 
 const EMPTY: Record<QueueFilter, string> = {
-  todas: 'Nenhuma conversa nas últimas 24 horas.',
-  para_voce: 'Nenhuma conversa aguardando o seu grupo. Quando o agent transferir, ela aparece aqui.',
-  com_agent: 'Nenhuma conversa com o agent agora.',
-  minhas: 'Você não está atendendo nenhuma conversa.',
+  all: 'No conversations in the last 24 hours.',
+  for_you: 'No conversations waiting for your group. When the agent hands one off, it shows up here.',
+  with_agent: 'No conversations with the agent right now.',
+  mine: 'You are not handling any conversations.',
 };
 
-/** Tela 4: fila de conversas com filtros e o status de cada uma. */
+/** Screen 4: conversation queue with filters and the status of each one. */
 export function QueuePane({ items, filter, onFilter, selectedId, onSelect, viewer, now, className = '' }: Props) {
   const counts = Object.fromEntries(
     QUEUE_FILTERS.map((f) => [f, items.filter((i) => matchesFilter(i, f, viewer)).length]),
@@ -43,24 +43,24 @@ export function QueuePane({ items, filter, onFilter, selectedId, onSelect, viewe
     <section className={`min-h-0 flex-col border-rule lg:w-[360px] lg:shrink-0 lg:border-r ${className}`}>
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-rule px-5">
         <div className="flex min-w-0 flex-col">
-          <h1 className="text-[15px] font-semibold text-ink">Fila de atendimento</h1>
+          <h1 className="text-[15px] font-semibold text-ink">Support queue</h1>
           <p className="truncate text-[12px] text-ink-3">
-            {viewer.group ? `Suporte ${viewer.group}` : 'Service desk'} · atualiza sozinha
+            {viewer.group ? `${viewer.group} support` : 'Service desk'} · updates automatically
           </p>
         </div>
       </header>
 
-      <div className="grid shrink-0 grid-cols-4 gap-1 border-b border-rule px-3 py-2" role="group" aria-label="Filtros">
+      <div className="grid shrink-0 grid-cols-4 gap-1 border-b border-rule px-3 py-2" role="group" aria-label="Filters">
         {QUEUE_FILTERS.map((f) => {
           const active = f === filter;
-          const urgent = f === 'para_voce' && counts[f] > 0;
+          const urgent = f === 'for_you' && counts[f] > 0;
           return (
             <button
               key={f}
               type="button"
               aria-pressed={active}
               onClick={() => onFilter(f)}
-              // Rótulo antes do número no DOM (nome acessível "Para você 2"); na tela, o número fica em cima.
+              // Label before the number in the DOM (accessible name "For you 2"); on screen, the number is on top.
               className={`flex flex-col-reverse items-center gap-1 rounded-lg px-1 py-1.5 text-center ${
                 active ? 'bg-primary-soft text-primary-text' : 'text-ink-2 hover:bg-desk'
               }`}
@@ -78,7 +78,7 @@ export function QueuePane({ items, filter, onFilter, selectedId, onSelect, viewe
         })}
       </div>
 
-      <ul className="min-h-0 flex-1 overflow-y-auto" aria-label="Conversas">
+      <ul className="min-h-0 flex-1 overflow-y-auto" aria-label="Conversations">
         {visible.length === 0 && (
           <li className="flex flex-col items-center gap-2 px-8 py-12 text-center text-[13px] text-ink-3">
             <Inbox className="size-5" aria-hidden="true" />
@@ -140,7 +140,7 @@ function QueueRow({
           <span className="ml-auto shrink-0 text-[11.5px] text-ink-3">{formatRelative(item.lastMessageAt, now)}</span>
         </span>
         <StatusBadge badge={badge} />
-        {/* Quem espera um analista mostra o resumo do agent; as demais, a última fala. */}
+        {/* Those waiting for an analyst show the agent's summary; the others, the last thing said. */}
         {(waiting && item.handoff?.summary) || item.preview ? (
           <span className="line-clamp-2 text-[12.5px] leading-snug text-ink-2">
             {waiting && item.handoff?.summary ? item.handoff.summary : item.preview}

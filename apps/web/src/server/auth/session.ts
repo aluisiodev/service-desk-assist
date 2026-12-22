@@ -7,7 +7,7 @@ import type { SessionUser } from './sessions';
 
 export const SESSION_COOKIE = 'sda_session';
 
-/** Usuário da requisição atual (memorizado por requisição). */
+/** User of the current request (memoized per request). */
 export const currentUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
@@ -15,12 +15,12 @@ export const currentUser = cache(async (): Promise<SessionUser | null> => {
   return sessions.find(token, new Date());
 });
 
-/** Para páginas: exige login e o papel certo; senão redireciona. */
+/** For pages: requires login and the right role; otherwise redirects. */
 export async function requireUser(role: 'employee' | 'analyst'): Promise<SessionUser> {
   const user = await currentUser();
   if (!user) redirect('/login');
-  if (user.role !== role) redirect(user.role === 'analyst' ? '/console' : '/atendimento');
+  if (user.role !== role) redirect(user.role === 'analyst' ? '/console' : '/support');
   return user;
 }
 
-export const homeFor = (user: SessionUser): string => (user.role === 'analyst' ? '/console' : '/atendimento');
+export const homeFor = (user: SessionUser): string => (user.role === 'analyst' ? '/console' : '/support');

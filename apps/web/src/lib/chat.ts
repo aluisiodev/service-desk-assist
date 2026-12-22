@@ -10,16 +10,16 @@ import {
 import { z } from 'zod';
 
 /**
- * Contrato das mensagens do chat, compartilhado entre servidor e navegador.
- * Os "blocos" são os elementos ricos do protótipo (cards de chamado, seleção,
- * opções rápidas); são validados ao sair do banco e ao chegar no navegador.
+ * Chat message contract, shared between server and browser.
+ * "Blocks" are the rich elements from the prototype (ticket cards, selection, quick
+ * replies); they are validated when leaving the database and when reaching the browser.
  */
 
 export const MESSAGE_ROLES = ['employee', 'agent', 'analyst', 'system'] as const;
 export const MessageRoleSchema = z.enum(MESSAGE_ROLES);
 export type MessageRole = z.infer<typeof MessageRoleSchema>;
 
-/** Resumo de chamado usado nos cards (sem dados de outros funcionários). */
+/** Ticket summary used in the cards (no data from other employees). */
 export const TicketSummarySchema = z.object({
   id: z.string(),
   type: TicketTypeSchema,
@@ -38,7 +38,7 @@ export type TicketSummary = z.infer<typeof TicketSummarySchema>;
 
 export const QuickReplySchema = z.object({
   label: z.string().min(1).max(80),
-  /** Texto enviado ao clicar; se ausente, envia o próprio rótulo. */
+  /** Text sent on click; if absent, the label itself is sent. */
   value: z.string().max(500).optional(),
 });
 export type QuickReply = z.infer<typeof QuickReplySchema>;
@@ -51,7 +51,7 @@ export const DRAFT_STATUSES = ['pending', 'confirmed', 'cancelled', 'superseded'
 export const DraftStatusSchema = z.enum(DRAFT_STATUSES);
 export type DraftStatus = z.infer<typeof DraftStatusSchema>;
 
-/** Dados de um chamado novo, já classificados pelo código (prioridade e prazo). */
+/** Data of a new ticket, already classified by the code (priority and deadline). */
 export const NewTicketDraftSchema = z.object({
   type: TicketTypeSchema,
   category: CategorySchema,
@@ -60,13 +60,13 @@ export const NewTicketDraftSchema = z.object({
   priority: PrioritySchema,
   priorityReason: z.string(),
   impact: ImpactSchema,
-  /** Prazo da primeira resposta se o chamado for criado agora. */
+  /** Deadline for the first reply if the ticket is created now. */
   dueAt: z.string(),
   slaTarget: z.string(),
 });
 export type NewTicketDraft = z.infer<typeof NewTicketDraftSchema>;
 
-/** Atualização (complemento ou reabertura) de um chamado existente. */
+/** Update (added information or reopening) of an existing ticket. */
 export const TicketUpdateDraftSchema = z.object({
   ticketId: z.string(),
   ticketTitle: z.string(),
@@ -75,8 +75,8 @@ export const TicketUpdateDraftSchema = z.object({
 export type TicketUpdateDraft = z.infer<typeof TicketUpdateDraftSchema>;
 
 /**
- * Rascunho mostrado para confirmação. Nada é gravado no service desk antes de o
- * funcionário confirmar (Anexo A: "só cria ou atualiza depois da confirmação").
+ * Draft shown for confirmation. Nothing is saved to the service desk before the employee
+ * confirms (Appendix A: "only creates or updates after confirmation").
  */
 export const DraftViewSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -109,7 +109,7 @@ export const MessageBlockSchema = z.discriminatedUnion('type', [
 ]);
 export type MessageBlock = z.infer<typeof MessageBlockSchema>;
 
-/** Uma ação visível do agent ("consultou seus chamados"), com detalhe opcional. */
+/** A visible agent action ("checked your tickets"), with an optional detail. */
 export const AgentStepSchema = z.object({
   label: z.string(),
   detail: z.string().optional(),
@@ -118,21 +118,21 @@ export const AgentStepSchema = z.object({
 export type AgentStep = z.infer<typeof AgentStepSchema>;
 
 /**
- * Registro da decisão do agent para uma resposta: o que entendeu, o que fez, com que
- * segurança e por quê. É a "visibilidade das decisões" do PRD.
+ * Record of the agent's decision for one reply: what it understood, what it did, how
+ * confident it was and why. This is the PRD's "decision visibility".
  */
 export const AgentTraceSchema = z.object({
-  /** Quem respondeu: o modelo de IA ou o modo básico (sem IA). */
+  /** Who replied: the AI model or basic mode (no AI). */
   engine: z.string(),
   intent: z.string().optional(),
   understood: z.string().optional(),
   confidence: z.number().min(0).max(1).optional(),
   reasoning: z.string().optional(),
   steps: z.array(AgentStepSchema),
-  /** Ferramentas que a IA chamou, na ordem (ex.: buscar_central_ajuda → responder). */
+  /** Tools the AI called, in order (e.g. search_help_center → reply). */
   tools: z.array(z.string()).optional(),
   durationMs: z.number().optional(),
-  /** Tokens gastos na resposta (custo por conversa). */
+  /** Tokens spent on the reply (cost per conversation). */
   tokens: z.number().optional(),
 });
 export type AgentTrace = z.infer<typeof AgentTraceSchema>;
@@ -167,10 +167,10 @@ export const ChatSnapshotSchema = z.object({
 export type ChatSnapshot = z.infer<typeof ChatSnapshotSchema>;
 
 export const SendMessageInputSchema = z.object({
-  text: z.string().trim().min(1, 'Escreva uma mensagem.').max(2000, 'Mensagem muito longa (máx. 2000 caracteres).'),
+  text: z.string().trim().min(1, 'Write a message.').max(2000, 'Message too long (max. 2000 characters).'),
 });
 
-/** Eventos enviados ao navegador enquanto a resposta é gerada (NDJSON). */
+/** Events sent to the browser while the reply is generated (NDJSON). */
 export const ChatStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('message'), message: ChatMessageSchema }),
   z.object({ type: z.literal('step'), step: AgentStepSchema }),

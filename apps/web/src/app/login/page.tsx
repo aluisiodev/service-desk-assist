@@ -4,9 +4,9 @@ import { BrandMark } from '@/components/brand-mark';
 import { currentUser, homeFor } from '@/server/auth/session';
 import { LoginForm } from './login-form';
 
-export const metadata: Metadata = { title: 'Entrar' };
+export const metadata: Metadata = { title: 'Sign in' };
 
-/** Tela 1 do protótipo: apresentação à esquerda, formulário à direita. */
+/** Screen 1 of the prototype: introduction on the left, form on the right. */
 export default async function LoginPage() {
   const user = await currentUser();
   if (user) redirect(homeFor(user));
@@ -16,9 +16,9 @@ export default async function LoginPage() {
       <Showcase />
       <section className="flex min-h-screen flex-1 flex-col justify-between px-6 py-8 sm:px-14 sm:py-10">
         <div className="flex items-center justify-end gap-1.5 text-[13.5px]">
-          <span className="text-ink-3">Problema para entrar?</span>
+          <span className="text-ink-3">Trouble signing in?</span>
           <a href="tel:4000" className="font-semibold text-primary-text hover:underline">
-            Ligue no ramal 4000
+            Call extension 4000
           </a>
         </div>
 
@@ -29,9 +29,9 @@ export default async function LoginPage() {
               <span className="text-[17px] font-bold tracking-[-0.2px] text-ink">Service-desk assist</span>
             </div>
             <div className="flex flex-col gap-2">
-              <h1 className="font-display text-[40px] leading-[1.1] tracking-[-0.8px] text-ink">Entrar</h1>
+              <h1 className="font-display text-[40px] leading-[1.1] tracking-[-0.8px] text-ink">Sign in</h1>
               <p className="text-[15.5px] leading-normal text-ink-3">
-                Use seu e-mail corporativo e a senha da rede da Empresa Exemplo.
+                Use your corporate email and your Example Corp network password.
               </p>
             </div>
             <LoginForm />
@@ -39,8 +39,8 @@ export default async function LoginPage() {
         </div>
 
         <footer className="flex justify-between gap-4 text-[12.5px] text-ink-3">
-          <span>© 2026 Empresa Exemplo · Service desk de TI</span>
-          <span>Privacidade e uso de dados</span>
+          <span>© 2026 Example Corp · IT service desk</span>
+          <span>Privacy and data use</span>
         </footer>
       </section>
     </main>
@@ -57,48 +57,48 @@ function Showcase() {
 
       <div className="flex flex-col gap-9">
         <div className="flex flex-col gap-[18px]">
-          <p className="text-[13.5px] font-medium text-white/55">Service desk de TI da Empresa Exemplo</p>
+          <p className="text-[13.5px] font-medium text-white/55">Example Corp IT service desk</p>
           <h2 className="font-display text-[54px] leading-[1.04] tracking-[-1.2px] text-white">
-            Seu problema de TI, resolvido em uma conversa.
+            Your IT problem, solved in a conversation.
           </h2>
           <p className="max-w-[520px] text-base leading-[1.55] text-white/65">
-            Descreva o que está acontecendo. O assistente consulta seus chamados, busca na central de ajuda e chama um
-            analista quando precisa.
+            Describe what is going on. The assistant checks your tickets, searches the help center and calls an analyst
+            when needed.
           </p>
         </div>
 
-        {/* Exemplo ilustrativo de conversa (como no protótipo). */}
+        {/* Illustrative conversation (as in the prototype). */}
         <div className="pl-24" aria-hidden="true">
           <div className="flex w-[500px] max-w-full flex-col gap-2.5 rounded-2xl border border-white/8 bg-white/[0.04] p-[18px]">
             <div className="flex justify-end">
               <p className="rounded-[12px_12px_4px_12px] bg-paper px-3.5 py-[9px] text-[13.5px] text-ink">
-                Meu notebook não conecta na VPN. Erro 809.
+                My laptop won&apos;t connect to the VPN. Error 809.
               </p>
             </div>
             <div className="flex flex-col gap-1.5">
               <p className="flex gap-1.5 text-[12.5px]">
                 <span className="font-semibold text-white/80">Service-desk assist</span>
-                <span className="text-white/45">consultou seus chamados · criou um chamado</span>
+                <span className="text-white/45">checked your tickets · created a ticket</span>
               </p>
               <p className="w-[380px] max-w-full rounded-[4px_12px_12px_12px] bg-white/8 px-3.5 py-2.5 text-[13.5px] leading-normal text-white">
-                Pronto: abri o chamado com prioridade alta. Um analista fala com você em até 4 h úteis.
+                Done: I opened the ticket with high priority. An analyst will talk to you within 4 business hours.
               </p>
               <p className="flex w-fit items-center gap-2 rounded-xl bg-paper px-3 py-[7px] text-[12.5px]">
                 <span className="size-[7px] rounded-full bg-warning" />
                 <span className="font-semibold text-ink">INC-20517</span>
-                <span className="text-ink-3">Rede e VPN · Alta · em até 4 h</span>
+                <span className="text-ink-3">Network and VPN · High · within 4 h</span>
               </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Fatos das regras do service desk (Anexo A), no lugar das métricas ilustrativas do protótipo. */}
+      {/* Facts from the service desk rules (Appendix A) instead of the prototype's illustrative metrics. */}
       <dl className="grid grid-cols-3 border-t border-white/10 pt-6">
         {[
-          { value: '24 h', label: 'plantão para chamados críticos', live: false },
-          { value: '4 h', label: 'úteis de prazo para prioridade alta', live: false },
-          { value: '8h–18h', label: 'analistas em dias úteis', live: true },
+          { value: '24 h', label: 'on-call support for critical tickets', live: false },
+          { value: '4 h', label: 'business-hour deadline for high priority', live: false },
+          { value: '8–18 h', label: 'analysts on working days', live: true },
         ].map((s, i) => (
           <div key={s.label} className={`flex flex-col gap-1.5 ${i > 0 ? 'border-l border-white/10 pl-6' : ''}`}>
             <dt className="order-2 text-[13.5px] text-white/55">{s.label}</dt>

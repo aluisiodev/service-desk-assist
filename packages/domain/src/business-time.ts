@@ -1,20 +1,20 @@
 /**
- * Aritmética de horário comercial.
+ * Business-hours arithmetic.
  *
- * O horário do service desk é de segunda a sexta, das 8h às 18h (artigo "Horário do
- * service desk"). O Brasil não tem horário de verão desde 2019, então um deslocamento
- * fixo de UTC-3 é suficiente e evita depender de base de fusos em runtime.
- * Feriados não são considerados (ver README, trade-offs).
+ * The service desk works Monday to Friday, 8:00 to 18:00 (article "Service desk
+ * hours"). Brazil has had no daylight saving time since 2019, so a fixed UTC-3
+ * offset is enough and avoids depending on a time zone database at runtime.
+ * Public holidays are not considered (see README, trade-offs).
  */
 
 export interface BusinessCalendar {
-  /** Deslocamento do fuso local em relação ao UTC, em minutos (São Paulo: -180). */
+  /** Offset of the local time zone from UTC, in minutes (São Paulo: -180). */
   readonly utcOffsetMinutes: number;
-  /** Hora local de início do expediente (inclusiva). */
+  /** Local hour when the working day starts (inclusive). */
   readonly startHour: number;
-  /** Hora local de fim do expediente (exclusiva). */
+  /** Local hour when the working day ends (exclusive). */
   readonly endHour: number;
-  /** Dias úteis, 0 = domingo … 6 = sábado. */
+  /** Working days, 0 = Sunday … 6 = Saturday. */
   readonly workdays: readonly number[];
 }
 
@@ -28,12 +28,12 @@ export const DEFAULT_CALENDAR: BusinessCalendar = {
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-/** Minutos úteis em um dia de expediente. */
+/** Business minutes in one working day. */
 export function businessMinutesPerDay(cal: BusinessCalendar = DEFAULT_CALENDAR): number {
   return (cal.endHour - cal.startHour) * 60;
 }
 
-// Trabalhamos num "relógio local" representado em ms, lido com getters UTC.
+// We work on a "local clock" represented in ms and read with UTC getters.
 const toLocalMs = (d: Date, cal: BusinessCalendar): number => d.getTime() + cal.utcOffsetMinutes * MINUTE_MS;
 const fromLocalMs = (ms: number, cal: BusinessCalendar): Date => new Date(ms - cal.utcOffsetMinutes * MINUTE_MS);
 const startOfDay = (localMs: number): number => Math.floor(localMs / DAY_MS) * DAY_MS;
@@ -42,7 +42,7 @@ const isWorkday = (localMs: number, cal: BusinessCalendar): boolean =>
 const openAt = (dayMs: number, cal: BusinessCalendar): number => dayMs + cal.startHour * 60 * MINUTE_MS;
 const closeAt = (dayMs: number, cal: BusinessCalendar): number => dayMs + cal.endHour * 60 * MINUTE_MS;
 
-/** Avança até o próximo instante dentro do expediente (ou mantém, se já estiver dentro). */
+/** Moves forward to the next instant within business hours (or stays, if already inside). */
 function nextBusinessInstant(localMs: number, cal: BusinessCalendar): number {
   let cursor = localMs;
   for (let guard = 0; guard < 14; guard++) {
@@ -53,13 +53,13 @@ function nextBusinessInstant(localMs: number, cal: BusinessCalendar): number {
     }
     cursor = day + DAY_MS;
   }
-  throw new Error('Calendário sem dias úteis configurados');
+  throw new Error('Calendar has no working days configured');
 }
 
-/** Soma minutos úteis a uma data. Se começar fora do expediente, conta a partir da próxima abertura. */
+/** Adds business minutes to a date. If it starts outside business hours, counting begins at the next opening. */
 export function addBusinessMinutes(from: Date, minutes: number, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
   if (!Number.isFinite(minutes) || minutes < 0) {
-    throw new RangeError(`minutos inválidos: ${minutes}`);
+    throw new RangeError(`invalid minutes: ${minutes}`);
   }
   let cursor = nextBusinessInstant(toLocalMs(from, cal), cal);
   let remaining = minutes * MINUTE_MS;
@@ -71,7 +71,7 @@ export function addBusinessMinutes(from: Date, minutes: number, cal: BusinessCal
   }
 }
 
-/** Minutos úteis decorridos entre duas datas (0 se `to` não for depois de `from`). */
+/** Business minutes elapsed between two dates (0 if `to` is not after `from`). */
 export function businessMinutesBetween(from: Date, to: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): number {
   const a = toLocalMs(from, cal);
   const b = toLocalMs(to, cal);
@@ -85,7 +85,7 @@ export function businessMinutesBetween(from: Date, to: Date, cal: BusinessCalend
   return Math.floor(total / MINUTE_MS);
 }
 
-/** Está dentro do expediente neste instante? */
+/** Is this instant within business hours? */
 export function isWithinBusinessHours(at: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): boolean {
   const local = toLocalMs(at, cal);
   return nextBusinessInstant(local, cal) === local;

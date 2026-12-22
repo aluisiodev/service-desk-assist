@@ -8,13 +8,13 @@ export { apiError, describeError, readJson } from './api-error';
 
 type Handler<C> = (user: SessionUser, req: Request, ctx: C) => Promise<Response>;
 
-/** Envolve uma rota de API: autenticação, papel, origem e tradução de erros. */
+/** Wraps an API route: authentication, role, origin and error translation. */
 export function withUser<C = unknown>(role: 'employee' | 'analyst', handler: Handler<C>) {
   return async (req: Request, ctx: C): Promise<Response> => {
-    if (req.method !== 'GET' && !isSameOrigin(req)) return apiError(403, 'forbidden', 'Origem não permitida.');
+    if (req.method !== 'GET' && !isSameOrigin(req)) return apiError(403, 'forbidden', 'Origin not allowed.');
     const user = await currentUser();
-    if (!user) return apiError(401, 'unauthorized', 'Sua sessão expirou. Entre de novo.');
-    if (user.role !== role) return apiError(403, 'forbidden', 'Acesso não permitido para o seu perfil.');
+    if (!user) return apiError(401, 'unauthorized', 'Your session has expired. Please sign in again.');
+    if (user.role !== role) return apiError(403, 'forbidden', 'Your profile does not have access to this.');
     try {
       return await handler(user, req, ctx);
     } catch (err) {

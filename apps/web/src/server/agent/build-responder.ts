@@ -19,9 +19,9 @@ export interface ResponderConfig {
 }
 
 /**
- * Monta quem responde: atalhos por regras → IA principal → IA reserva → modo básico.
- * Provedores sem chave são ignorados, então sem nenhuma chave o app funciona no modo
- * básico. As chaves ficam só no ambiente (o Mastra as lê de GOOGLE_GENERATIVE_AI_API_KEY
+ * Builds who replies: rule shortcuts → main AI → fallback AI → basic mode.
+ * Providers without a key are ignored, so with no keys at all the app runs in basic
+ * mode. Keys live only in the environment (Mastra reads them from GOOGLE_GENERATIVE_AI_API_KEY
  * e GROQ_API_KEY).
  */
 export function buildResponder(
@@ -35,13 +35,13 @@ export function buildResponder(
       return new LlmResponder({ name: `Gemini (${config.googleModel})`, model: `google/${config.googleModel}`, deps });
     }
     if (p === 'groq' && config.hasGroqKey) {
-      // No Groq, 'required' faz o provedor recusar respostas em texto (erro 400).
+      // On Groq, 'required' makes the provider refuse text replies (error 400).
       return new LlmResponder({
         name: `Groq (${config.groqModel})`,
         model: `groq/${config.groqModel}`,
         deps,
         toolChoice: 'auto',
-        // Modelos gpt-oss "pensam" antes de responder; esforço baixo = mais rápido e barato.
+        // gpt-oss models "think" before replying; low effort = faster and cheaper.
         ...(config.groqModel.includes('gpt-oss') ? { providerOptions: { groq: { reasoningEffort: 'low' } } } : {}),
       });
     }
@@ -54,7 +54,7 @@ export function buildResponder(
   if (ais.length === 0) return { responder: basic, chain: [basic.name] };
 
   const chain = new FallbackResponder([...ais, basic]);
-  // A cota só conta respostas que passam pela IA; atalhos por regras não gastam nada.
+  // The quota only counts replies that go through the AI; rule shortcuts cost nothing.
   const ai = budget && budget.dailyLimit > 0 ? new BudgetedResponder(chain, basic, budget) : chain;
   return { responder: new RoutedResponder(basic, ai), chain: [...ais.map((a) => a.name), basic.name] };
 }

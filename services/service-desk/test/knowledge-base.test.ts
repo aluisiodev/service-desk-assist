@@ -14,44 +14,44 @@ const search = async (q: string): Promise<Json[]> => {
   return ((await res.json()) as Json).articles as Json[];
 };
 
-describe('central de ajuda', () => {
-  it('acha o artigo do erro 809 a partir da mensagem do funcionário', async () => {
-    const hits = await search('Meu notebook não conecta na VPN desde ontem. Aparece o erro 809.');
+describe('help center', () => {
+  it('finds the error 809 article from the employee message', async () => {
+    const hits = await search("My laptop hasn't connected to the VPN since yesterday. It shows error 809.");
     expect(hits[0]?.id).toBe('kb-vpn-809');
   });
 
-  it('responde perguntas sobre horário', async () => {
-    const hits = await search('qual o horário de atendimento do service desk?');
-    expect(hits[0]?.id).toBe('kb-horario');
+  it('answers questions about opening hours', async () => {
+    const hits = await search('what are the service desk hours?');
+    expect(hits[0]?.id).toBe('kb-hours');
   });
 
-  it('acha o artigo de senha bloqueada', async () => {
-    const hits = await search('minha senha da rede bloqueou');
-    expect(hits[0]?.id).toBe('kb-senha-rede');
+  it('finds the locked password article', async () => {
+    const hits = await search('my network password is locked');
+    expect(hits[0]?.id).toBe('kb-network-password');
   });
 
-  it('não devolve nada para assuntos fora de TI', async () => {
-    expect(await search('quando cai o vale-refeição?')).toEqual([]);
+  it('returns nothing for non-IT topics', async () => {
+    expect(await search('when are meal vouchers paid?')).toEqual([]);
   });
 
-  it('busca um artigo pelo id', async () => {
+  it('fetches an article by id', async () => {
     const res = await s.call('/kb/articles/kb-wifi');
-    expect(((await res.json()) as Json).article.title).toBe('Wi-Fi do escritório');
-    expect((await s.call('/kb/articles/nao-existe')).status).toBe(404);
+    expect(((await res.json()) as Json).article.title).toBe('Office Wi-Fi');
+    expect((await s.call('/kb/articles/does-not-exist')).status).toBe(404);
   });
 });
 
-describe('diretório de funcionários', () => {
-  it('encontra pelo e-mail corporativo, sem diferenciar maiúsculas', async () => {
+describe('employee directory', () => {
+  it('finds by corporate email, case-insensitive', async () => {
     const res = await s.call('/employees/lookup?email=Ana.Souza@example.com');
     expect(((await res.json()) as Json).employee).toMatchObject({ id: 'emp-ana', role: 'employee' });
   });
 
-  it('404 para e-mail desconhecido', async () => {
-    expect((await s.call('/employees/lookup?email=fulano@example.com')).status).toBe(404);
+  it('404 for an unknown email', async () => {
+    expect((await s.call('/employees/lookup?email=nobody@example.com')).status).toBe(404);
   });
 
-  it('funcionário só vê o próprio perfil', async () => {
+  it('employees only see their own profile', async () => {
     expect((await s.call('/employees/emp-bruno', { actor: 'emp-ana' })).status).toBe(403);
     expect((await s.call('/employees/emp-ana', { actor: 'emp-ana' })).status).toBe(200);
     expect((await s.call('/employees/emp-ana', { actor: 'ana-rafael' })).status).toBe(200);

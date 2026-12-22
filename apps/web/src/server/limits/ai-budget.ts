@@ -4,18 +4,18 @@ const dayInSaoPaulo = (d: Date): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d); // AAAA-MM-DD
 
 /**
- * Cota diária de respostas com IA (para todo o app), guardada no banco para sobreviver
- * a reinícios. Quando acaba, o chat continua funcionando no modo básico.
+ * Daily quota of AI replies (for the whole app), stored in the database so it survives
+ * restarts. When it runs out, the chat keeps working in basic mode.
  */
 export class AiBudget {
   constructor(
     private readonly db: Client,
-    /** Máximo de respostas com IA por dia; 0 desliga a cota. */
+    /** Maximum AI replies per day; 0 turns the quota off. */
     readonly dailyLimit: number,
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
-  /** Consome uma resposta da cota de hoje. Devolve false se a cota acabou. Atômico. */
+  /** Uses one reply from today's quota. Returns false if the quota is used up. Atomic. */
   async tryConsume(): Promise<boolean> {
     if (this.dailyLimit <= 0) return true;
     const rs = await this.db.execute({

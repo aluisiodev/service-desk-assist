@@ -13,29 +13,29 @@ function sameSecret(a: string, b: string): boolean {
   return ba.length === bb.length && timingSafeEqual(ba, bb);
 }
 
-/** Só o app/agent (quem tem a chave) fala com o service desk. */
+/** Only the app/agent (whoever has the key) talks to the service desk. */
 export function requireApiKey(apiKey: string) {
   return createMiddleware<AppEnv>(async (c, next) => {
     const provided = c.req.header(API_KEY_HEADER);
-    if (!provided || !sameSecret(provided, apiKey)) throw unauthorized('Chave de API ausente ou inválida.');
+    if (!provided || !sameSecret(provided, apiKey)) throw unauthorized('Missing or invalid API key.');
     await next();
   });
 }
 
 /**
- * Identifica o funcionário em nome de quem a chamada é feita. O app preenche este
- * cabeçalho a partir da sessão autenticada; o LLM nunca escolhe o valor.
+ * Identifies the employee on whose behalf the call is made. The app fills in this header
+ * from the authenticated session; the LLM never picks the value.
  */
 export const requireActor = createMiddleware<AppEnv>(async (c, next) => {
   const actorId = c.req.header(ACTOR_HEADER);
-  if (!actorId) throw unauthorized(`Cabeçalho ${ACTOR_HEADER} obrigatório.`);
+  if (!actorId) throw unauthorized(`Header ${ACTOR_HEADER} is required.`);
   const employee = await c.var.repos.employees.findById(actorId);
-  if (!employee) throw unauthorized('Funcionário desconhecido.');
+  if (!employee) throw unauthorized('Unknown employee.');
   c.set('actor', { employee, viaAgent: c.req.header(VIA_HEADER) === 'agent' });
   await next();
 });
 
 export const requireAnalyst = createMiddleware<AppEnv>(async (c, next) => {
-  if (c.var.actor.employee.role !== 'analyst') throw forbidden('Apenas analistas podem fazer isso.');
+  if (c.var.actor.employee.role !== 'analyst') throw forbidden('Only analysts can do this.');
   await next();
 });

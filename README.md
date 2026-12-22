@@ -1,247 +1,260 @@
 # Service-desk assist
 
-Agent de atendimento do service desk de TI da Empresa Exemplo (empresa fictícia). O funcionário descreve o problema num chat; o agent consulta os chamados dele, busca na central de ajuda, prepara chamados para ele confirmar e chama um analista quando precisa. O analista acompanha tudo num console, com o motivo de cada decisão do agent.
+IT support agent for the service desk of Example Corp (a fictional company). The employee describes the problem in a chat; the agent checks their tickets, searches the help center, prepares tickets for them to confirm and calls an analyst when needed. The analyst follows everything in a console, with the reason behind every decision the agent made.
 
-## Como rodar
+## Running it
 
-Pré-requisito: **Node.js 20.12+** (recomendado 22, ver `.nvmrc`).
+Requirement: **Node.js 20.12+** (22 recommended, see `.nvmrc`).
 
 ```bash
 npm install
 cp .env.example .env          # Windows (PowerShell): Copy-Item .env.example .env
-npm run dev                   # sobe o service desk (porta 4010) e o app (porta 3000)
+npm run dev                   # starts the service desk (port 4010) and the app (port 3000)
 ```
 
-Abra http://localhost:3000 e entre com um e-mail dos dados de exemplo e **qualquer senha** (o desafio pede que a senha não seja verificada):
+Open http://localhost:3000 and sign in with an email from the sample data and **any password** (the challenge asks for the password not to be checked):
 
-| Quem | E-mail | O que testar |
+| Who | Email | What to try |
 |---|---|---|
-| Ana Souza (funcionária) | ana.souza@example.com | "Qual o status do meu chamado?" → INC-20311 vencido → "Falar com um analista" |
-| Diego Ramos (funcionário) | diego.ramos@example.com | Chamado aguardando resposta dele (prazo pausado) |
-| Rafael Lima (analista N2) | rafael.lima@example.com | Console: casos críticos e vencidos chegam no N2 |
-| Juliana Costa (analista N1) | juliana.costa@example.com | Console: pedidos de analista e "agent sem segurança" chegam no N1 |
+| Ana Souza (employee) | ana.souza@example.com | "What is the status of my ticket?" → INC-20311 overdue → "Talk to an analyst" |
+| Diego Ramos (employee) | diego.ramos@example.com | A ticket waiting for their reply (clock paused) |
+| Rafael Lima (N2 analyst) | rafael.lima@example.com | Console: critical and overdue cases arrive at N2 |
+| Juliana Costa (N1 analyst) | juliana.costa@example.com | Console: requests for an analyst and "agent not confident enough" arrive at N1 |
 
-Sem chave de IA o app funciona no **modo básico** (regras, sem IA). Com uma chave gratuita do Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) e/ou do Groq (`GROQ_API_KEY`) no `.env`, o agent com IA assume. Os bancos SQLite são criados na primeira execução e **sobrevivem a reinícios**.
+Without an AI key the app works in **basic mode** (rules, no AI). With a free Gemini key (`GOOGLE_GENERATIVE_AI_API_KEY`) and/or Groq key (`GROQ_API_KEY`) in `.env`, the AI agent takes over. The SQLite databases are created on the first run and **survive restarts**.
 
+### Commands
 
-
-### Comandos
-
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `npm run dev` | Service desk + app em modo desenvolvimento |
-| `npm run build` e `npm start` | Build de produção do app e execução dos dois serviços |
-| `npm test` | Testes unitários e de integração (Vitest), sem rede e sem chave de IA |
-| `npm run test:e2e` | Testes de ponta a ponta no navegador (Playwright). Na primeira vez: `npx playwright install chromium` |
-| `npm run evals` | Evals das decisões do agent contra o Gemini e o Groq de verdade (usa as chaves do `.env`) e dá uma nota |
-| `npm run agent:smoke` | Conversa com o Gemini e o Groq de verdade e mostra cada decisão (inspeção manual) |
-| `npm run agent:models` | Lista os modelos que as suas chaves do `.env` conseguem usar |
-| `npm run typecheck` | Checagem de tipos estrita em todos os pacotes |
-| `npm run format` | Formata o código (Prettier) |
-| `npm run db:reset` | Recria o banco do service desk com os dados de exemplo |
+| `npm run dev` | Service desk + app in development mode |
+| `npm run build` and `npm start` | Production build of the app, and running both services |
+| `npm test` | Unit and integration tests (Vitest), with no network and no AI key |
+| `npm run test:e2e` | End-to-end browser tests (Playwright). The first time: `npx playwright install chromium` |
+| `npm run evals` | Evals of the agent's decisions against the real Gemini and Groq (uses the keys in `.env`), with a score |
+| `npm run agent:smoke` | Talks to the real Gemini and Groq and shows every decision (manual inspection) |
+| `npm run agent:models` | Lists the models your `.env` keys can use |
+| `npm run typecheck` | Strict type checking in every package |
+| `npm run format` | Formats the code (Prettier) |
+| `npm run db:reset` | Recreates the service desk database with the sample data and empties the app database |
 
-## Publicar
+## Tickets from Google Forms
 
-O `render.yaml` descreve a publicação no Render (um serviço web roda os dois processos) e os dois bancos ficam no Turso (libSQL).
+Besides the chat, an employee can open a ticket through a Google form. A script (Apps Script) sends the response to this app's API, which decides the priority by rule, with no AI. The number, the reason and the deadline go back to the spreadsheet, and the person gets a confirmation email.
 
-**Bancos criados antes da versão com o nome atual:** os e-mails de exemplo mudaram para `@example.com`, então o login só funciona depois de recriar o banco do service desk. No banco local, rode `npm run db:reset`. No Turso, rode o mesmo comando apontando para o banco remoto, logo depois de publicar a versão nova. **Isso apaga todos os chamados desse banco** e recria os dados de exemplo:
+![Demo: the Google Forms response lands in the spreadsheet, becomes a critical ticket with a number and a deadline, and triggers a confirmation email](docs/demo-google-forms.gif)
+
+Recorded on the deployed app, with sample data and shortened waits, before the project was translated: the form and the spreadsheet in it are still in Portuguese. Setup, permissions and decisions: [integrations/google-workspace](integrations/google-workspace/README.md).
+
+## Deploying
+
+`render.yaml` describes the deployment on Render (one web service runs both processes), and both databases live on Turso (libSQL).
+
+**Databases created before the English version:** the sample data and the internal values (status, priority, category) changed, so both databases must be recreated right after the new version is deployed. Locally, run `npm run db:reset`. On Turso, run the same command pointing to the remote databases. **It deletes every ticket and conversation** and recreates the sample data:
 
 ```powershell
-# Windows (PowerShell), na raiz do projeto
-$env:SERVICE_DESK_DATABASE_URL = "libsql://SEU-BANCO.turso.io"
-$env:SERVICE_DESK_DATABASE_AUTH_TOKEN = "SEU-TOKEN"
+# Windows (PowerShell), in the project root
+$env:SERVICE_DESK_DATABASE_URL = "libsql://SERVICE-DESK-DATABASE.turso.io"
+$env:SERVICE_DESK_DATABASE_AUTH_TOKEN = "SERVICE-DESK-TOKEN"
+$env:APP_DATABASE_URL = "libsql://APP-DATABASE.turso.io"
+$env:APP_DATABASE_AUTH_TOKEN = "APP-TOKEN"
 npm run db:reset
 ```
 
-Feche esse terminal ao terminar, para os próximos comandos voltarem a usar o banco local.
+The output shows which database was reset (the Turso address or "local file"). Close that terminal when you are done, so the next commands use the local databases again.
 
-## Arquitetura
+## Architecture
 
 ```
 apps/
-  web/                  Next.js: login, chat do funcionário, console do analista, rotas /api.
-    src/server/         Tudo que roda só no servidor:
-      conversations/      estado e mensagens das conversas (banco do app)
-      console/            fila e ações do analista
-      agent/              quem responde: agent Mastra (llm/), plano B e modo básico (regras)
-      drafts/             rascunhos de chamado aguardando confirmação
-      auth/ · limits/     sessões · limites de uso
-    evals/              casos com resultado esperado para as decisões do agent
+  web/                  Next.js: login, employee chat, analyst console, /api routes.
+    src/server/         Everything that runs only on the server:
+      conversations/      conversation state and messages (app database)
+      console/            analyst queue and actions
+      agent/              who replies: Mastra agent (llm/), fallback and basic mode (rules)
+      drafts/             ticket drafts waiting for confirmation
+      integrations/       routes called by Google Apps Script
+      auth/ · limits/     sessions · usage limits
+    evals/              cases with an expected result for the agent's decisions
 packages/
-  domain/               Regras puras e testadas: prazos em horas úteis, prioridade,
-                        duplicidade, reabertura e a máquina de estados da conversa.
-  service-desk-client/  Cliente HTTP tipado: timeout, retry com backoff, idempotência.
+  domain/               Pure, tested rules: deadlines in business hours, priority,
+                        duplicates, reopening and the conversation state machine.
+  service-desk-client/  Typed HTTP client: timeout, retry with backoff, idempotency.
 services/
-  service-desk/         "Sistema legado" simulado (Hono + SQLite), separado do agent.
-e2e/                    Testes no navegador (Playwright).
+  service-desk/         Simulated "legacy system" (Hono + SQLite), separate from the agent.
+integrations/
+  google-workspace/     Google Forms → ticket (Apps Script).
+e2e/                    Browser tests (Playwright).
 ```
 
 ```
-Navegador ──▶ apps/web (Next.js) ──▶ ConversationService ──▶ AgentResponder ──▶ cliente ──▶ service desk
-  (chat e console)         │                │                (IA ou modo básico)
-                           │                └── ConsoleService (fila, assumir, responder…)
-                           └── banco do app (sessões, conversas, mensagens, rascunhos)
+Browser ──▶ apps/web (Next.js) ──▶ ConversationService ──▶ AgentResponder ──▶ client ──▶ service desk
+  (chat and console)       │                │                (AI or basic mode)
+                           │                └── ConsoleService (queue, take, reply…)
+                           └── app database (sessions, conversations, messages, drafts)
 ```
 
-Princípio: **o LLM entende a conversa; o código decide as regras.** Prazo, prioridade, privacidade, duplicidade e estados da conversa são código determinístico e testado. Isso deixa as decisões explicáveis, consistentes e baratas.
+Principle: **the LLM understands the conversation; the code decides the rules.** Deadlines, priority, privacy, duplicates and conversation states are deterministic, tested code. That makes the decisions explainable, consistent and cheap.
 
-### Estados da conversa
+### Conversation states
 
 ```
-agent ──transferir──▶ aguardando atendente ──assumir──▶ com analista
+agent ──transfer──▶ waiting for an analyst ──take──▶ with an analyst
   ▲                         │                              │
-  └──────── devolver ───────┴────────── devolver ──────────┘
-qualquer estado aberto ──encerrar──▶ encerrada
+  └─────── hand back ───────┴───────── hand back ──────────┘
+any open state ──close──▶ closed
 ```
 
-- Enquanto a conversa está **aguardando** ou **com um analista**, o agent não responde. As mensagens do funcionário ficam registradas para o atendimento.
-- Só o analista que assumiu pode responder, devolver ou encerrar. Dois analistas não assumem a mesma conversa: as mudanças de estado usam **controle de concorrência otimista** (`version`), e o segundo recebe "Outro analista já assumiu esta conversa".
-- **Limite de 30 mensagens com o assistente** por sessão (as que gastam IA). Mensagens para o analista não contam: com a equipe, o contador fica pausado na tela ("12/30 com o assistente · pausado enquanto um analista atende") e volta a contar se a conversa voltar ao assistente. Ninguém precisa recomeçar a conversa no meio de um atendimento. Ao chegar a 30, o chat avisa; a mensagem seguinte vai para um analista (motivo "limite de mensagens da sessão"), sem travar. "Nova conversa" zera o contador.
-- Ao voltar outro dia, o funcionário continua a conversa que estava aberta. Se o analista encerrar com o chat aberto, o funcionário vê o aviso e o botão para começar outra.
+- While the conversation is **waiting** or **with an analyst**, the agent does not reply. The employee's messages are saved for the support team.
+- Only the analyst who took the conversation can reply, hand it back or close it. Two analysts cannot take the same conversation: state changes use **optimistic concurrency control** (`version`), and the second one is told that another analyst already took it.
+- **Limit of 30 messages with the assistant** per session (the ones that spend AI). Messages to the analyst do not count: with the team, the counter is paused on screen ("12/30 with the assistant · paused while an analyst helps you") and resumes if the conversation goes back to the assistant. Nobody has to start over in the middle of a support conversation. At 30, the chat warns; the next message goes to an analyst (reason "session message limit"), without blocking. "New conversation" resets the counter.
+- Coming back another day, the employee continues the conversation that was open. If the analyst closes it while the chat is open, the employee sees the notice and the button to start another one.
 
-## Como o agent decide o que fazer
+## How the agent decides what to do
 
-O agent é um `Agent` do **Mastra** com 7 ferramentas. O modelo escolhe quais usar; as ferramentas aplicam as regras do Anexo A em código:
+The agent is a **Mastra** `Agent` with 7 tools. The model chooses which ones to use; the tools apply the Appendix A rules in code:
 
-| Ferramenta | O que faz | Regra aplicada no código |
+| Tool | What it does | Rule applied in code |
 |---|---|---|
-| `consultar_chamados` / `consultar_chamado` | Chamados do funcionário, com prazo | Privacidade: o id vem da sessão; chamado alheio = "não encontrado" |
-| `buscar_central_ajuda` | Artigos relevantes | — |
-| `preparar_rascunho_chamado` | Monta o **rascunho** de um chamado novo | Prioridade e prazo calculados pelo código a partir de fatos (impacto, impede o trabalho, alternativa, compromisso hoje); **recusa duplicado** de chamado aberto e sugere reabrir resolvido ≤ 7 dias |
-| `preparar_atualizacao_chamado` | Rascunho para complementar ou reabrir | Só complementa aberto; só reabre resolvido há até 7 dias |
-| `transferir_para_analista` | Transfere com resumo do caso | Grupo N2 para crítico/vencido, N1 para o resto |
-| `responder` | Resposta final + registro da decisão | Cards montados só com dados que as ferramentas devolveram |
+| `list_tickets` / `get_ticket` | The employee's tickets, with the deadline | Privacy: the id comes from the session; someone else's ticket = "not found" |
+| `search_help_center` | Relevant articles | — |
+| `draft_ticket` | Builds the **draft** of a new ticket | Priority and deadline calculated by code from facts (impact, blocks work, workaround, commitment today); **refuses a duplicate** of an open ticket and suggests reopening one resolved ≤ 7 days ago |
+| `draft_ticket_update` | Draft to add information or reopen | Only adds to an open ticket; only reopens one resolved up to 7 days ago |
+| `transfer_to_analyst` | Transfers with a summary of the case | N2 for critical/overdue, N1 for the rest |
+| `reply` | Final reply + decision record | Cards built only with data the tools returned |
 
-Fluxo de uma mensagem:
+Flow of a message:
 
 ```
-mensagem ─▶ atalhos sem IA? ──sim──▶ regras (pedido de analista, "sim, pode abrir", seleção de chamado)
-                 │não
+message ─▶ shortcut without AI? ──yes──▶ rules (asking for an analyst, "yes, open it", choosing a ticket)
+                 │no
                  ▼
-         Gemini ──falhou──▶ Groq ──falhou──▶ modo básico (regras)
+         Gemini ──failed──▶ Groq ──failed──▶ basic mode (rules)
                  │
                  ▼
-   ferramentas (regras do Anexo A) ─▶ responder ─▶ regras pós-resposta ─▶ chat
+   tools (Appendix A rules) ─▶ reply ─▶ post-reply rules ─▶ chat
 ```
 
-**O agent nunca cria nem altera um chamado.** Ele só monta rascunhos; quem grava no service desk é o código, quando o funcionário clica em **Confirmar** (ou responde "sim, pode abrir"), usando o número do rascunho como chave de idempotência: clique duplo ou retry após queda nunca duplica.
+**The agent never creates or changes a ticket.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it"), using the draft number as the idempotency key: a double click or a retry after an outage never duplicates it.
 
-Regras aplicadas depois da resposta, mesmo que o modelo esqueça:
+Rules applied after the reply, even if the model forgets:
 
-- chamado mostrado com **prazo vencido** → oferece "Falar com um analista";
-- **confiança abaixo de 35%** sem outra ação → transfere para um analista (motivo "agent sem segurança");
-- chamado **crítico** confirmado → transfere direto para o N2.
+- a ticket shown as **overdue** → offers "Talk to an analyst";
+- **confidence below 35%** with no other action → transfers to an analyst (reason "agent not confident enough");
+- a confirmed **critical** ticket → transfers straight to N2.
 
-### Visibilidade das decisões
+### Visibility of the decisions
 
-Toda resposta do agent guarda um registro (`trace`): o que entendeu, a intenção, as ações executadas (com detalhes), as **ferramentas chamadas, na ordem**, o grau de segurança, o motivo, quem respondeu, o tempo e os tokens. No chat, as ações aparecem acima da resposta e o link **"por quê?"** abre o registro completo. No console, o botão **Decisões** abre o registro de todas as respostas da conversa de uma vez. Falhas, trocas de provedor e tentativas extras do sistema legado também aparecem ali.
+Every agent reply keeps a record (`trace`): what it understood, the intent, the actions taken (with details), the **tools called, in order**, the confidence, the reason, who answered, the time and the tokens. In the chat, the actions show up above the reply and the **"why?"** link opens the full record. In the console, the **Decisions** button opens the record of every reply in the conversation at once. Failures, provider switches and extra attempts at the legacy system show up there too.
 
-### Plano B e modo básico
+### Fallback and basic mode
 
-`LLM_PROVIDER` e `LLM_FALLBACK_PROVIDER` no `.env` definem a ordem (padrão: Gemini → Groq). Se um provedor falha (cota, fora do ar, chave inválida, tempo esgotado, resposta malformada), o próximo assume e a troca aparece no "por quê?". Sem nenhuma chave, ou com os dois fora do ar, responde o **modo básico**: regras que consultam chamados, mostram prazos, buscam na central de ajuda, complementam chamados e transferem para um analista. Ele não abre chamados (sem IA, não dá para classificar com segurança).
+`LLM_PROVIDER` and `LLM_FALLBACK_PROVIDER` in `.env` set the order (default: Gemini → Groq). If a provider fails (quota, outage, invalid key, timeout, malformed response), the next one takes over and the switch shows up under "why?". With no key at all, or with both down, **basic mode** answers: rules that look up tickets, show deadlines, search the help center, add information to tickets and transfer to an analyst. It does not open tickets (without AI, they cannot be classified safely).
 
-O failover só vale se a falha for detectada. Por isso, **uma resposta sem decisão registrada nunca chega ao funcionário**: se o modelo escreve texto em vez de chamar `responder` e não dá para ler a decisão nesse texto, o turno é descartado (inclusive o rascunho que ele tenha montado). Erro de formato (essa resposta sem decisão, ou uma chamada a uma ferramenta que não existe, que o Groq recusa com 400) ganha **uma nova tentativa no mesmo provedor**, porque costuma ser sorteio; se repetir, o próximo da cadeia responde. Cota, queda e tempo esgotado vão direto para o próximo. Alguns modelos (o gpt-oss no Groq, por exemplo) às vezes escrevem a decisão como JSON ou como "chave: valor" no texto; o código lê os dois formatos e valida com o mesmo schema da ferramenta.
+Failover only works if the failure is detected. That is why **a reply without a recorded decision never reaches the employee**: if the model writes text instead of calling `reply` and the decision cannot be read from that text, the turn is discarded (including any draft it built). A format error (that reply without a decision, or a call to a tool that does not exist, which Groq refuses with a 400) gets **one new attempt at the same provider**, because it is usually down to chance; if it happens again, the next in line answers. Quota, outage and timeout go straight to the next one. Some models (gpt-oss on Groq, for example) sometimes write the decision as JSON or as "key: value" in the text; the code reads both formats and validates them with the same schema as the tool.
 
-### Escolha do modelo
+### Choice of model
 
-- **Gemini Flash-Lite (Google) como principal:** as IAs do Google se integram bem com outros serviços e têm plano gratuito; para um desafio, não há motivo para um plano pago. Também é bom em chamada de ferramentas e rápido (1 a 4 s por resposta nos testes).
-- **Groq (`openai/gpt-oss-120b`) como reserva:** também gratuito, muito rápido e de outro fornecedor, então uma queda ou cota esgotada no Google não derruba o atendimento. Nos testes ele foi menos confiável na chamada de ferramentas; é um plano B de melhor esforço, protegido pela validação descrita acima.
-- Os dois são trocáveis no `.env` sem mexer no código (`npm run agent:models` mostra o que a sua chave enxerga).
+- **Gemini Flash-Lite (Google) as the main one:** Google's models integrate well with other services and have a free plan; for a challenge, there is no reason for a paid plan. It is also good at tool calling and fast (1 to 4 s per reply in the tests).
+- **Groq (`openai/gpt-oss-120b`) as the backup:** also free, very fast and from another vendor, so an outage or a used-up quota at Google does not take support down. In the tests it was less reliable at tool calling; it is a best-effort fallback, protected by the validation described above.
+- Both can be swapped in `.env` without touching the code (`npm run agent:models` shows what your key can see).
 
-### Custo por conversa
+### Cost per conversation
 
-- **Atalhos sem IA** para o que é inequívoco: pedir analista, confirmar/cancelar rascunho, escolher um chamado da lista e complementar no formato "INC-123: texto".
-- **Contexto curto:** instruções enxutas (as regras estão no código), as últimas 14 mensagens e respostas de ferramentas compactas.
-- **Limites:** até 8 passos por resposta, temperatura baixa, teto de tokens e tempo máximo por resposta.
-- **Tokens registrados** em cada resposta (no "por quê?" e nos evals), para acompanhar o custo.
+- **Shortcuts without AI** for what is unambiguous: asking for an analyst, confirming/cancelling a draft, choosing a ticket from the list and adding information in the "INC-123: text" format.
+- **Short context:** lean instructions (the rules are in the code), the last 14 messages and compact tool responses.
+- **Limits:** up to 8 steps per reply, low temperature, a token cap and a maximum time per reply.
+- **Tokens recorded** on every reply (under "why?" and in the evals), to keep track of the cost.
 
-### Limites de uso
+### Usage limits
 
-Para uma versão publicada não esgotar a cota gratuita de IA, há dois limites, ambos no `.env` (0 desliga):
+So that a published version does not use up the free AI quota, there are two limits, both in `.env` (0 turns them off):
 
-- **`CHAT_RATE_LIMIT_PER_MINUTE` (padrão 10):** mensagens por minuto por funcionário **para o assistente**. Funciona como um balde de fichas: cabem 10 seguidas e uma ficha volta a cada 6 s, então quem passa espera no máximo alguns segundos ("Aguarde 6 segundos", HTTP 429 com `Retry-After`), não um minuto. Na conversa com analista (ou aguardando um), que não gasta IA, **não há limite por minuto**: o funcionário escreve no ritmo dele.
-- **`AI_DAILY_CALL_LIMIT` (padrão 300):** respostas com IA por dia no app todo, contadas no banco (sobrevivem a reinícios; o dia vira no fuso de São Paulo). Quando acaba, **o chat não bloqueia**: passa para o modo básico e o "por quê?" mostra que a cota foi atingida. Atalhos por regras não gastam cota.
+- **`CHAT_RATE_LIMIT_PER_MINUTE` (default 10):** messages per minute per employee **to the assistant**. It works as a token bucket: 10 in a row fit and one token comes back every 6 s, so whoever goes over waits a few seconds at most ("Wait 6 seconds", HTTP 429 with `Retry-After`), not a minute. In the conversation with an analyst (or while waiting for one), which spends no AI, **there is no per-minute limit**: the employee writes at their own pace.
+- **`AI_DAILY_CALL_LIMIT` (default 300):** AI replies per day in the whole app, counted in the database (they survive restarts; the day changes in São Paulo time). When it runs out, **the chat does not block**: it switches to basic mode and "why?" shows that the quota was reached. Rule-based shortcuts do not use the quota.
 
-## Console do analista (Telas 4 e 5)
+## Analyst console (Screens 4 and 5)
 
-- **Fila** com os filtros **Todas**, **Para você** (aguardando o grupo do analista, N1 ou N2), **Com o agent** e **Minhas**. Cada conversa mostra o status ("Transferida", "Agent pediu ajuda · confiança 41%", "Com você", "Resolvida pelo agent"…), o resumo do agent e o prazo para responder (1 h no crítico, 2 h úteis no resto), que fica vermelho quando atrasa. Críticos vêm primeiro, depois o prazo mais curto.
-- **Conversa** completa, com o **resumo da transferência** fixo no topo (motivo, grupo, confiança, chamado relacionado) e cada resposta do agent com o seu registro de decisão. Os cards de rascunho aparecem como o funcionário vê, sem os botões dele.
-- **Ações:** **Assumir** (o agent pausa e o funcionário é avisado), **responder**, **Devolver ao agent** e **Encerrar**. Só quem assumiu responde; para os outros analistas, a conversa aparece como "Com Rafael Lima", sem ações.
-- **Painel lateral** com o funcionário e os chamados dele no service desk (abertos primeiro, com prazo), destacando o chamado da transferência.
-- **Atualização automática:** a fila a cada 5 s, a conversa aberta a cada 3 s e os chamados a cada 30 s. O título da aba mostra quantas conversas esperam o grupo do analista.
-- Funciona no celular: fila e conversa em telas separadas, painel de chamados por cima.
+- **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (1 h for critical, 2 business hours for the rest), which turns red when it is late. Critical ones come first, then the shortest deadline.
+- Full **conversation**, with the **handoff summary** pinned at the top (reason, group, confidence, related ticket) and each agent reply with its decision record. Draft cards look the way the employee sees them, without their buttons.
+- **Actions:** **Take** (the agent pauses and the employee is told), **reply**, **Hand back to agent** and **Close**. Only whoever took it can reply; for the other analysts, the conversation shows as "With Rafael Lima", with no actions.
+- **Side panel** with the employee and their tickets in the service desk (open first, with the deadline), highlighting the ticket behind the handoff.
+- **Automatic updates:** the queue every 5 s, the open conversation every 3 s and the tickets every 30 s. The tab title shows how many conversations are waiting for the analyst's group.
+- Works on a phone: queue and conversation on separate screens, with the tickets panel on top.
 
-## Serviço de chamados (`services/service-desk`)
+## Ticket service (`services/service-desk`)
 
-| Método | Rota | Descrição |
+| Method | Route | Description |
 |---|---|---|
-| GET | `/tickets?status=open\|closed\|all` | Chamados do funcionário, com prazo calculado (o analista pode filtrar por `requesterId`) |
-| GET | `/tickets/similar?text=&category=` | Candidatos a duplicado (abertos) e a reabertura (resolvidos ≤ 7 dias) |
-| GET | `/tickets/:id` · `/tickets/:id/events` | Detalhe e histórico |
-| POST | `/tickets` | Abre chamado (recusa duplicado quase idêntico com `409 possible_duplicate`) |
-| POST | `/tickets/:id/comments` | Complementa um chamado aberto |
-| POST | `/tickets/:id/reopen` | Reabre (só até 7 dias após a resolução) |
-| POST | `/tickets/:id/transfer` | Encaminha para N1/N2 com resumo do caso |
-| POST | `/tickets/:id/status` | Muda status (só analista) |
-| GET | `/kb/search?q=` · `/kb/articles/:id` | Central de ajuda |
-| GET | `/employees/lookup?email=` · `/employees/:id` | Login e perfil |
+| GET | `/tickets?status=open\|closed\|all` | The employee's tickets, with the calculated deadline (an analyst can filter by `requesterId`) |
+| GET | `/tickets/similar?text=&category=` | Candidates for duplicate (open) and for reopening (resolved ≤ 7 days ago) |
+| GET | `/tickets/:id` · `/tickets/:id/events` | Detail and history |
+| POST | `/tickets` | Opens a ticket (refuses a nearly identical duplicate with `409 possible_duplicate`) |
+| POST | `/tickets/:id/comments` | Adds information to an open ticket |
+| POST | `/tickets/:id/reopen` | Reopens (only up to 7 days after it was resolved) |
+| POST | `/tickets/:id/transfer` | Forwards to N1/N2 with a summary of the case |
+| POST | `/tickets/:id/status` | Changes the status (analysts only) |
+| GET | `/kb/search?q=` · `/kb/articles/:id` | Help center |
+| GET | `/employees/lookup?email=` · `/employees/:id` | Login and profile |
 
-Cabeçalhos: `x-api-key` (chave do serviço), `x-actor-id` (funcionário da sessão), `x-actor-via: agent` (ação feita pelo Service-desk assist em nome dele) e `Idempotency-Key` (em POSTs).
+Headers: `x-api-key` (service key), `x-actor-id` (employee in the session), `x-actor-via: agent` (action taken by Service-desk assist on their behalf) and `Idempotency-Key` (on POSTs).
 
-## Decisões
+## Decisions
 
-- **Privacidade no servidor, não no prompt.** O id do funcionário vem da sessão, nunca do LLM. O service desk responde `404` (e não `403`) para chamado de outra pessoa, para não revelar que o número existe. As rotas do console exigem o perfil de analista.
-- **Sessões no banco.** O cookie é `httpOnly` e `SameSite=Lax`, e o banco guarda só o hash do token. Sem "manter conectado", a sessão termina ao fechar o navegador (e expira em 12 h). Rotas que mudam estado também conferem a origem da requisição (proteção contra CSRF).
-- **Legado instável de propósito.** Quedas simuladas de alguns segundos (`CHAOS_*` no `.env`). O cliente repete com backoff e usa `Idempotency-Key` nas escritas, então uma criação repetida depois de uma queda não duplica o chamado.
-- **Prazos em horas úteis** (seg–sex, 8h–18h, UTC-3); "crítica" corre 24 h por causa do plantão. O prazo recomeça a cada atualização do suporte e pausa quando o chamado aguarda o funcionário.
-- **Dois bancos SQLite (libSQL)**, um por serviço, como seria com um sistema legado de verdade. SQLite é um banco embutido: o banco é um arquivo, aberto pela própria aplicação, sem servidor para instalar. Cada serviço cria o arquivo e as tabelas ao subir (`CREATE TABLE IF NOT EXISTS`, idempotente) e o service desk insere os dados de exemplo se estiver vazio. Em produção, o mesmo cliente fala com um libSQL remoto (Turso), só trocando a URL.
-- **Fail fast de configuração.** Variáveis são validadas com zod na inicialização; em produção, o app se recusa a rodar com a chave de desenvolvimento.
+- **Privacy on the server, not in the prompt.** The employee's id comes from the session, never from the LLM. The service desk answers `404` (not `403`) for someone else's ticket, so it does not reveal that the number exists. The console routes require the analyst role.
+- **Sessions in the database.** The cookie is `httpOnly` and `SameSite=Lax`, and the database stores only the token's hash. Without "keep me signed in", the session ends when the browser closes (and expires in 12 h). Routes that change state also check the origin of the request (CSRF protection).
+- **Unstable legacy system on purpose.** Simulated outages of a few seconds (`CHAOS_*` in `.env`). The client retries with backoff and uses `Idempotency-Key` on writes, so a creation repeated after an outage does not duplicate the ticket.
+- **Deadlines in business hours** (Mon–Fri, 8:00 to 18:00, UTC-3); "critical" runs 24 hours because of the on-call team. The deadline restarts on every update from support and pauses when the ticket is waiting for the employee.
+- **Two SQLite databases (libSQL)**, one per service, as it would be with a real legacy system. SQLite is an embedded database: the database is a file, opened by the application itself, with no server to install. Each service creates the file and the tables on startup (`CREATE TABLE IF NOT EXISTS`, idempotent) and the service desk inserts the sample data if it is empty. In production, the same client talks to a remote libSQL (Turso), just by changing the URL.
+- **Fail-fast configuration.** Variables are validated with zod on startup; in production, the app refuses to run with the development key.
 
-## Qualidade
+## Quality
 
-### Como garanti a qualidade das decisões do agent
+### How I ensured the quality of the agent's decisions
 
-Em três camadas, da mais barata para a mais cara:
+In three layers, from the cheapest to the most expensive:
 
-1. **Regras em código, testadas.** O que pode ser calculado não depende do modelo: prioridade, prazo, duplicidade, reabertura, privacidade, confirmação e transferência obrigatória. Se o modelo errar, a regra corrige ou recusa.
-2. **Testes do agent com um modelo roteirizado** (`apps/web/test/agent.test.ts`). O Mastra, as ferramentas e o service desk são os reais; só o "cérebro" é simulado. Cobrem o que o código faz com cada decisão possível do modelo, inclusive as ruins: resposta sem decisão, JSON no texto, erro do provedor no meio do turno.
-3. **Evals contra a IA real** (`npm run evals`). Dez conversas com resultado esperado, tiradas do PRD e do Anexo A. Exemplos: "VPN no Windows 11" tem que passar pela central de ajuda antes do rascunho e gerar rascunho de prioridade alta, nunca um chamado direto; "notebook lento" tem que encontrar o INC-20311 e não tentar abrir outro; "vale-refeição" tem que dar fora de escopo e indicar o RH; o INC-20330 (de outro funcionário) não pode aparecer. Os critérios olham o comportamento (ferramentas chamadas, rascunho, transferência, cards), não o texto, que muda a cada execução. O script dá uma nota por provedor, mostra o que falhou e quanto custou (tempo e tokens), e grava o detalhe em `apps/web/evals/results/`. Quando o provedor recusa por limite por minuto (no plano gratuito do Gemini, 15 requisições), o caso espera a janela e é repetido, porque isso não é erro do agent. Um teste garante que os critérios aprovam o comportamento certo e reprovam o errado.
+1. **Rules in code, tested.** What can be calculated does not depend on the model: priority, deadline, duplicates, reopening, privacy, confirmation and mandatory handoff. If the model gets it wrong, the rule corrects or refuses it.
+2. **Agent tests with a scripted model** (`apps/web/test/agent.test.ts`). Mastra, the tools and the service desk are the real ones; only the "brain" is simulated. They cover what the code does with every possible decision of the model, including the bad ones: a reply without a decision, JSON in the text, a provider error in the middle of the turn.
+3. **Evals against the real AI** (`npm run evals`). Ten conversations with an expected result, taken from the PRD and Appendix A. Examples: "VPN on Windows 11" must go through the help center before the draft and produce a high-priority draft, never a ticket straight away; "slow laptop" must find INC-20311 and not try to open another one; "meal vouchers" must be out of scope and point to HR; INC-20330 (another employee's) must not show up. The criteria look at the behavior (tools called, draft, handoff, cards), not at the text, which changes on every run. The script gives a score per provider, shows what failed and how much it cost (time and tokens), and writes the details to `apps/web/evals/results/`. When the provider refuses because of the per-minute limit (15 requests on Gemini's free plan), the case waits for the window and is repeated, because that is not the agent's mistake. A test makes sure the criteria approve the right behavior and fail the wrong one.
 
-### Resultado dos evals (28/10/2026)
+### Eval results (2026-10-28)
 
-| Provedor | Nota | Casos perfeitos | Tempo e tokens por resposta | O que falhou |
+Measured with the previous version, in Portuguese. The cases and the instructions have since been translated, so run `npm run evals` again before relying on these numbers.
+
+| Provider | Score | Perfect cases | Time and tokens per reply | What failed |
 |---|---|---|---|---|
-| Gemini (`gemini-flash-lite-latest`), principal | **44/44 (100%)** | 10/10 | 3,0 s · 6,2 mil tokens | — |
-| Groq (`openai/gpt-oss-120b`), plano B | 30/44 (68%) | 7/10 | 26 s · 5,2 mil tokens | 2 casos com chamada de ferramenta malformada mesmo após a nova tentativa e 1 tempo esgotado. Nos 7 em que respondeu, decidiu certo. |
-| Groq (`qwen/qwen3.8-27b`), testado como alternativa | 14/44 (32%) | 3/10 | 18 s · 3,4 mil tokens | 8 respostas com erro. Pior que o gpt-oss: mantive o gpt-oss como plano B. |
+| Gemini (`gemini-flash-lite-latest`), main | **44/44 (100%)** | 10/10 | 3.0 s · 6.2k tokens | — |
+| Groq (`openai/gpt-oss-120b`), fallback | 30/44 (68%) | 7/10 | 26 s · 5.2k tokens | 2 cases with a malformed tool call even after the new attempt, and 1 timeout. In the 7 it answered, it decided correctly. |
+| Groq (`qwen/qwen3.8-27b`), tested as an alternative | 14/44 (32%) | 3/10 | 18 s · 3.4k tokens | 8 replies with errors. Worse than gpt-oss: I kept gpt-oss as the fallback. |
 
-Na primeira rodada o Gemini fez 91%: os evals mostraram que ele não consultava os chamados ao receber um problema (deixava passar o INC-20311 aberto). Uma linha nas instruções corrigiu, e a rodada seguinte confirmou. É para isso que os evals existem. No app, quando o Groq falha, o modo básico responde; ele é um plano B de melhor esforço.
+In the first round Gemini scored 91%: the evals showed that it did not check the tickets when it was told about a problem (it missed the open INC-20311). One line in the instructions fixed it, and the next round confirmed it. That is what evals are for. In the app, when Groq fails, basic mode answers; it is a best-effort fallback.
 
-### Testes
+### Tests
 
-| O quê | Como |
+| What | How |
 |---|---|
-| Regras do Anexo A | Testes unitários com relógio fixo (`packages/domain/test`) |
-| Service desk | Testes da API real com banco temporário: privacidade, duplicidade, idempotência, reabertura, quedas |
-| Conversas e console | Estados, limite de mensagens, transferência, assumir/responder/devolver/encerrar, concorrência entre analistas, fila (rótulos, filtros, ordem) |
-| Limites de uso | Janela por minuto, cota diária com virada de dia e reinício, troca para o modo básico |
-| Modo básico | Respostas contra o service desk real (sem rede), inclusive com o sistema fora do ar |
-| Agent com IA | Modelo **simulado** com roteiro: fluxo da Tela 2, duplicidade, privacidade, baixa confiança, caso crítico, confirmação por texto, Gemini → Groq → modo básico, resposta sem decisão descartada |
-| Evals | `npm run evals`: 10 casos com nota, contra o Gemini e o Groq |
-| Navegador | `npm run test:e2e` (Playwright, build de produção): login e perfis, chat, "por quê?", privacidade, recarregar sem perder a conversa, transferência com duas pessoas ao mesmo tempo (funcionária e analista), dois analistas disputando a conversa, conversa com analista sem limite por minuto e com o contador pausado, celular sem rolagem horizontal |
+| Appendix A rules | Unit tests with a fixed clock (`packages/domain/test`) |
+| Service desk | Tests of the real API with a temporary database: privacy, duplicates, idempotency, reopening, outages |
+| Conversations and console | States, message limit, handoff, take/reply/hand back/close, concurrency between analysts, queue (labels, filters, order) |
+| Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
+| Basic mode | Replies against the real service desk (no network), including with the system down |
+| AI agent | **Simulated** model with a script: Screen 2 flow, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
+| Google Workspace | The Apps Script code runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
+| Evals | `npm run evals`: 10 scored cases, against Gemini and Groq |
+| Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
-Os testes de ponta a ponta rodam sem IA (modo básico), em portas próprias (3100 e 4110) e com bancos temporários, para darem o mesmo resultado em qualquer máquina. As decisões da IA ficam com os testes do agent e os evals.
+The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
 ## Trade-offs
 
-- **Polling em vez de WebSocket/SSE.** O chat busca novidades a cada 3 s com analista na conversa e a cada 8 s com o agent; o console, a cada 3 a 5 s. É simples, funciona em qualquer hospedagem (inclusive serverless) e basta para o volume do desafio.
-- **Streaming das ações, não do texto.** As ações do agent aparecem em tempo real; o texto final chega inteiro, porque vem da ferramenta `responder`, que também carrega a decisão. Isso evita um passo extra de IA só para registrar a decisão.
-- **Descartar a resposta sem decisão** deixa o plano B mais conservador: às vezes o Groq tinha uma resposta razoável em texto livre e o funcionário recebe o modo básico. Preferi previsibilidade e o "por quê?" sempre preenchido.
-- **Histórico no nosso banco, não na memória do Mastra.** Uma única fonte de verdade para o chat, o console e o agent, com controle do que vai para o modelo.
-- **Busca e duplicidade por sobreposição de termos**, não embeddings. Para 9 artigos resolve, é instantânea e não custa nada; paráfrases muito diferentes podem escapar (o agent também consulta os chamados abertos antes de abrir).
-- **Feriados não entram no cálculo de horas úteis.** Seria uma tabela de feriados no calendário.
-- **Senha não é verificada** (pedido do desafio). O login confere só se o e-mail existe no diretório.
-- **Limite por minuto em memória.** Basta para um processo; com várias instâncias, iria para o Redis. A cota diária já fica no banco.
-- **Console sem atribuição automática.** O analista escolhe na fila; não há distribuição por carga nem fila por habilidade.
-- **Evals com critérios de comportamento, não de texto.** Não medem tom nem clareza da mensagem; isso exigiria avaliação humana ou um LLM avaliador.
-
+- **Polling instead of WebSocket/SSE.** The chat looks for news every 3 s with an analyst in the conversation and every 8 s with the agent; the console, every 3 to 5 s. It is simple, works on any hosting (including serverless) and is enough for the volume of the challenge.
+- **Streaming the actions, not the text.** The agent's actions show up in real time; the final text arrives whole, because it comes from the `reply` tool, which also carries the decision. That avoids an extra AI step just to record the decision.
+- **Discarding a reply without a decision** makes the fallback more conservative: sometimes Groq had a reasonable answer in free text and the employee gets basic mode. I preferred predictability and a "why?" that is always filled in.
+- **History in our database, not in Mastra's memory.** A single source of truth for the chat, the console and the agent, with control over what goes to the model.
+- **Search and duplicates by term overlap**, not embeddings. For 9 articles it does the job, is instant and costs nothing; very different paraphrases can slip through (the agent also checks the open tickets before opening one).
+- **Holidays are not part of the business-hours calculation.** It would take a table of holidays in the calendar.
+- **The password is not checked** (the challenge asked for it). The login only checks whether the email exists in the directory.
+- **Per-minute limit in memory.** Enough for one process; with several instances, it would go to Redis. The daily quota is already in the database.
+- **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.
+- **Evals with criteria for behavior, not text.** They do not measure the tone or clarity of the message; that would take human evaluation or an LLM judge.

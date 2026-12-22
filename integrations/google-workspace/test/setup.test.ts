@@ -2,10 +2,10 @@ import { expect, it } from 'vitest';
 import { loadGs, plain } from './load-gs';
 
 /**
- * CreateForm.gs roda num projeto separado e por isso repete os textos de Mapping.gs. Este teste
- * garante que as duas cópias continuam iguais: se uma mudar, toda resposta seria recusada.
+ * CreateForm.gs runs in a separate project and therefore repeats the texts of Mapping.gs. This test
+ * makes sure the two copies stay equal: if only one changed, every response would be rejected.
  */
-it('o formulário criado tem exatamente as perguntas e opções que o Mapping.gs entende', () => {
+it('the created form has exactly the questions and options Mapping.gs understands', () => {
   const questions: Record<string, string[] | null> = {};
   const item = () => {
     let title = '';
@@ -18,7 +18,7 @@ it('o formulário criado tem exatamente as perguntas e opções que o Mapping.gs
     };
     return chain;
   };
-  // Qualquer método não listado (setDescription, setCollectEmail…) devolve o próprio objeto.
+  // Any method not listed (setDescription, setCollectEmail…) returns the object itself.
   const chainable = (own: object): object =>
     new Proxy(own, { get: (target, name) => Reflect.get(target, name) ?? (() => chainable(own)) });
   const form = {
@@ -26,8 +26,8 @@ it('o formulário criado tem exatamente as perguntas e opções que o Mapping.gs
     addListItem: item,
     addTextItem: item,
     addParagraphTextItem: item,
-    getEditUrl: () => 'editar',
-    getPublishedUrl: () => 'responder',
+    getEditUrl: () => 'edit',
+    getPublishedUrl: () => 'answer',
   };
   const { createSupportForm } = loadGs<{ createSupportForm(): void }>(['setup/CreateForm.gs'], ['createSupportForm'], {
     console: { log: () => {} },

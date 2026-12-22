@@ -3,7 +3,7 @@ import type { Client } from '@libsql/client';
 import type { Employee, EmployeeRole, SupportGroup } from '@sda/domain';
 import { nullableText, text } from '../db/rows';
 
-/** Quem está logado. Cópia dos dados do diretório no momento do login. */
+/** Who is signed in. A copy of the directory data at login time. */
 export interface SessionUser {
   readonly employeeId: string;
   readonly name: string;
@@ -16,7 +16,7 @@ export interface SessionUser {
 export const SESSION_TTL_MS = 12 * 60 * 60_000;
 export const REMEMBER_TTL_MS = 30 * 24 * 60 * 60_000;
 
-/** O banco guarda só o hash do token: um vazamento do banco não dá acesso às sessões. */
+/** The database only stores the token hash: a database leak does not give access to the sessions. */
 const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 export class SessionRepository {

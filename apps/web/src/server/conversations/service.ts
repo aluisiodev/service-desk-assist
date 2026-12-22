@@ -37,7 +37,7 @@ export type ConversationErrorCode =
   | 'service_desk_unavailable'
   | TransitionErrorCode;
 
-/** Erro de regra da conversa, com status HTTP para as rotas. */
+/** Conversation rule error, with an HTTP status for the routes. */
 export class ConversationError extends Error {
   constructor(
     readonly code: ConversationErrorCode,
@@ -58,60 +58,61 @@ export interface ConversationServiceDeps {
   readonly log?: (message: string, extra?: unknown) => void;
 }
 
-/** Eventos de progresso de uma mensagem (para o streaming na rota). */
+/** Progress events of a message (for streaming in the route). */
 export type SendEvent = { readonly type: 'message'; readonly message: ChatMessage } | Parameters<AgentEmitter>[0];
 
 const AGENT_NAME = 'Service-desk assist';
-const RULES_ENGINE = 'regras do service desk (sem IA)';
+const RULES_ENGINE = 'service desk rules (no AI)';
 const HISTORY_LIMIT = 16;
 
 /**
- * Respostas curtas e inequívocas a um rascunho pendente ("sim, pode abrir", "cancela").
- * Só frases compostas por estas palavras contam; qualquer outra coisa vai para a IA.
+ * Short, unambiguous replies to a pending draft ("yes, go ahead", "cancel").
+ * Only sentences made of these words count; anything else goes to the AI.
  */
 const AFFIRM_START = new Set([
-  'sim',
-  's',
-  'confirmo',
-  'confirmar',
-  'confirmado',
-  'pode',
+  'yes',
+  'y',
+  'yep',
+  'yeah',
+  'sure',
   'ok',
   'okay',
-  'isso',
-  'correto',
-  'perfeito',
-  'manda',
-  'segue',
-  'claro',
-  'beleza',
-  'certo',
-  'exato',
+  'confirm',
+  'confirmed',
+  'correct',
+  'perfect',
+  'right',
+  'great',
+  'exactly',
+  'go',
+  'please',
 ]);
 const AFFIRM_WORDS = new Set([
   ...AFFIRM_START,
-  'abrir',
-  'abre',
-  'criar',
-  'cria',
-  'seguir',
-  'mandar',
-  'registrar',
-  'enviar',
-  'mesmo',
-  'esta',
-  'tudo',
-  'por',
-  'favor',
-  'obrigado',
-  'obrigada',
-  'pfv',
-  'pf',
-  'ai',
-  'la',
-  'chamado',
+  'open',
+  'create',
+  'send',
+  'submit',
+  'do',
+  'it',
+  'that',
+  'thats',
+  's',
+  'is',
+  'the',
+  'ticket',
+  'ahead',
+  'all',
+  'good',
+  'looks',
+  'you',
+  'can',
+  'thanks',
+  'thank',
+  'for',
+  'me',
 ]);
-const CANCEL_START = new Set(['cancela', 'cancelar', 'cancele', 'desisti', 'esquece', 'deixa']);
+const CANCEL_START = new Set(['cancel', 'nevermind', 'never', 'forget', 'discard', 'drop']);
 
 function shortReply(normalized: string, start: Set<string>, words: Set<string>): boolean {
   const parts = normalized.split(' ').filter(Boolean);
@@ -121,21 +122,25 @@ function shortReply(normalized: string, start: Set<string>, words: Set<string>):
 }
 const isAffirmative = (n: string) => shortReply(n, AFFIRM_START, AFFIRM_WORDS);
 const isCancel = (n: string) =>
-  shortReply(n, CANCEL_START, new Set(['o', 'rascunho', 'pra', 'la', 'nao', 'precisa', 'por', 'favor', 'isso']));
+  shortReply(
+    n,
+    CANCEL_START,
+    new Set(['it', 'the', 'draft', 'that', 'this', 'mind', 'about', 'please', 'ticket', 'thanks']),
+  );
 
 const TZ = 'America/Sao_Paulo';
 const hhmm = (d: Date): string =>
-  new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(d);
+  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(d);
 const day = (d: Date): string =>
-  new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: TZ }).format(d);
-/** "13:43" se for hoje; "28/10, 08:40" se for outro dia. */
+  new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: TZ }).format(d);
+/** "13:43" if it is today; "28 Oct, 08:40" if it is another day. */
 const whenRelativeTo = (d: Date, now: Date): string => (day(d) === day(now) ? hhmm(d) : `${day(d)}, ${hhmm(d)}`);
 
 /**
- * Orquestra o chat: guarda mensagens, respeita o estado da conversa (o agent fica mudo
- * quando está com um analista), aplica o limite de mensagens, executa transferências e
- * transforma rascunhos confirmados em chamados. Não sabe se quem responde é a IA ou
- * o modo básico.
+ * Orchestrates the chat: stores messages, respects the conversation state (the agent stays
+ * silent while an analyst has it), applies the message limit, performs handoffs and turns
+ * confirmed drafts into tickets. It does not know whether the AI or basic mode is the
+ * one replying.
  */
 export class ConversationService {
   private readonly repo: ConversationRepository;
@@ -151,7 +156,7 @@ export class ConversationService {
     this.serviceDesk = deps.serviceDesk;
     this.drafts = deps.drafts;
     this.clock = deps.clock ?? (() => new Date());
-    this.log = deps.log ?? ((m, e) => console.warn(`[conversas] ${m}`, e ?? ''));
+    this.log = deps.log ?? ((m, e) => console.warn(`[conversations] ${m}`, e ?? ''));
   }
 
   toView(c: Conversation): ConversationView {
@@ -166,9 +171,9 @@ export class ConversationService {
     };
   }
 
-  // ─── Funcionário ───────────────────────────────────────────────────────────
+  // ─── Employee ──────────────────────────────────────────────────────────────
 
-  /** Conversa em aberto do funcionário; cria uma se não houver ("continuar de onde parei"). */
+  /** The employee's open conversation; creates one if there is none ("pick up where I left off"). */
   async getOrStart(user: SessionUser): Promise<Conversation> {
     const active = await this.repo.findActiveByEmployee(user.employeeId);
     if (active) return active;
@@ -179,9 +184,9 @@ export class ConversationService {
   }
 
   /**
-   * Conversa atual do funcionário. Com `conversationId` (o chat aberto no navegador),
-   * devolve essa conversa mesmo que tenha sido encerrada, para ele ver o aviso de
-   * encerramento em vez de a tela trocar sozinha para uma conversa vazia.
+   * The employee's current conversation. With `conversationId` (the chat open in the browser),
+   * returns that conversation even if it was closed, so they see the closing notice instead of
+   * the screen switching to an empty conversation by itself.
    */
   async snapshotFor(user: SessionUser, afterSeq = 0, conversationId?: string): Promise<ChatSnapshot> {
     const requested = conversationId ? await this.repo.findById(conversationId) : null;
@@ -193,17 +198,17 @@ export class ConversationService {
     };
   }
 
-  /** Encerra a conversa atual (se houver) e começa outra, zerando o limite de mensagens. */
+  /** Closes the current conversation (if any) and starts another, resetting the message limit. */
   async startNew(user: SessionUser): Promise<ChatSnapshot> {
     const active = await this.repo.findActiveByEmployee(user.employeeId);
-    if (active) await this.applyAction(active, { type: 'close', by: 'employee' }, 'Conversa encerrada por você.');
+    if (active) await this.applyAction(active, { type: 'close', by: 'employee' }, 'You closed this conversation.');
     return this.snapshotFor(user);
   }
 
   /**
-   * Recebe uma mensagem do funcionário. Se a conversa está com o agent, gera a resposta
-   * (emitindo o progresso); se está com (ou aguardando) um analista, só guarda a mensagem.
-   * Devolve as mensagens novas ou alteradas, na ordem.
+   * Receives a message from the employee. If the conversation is with the agent, generates the
+   * reply (emitting progress); if it is with (or waiting for) an analyst, only stores the message.
+   * Returns the new or changed messages, in order.
    */
   async sendEmployeeMessage(
     user: SessionUser,
@@ -212,7 +217,7 @@ export class ConversationService {
   ): Promise<ChatActionResult> {
     let conversation = await this.getOrStart(user);
     if (!employeeCanSend(conversation.status).ok) {
-      throw new ConversationError('closed', 'Esta conversa foi encerrada.', 409);
+      throw new ConversationError('closed', 'This conversation has been closed.', 409);
     }
     const route = nextRoute(conversation.status, conversation.employeeMessageCount);
 
@@ -231,18 +236,18 @@ export class ConversationService {
     out.push(employeeMessage);
     onEvent?.({ type: 'message', message: employeeMessage });
 
-    // Acabou o limite com o assistente: em vez de travar o chat, um analista continua.
+    // The assistant limit is used up: instead of blocking the chat, an analyst continues.
     if (route === 'limit_handoff') {
       out.push(
         await this.appendSystem(
           conversation.id,
-          `Você usou as ${MAX_EMPLOYEE_MESSAGES_PER_SESSION} mensagens com o assistente nesta sessão. Chamei um analista para continuar com você.`,
+          `You have used all ${MAX_EMPLOYEE_MESSAGES_PER_SESSION} assistant messages in this session. I called an analyst to continue with you.`,
         ),
       );
       const result = await this.handoff(conversation, {
         reason: 'message_limit',
         group: 'N1',
-        summary: `${user.name} chegou ao limite de ${MAX_EMPLOYEE_MESSAGES_PER_SESSION} mensagens com o assistente nesta sessão. Última mensagem: "${text}"`,
+        summary: `${user.name} reached the limit of ${MAX_EMPLOYEE_MESSAGES_PER_SESSION} assistant messages in this session. Last message: "${text}"`,
       });
       out.push(...result.messages);
       return { conversation: this.toView(await this.mustFind(conversation.id)), messages: out };
@@ -253,7 +258,7 @@ export class ConversationService {
       const normalized = normalizeText(text);
 
       if (pending && isAffirmative(normalized)) {
-        // Confirmação por texto ("sim, pode abrir"): sem IA, a regra é inequívoca.
+        // Confirmation by text ("yes, go ahead"): no AI, the rule is unambiguous.
         out.push(...(await this.settleDraft(user, conversation, pending, 'confirm')));
       } else if (pending && isCancel(normalized)) {
         out.push(...(await this.settleDraft(user, conversation, pending, 'cancel')));
@@ -285,7 +290,7 @@ export class ConversationService {
     }
 
     conversation = await this.mustFind(conversation.id);
-    // Avisa uma vez, quando a última mensagem com o assistente acabou de ser usada.
+    // Warns once, when the last assistant message has just been used.
     if (
       route === 'agent' &&
       conversation.status === 'agent' &&
@@ -294,24 +299,24 @@ export class ConversationService {
       out.push(
         await this.appendSystem(
           conversation.id,
-          `Você usou as ${MAX_EMPLOYEE_MESSAGES_PER_SESSION} mensagens com o assistente desta sessão. A próxima mensagem vai para um analista (ou comece uma nova conversa).`,
+          `You have used all ${MAX_EMPLOYEE_MESSAGES_PER_SESSION} assistant messages in this session. Your next message goes to an analyst (or start a new conversation).`,
         ),
       );
     }
     return { conversation: this.toView(conversation), messages: out };
   }
 
-  /** Botão "Confirmar" do card de rascunho. */
+  /** "Confirm" button of the draft card. */
   async confirmDraft(user: SessionUser, draftId: string): Promise<ChatActionResult> {
     return this.draftAction(user, draftId, 'confirm');
   }
 
-  /** Botão "Cancelar" do card de rascunho. */
+  /** "Cancel" button of the draft card. */
   async cancelDraft(user: SessionUser, draftId: string): Promise<ChatActionResult> {
     return this.draftAction(user, draftId, 'cancel');
   }
 
-  /** Transfere para um analista: muda o estado, avisa na conversa e transfere o chamado relacionado. */
+  /** Hands off to an analyst: changes the state, posts a notice and transfers the related ticket. */
   async handoff(
     conversation: Conversation,
     request: HandoffRequest,
@@ -341,8 +346,8 @@ export class ConversationService {
             `handoff-${conversation.id}-${request.ticketId}`,
           );
       } catch (err) {
-        // A conversa já está na fila; o chamado pode ser transferido pelo analista depois.
-        this.log(`não foi possível transferir o chamado ${request.ticketId}`, err);
+        // The conversation is already in the queue; the analyst can transfer the ticket later.
+        this.log(`could not transfer ticket ${request.ticketId}`, err);
       }
     }
 
@@ -354,7 +359,7 @@ export class ConversationService {
           role: 'system',
           authorId: null,
           authorName: null,
-          text: `Transferida para Suporte ${request.group} · ${hhmm(now)}. Um analista fala com você em até ${handoffTargetLabel(request.reason)} (até ${whenRelativeTo(due, now)}).`,
+          text: `Transferred to ${request.group} support · ${hhmm(now)}. An analyst will talk to you within ${handoffTargetLabel(request.reason)} (by ${whenRelativeTo(due, now)}).`,
         },
         now,
       ),
@@ -362,14 +367,14 @@ export class ConversationService {
     return { conversation: updated, messages };
   }
 
-  // ─── Analista ──────────────────────────────────────────────────────────────
+  // ─── Analyst ───────────────────────────────────────────────────────────────
 
   async assume(analyst: SessionUser, conversationId: string): Promise<Conversation> {
     const c = await this.mustFind(conversationId);
     return this.applyAction(
       c,
       { type: 'assume', analystId: analyst.employeeId },
-      `${analyst.name} assumiu · agent pausado · ${hhmm(this.clock())}`,
+      `${analyst.name} took over · agent paused · ${hhmm(this.clock())}`,
       { assignedAnalystName: analyst.name },
     );
   }
@@ -379,7 +384,7 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'return_to_agent', analystId: analyst.employeeId },
-      `${analyst.name} devolveu a conversa ao Service-desk assist · ${hhmm(this.clock())}`,
+      `${analyst.name} handed the conversation back to Service-desk assist · ${hhmm(this.clock())}`,
       { assignedAnalystName: null },
     );
   }
@@ -389,8 +394,8 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'close', by: 'analyst', analystId: analyst.employeeId },
-      `Atendimento encerrado por ${analyst.name} · ${hhmm(this.clock())}`,
-      // Quem encerrou fica registrado, mesmo sem ter assumido (ex.: conversa com o agent).
+      `Conversation closed by ${analyst.name} · ${hhmm(this.clock())}`,
+      // Whoever closed it is recorded, even without having taken it (e.g. conversation with the agent).
       { assignedAnalystName: c.assignedAnalystName ?? analyst.name },
     );
   }
@@ -398,7 +403,7 @@ export class ConversationService {
   async sendAnalystMessage(analyst: SessionUser, conversationId: string, text: string): Promise<ChatMessage> {
     const c = await this.mustFind(conversationId);
     if (!analystCanWrite(c, analyst.employeeId)) {
-      throw new ConversationError('not_assigned', 'Assuma o atendimento para responder.', 409);
+      throw new ConversationError('not_assigned', 'Take the conversation to reply.', 409);
     }
     return this.repo.appendMessage(
       c.id,
@@ -407,7 +412,7 @@ export class ConversationService {
     );
   }
 
-  // ─── Rascunhos ─────────────────────────────────────────────────────────────
+  // ─── Drafts ────────────────────────────────────────────────────────────────
 
   private async draftAction(
     user: SessionUser,
@@ -415,20 +420,21 @@ export class ConversationService {
     action: 'confirm' | 'cancel',
   ): Promise<ChatActionResult> {
     const draft = await this.drafts.drafts.findById(draftId);
-    // Rascunho de outra pessoa: "não encontrado", como no service desk.
+    // Someone else's draft: "not found", as in the service desk.
     if (!draft || draft.employeeId !== user.employeeId) {
-      throw new ConversationError('not_found', 'Rascunho não encontrado.', 404);
+      throw new ConversationError('not_found', 'Draft not found.', 404);
     }
     const conversation = await this.mustFind(draft.conversationId);
-    if (conversation.status === 'closed') throw new ConversationError('closed', 'Esta conversa foi encerrada.', 409);
+    if (conversation.status === 'closed')
+      throw new ConversationError('closed', 'This conversation has been closed.', 409);
     const messages = await this.settleDraft(user, conversation, draft, action);
     return { conversation: this.toView(await this.mustFind(conversation.id)), messages };
   }
 
   /**
-   * Confirma ou cancela um rascunho. Na confirmação, o código (não a IA) grava no
-   * service desk, com o número do rascunho como chave de idempotência: um clique
-   * duplo ou um retry após queda nunca cria dois chamados.
+   * Confirms or cancels a draft. On confirmation, the code (not the AI) writes to the
+   * service desk, using the draft number as the idempotency key: a double click or a
+   * retry after an outage never creates two tickets.
    */
   private async settleDraft(
     user: SessionUser,
@@ -438,32 +444,32 @@ export class ConversationService {
   ): Promise<ChatMessage[]> {
     const now = this.clock();
     if (draft.view.status !== 'pending') {
-      throw new ConversationError('draft_not_pending', 'Este rascunho não está mais aguardando confirmação.', 409);
+      throw new ConversationError('draft_not_pending', 'This draft is no longer waiting for confirmation.', 409);
     }
     const out: ChatMessage[] = [];
 
     if (action === 'cancel') {
       if (!(await this.drafts.drafts.settle(draft.view.id, 'cancelled', null, now))) {
-        throw new ConversationError('draft_not_pending', 'Este rascunho não está mais aguardando confirmação.', 409);
+        throw new ConversationError('draft_not_pending', 'This draft is no longer waiting for confirmation.', 409);
       }
       const card = await this.drafts.refreshBlock(this.drafts.withStatus(draft, 'cancelled', null));
       if (card) out.push(card);
       out.push(
         await this.appendAgent(
           conversation.id,
-          'Tudo bem, cancelei o rascunho. Se precisar, é só me contar o que está acontecendo.',
+          'All right, I canceled the draft. If you need anything, just tell me what is going on.',
           [],
-          this.rulesTrace('cancelar_rascunho', `O funcionário cancelou o rascunho ${draft.view.id}.`, [
-            { label: `cancelou o rascunho ${draft.view.id}` },
+          this.rulesTrace('cancel_draft', `The employee canceled draft ${draft.view.id}.`, [
+            { label: `canceled draft ${draft.view.id}` },
           ]),
         ),
       );
       return out;
     }
 
-    // Trava o rascunho antes de chamar o service desk (evita confirmação dupla).
+    // Locks the draft before calling the service desk (avoids a double confirmation).
     if (!(await this.drafts.drafts.settle(draft.view.id, 'confirmed', null, now))) {
-      throw new ConversationError('draft_not_pending', 'Este rascunho já foi confirmado.', 409);
+      throw new ConversationError('draft_not_pending', 'This draft has already been confirmed.', 409);
     }
     const sd = this.serviceDesk.forActor(user.employeeId);
     let ticket: TicketView;
@@ -480,7 +486,7 @@ export class ConversationService {
             priorityReason: d.priorityReason,
             impact: d.impact,
             source: 'agent',
-            // A duplicidade já foi verificada ao montar o rascunho.
+            // Duplicates were already checked when the draft was prepared.
             confirmedNotDuplicate: true,
           },
           draft.view.id,
@@ -495,7 +501,7 @@ export class ConversationService {
       if (err instanceof ServiceDeskError && err.kind === 'unavailable') {
         throw new ConversationError(
           'service_desk_unavailable',
-          'O sistema de chamados está fora do ar agora. Seu rascunho continua salvo: tente confirmar de novo em instantes.',
+          'The ticket system is down right now. Your draft is still saved: try confirming it again shortly.',
           503,
         );
       }
@@ -509,33 +515,33 @@ export class ConversationService {
     const card = await this.drafts.refreshBlock(this.drafts.withStatus(draft, 'confirmed', ticket.id));
     if (card) out.push(card);
 
-    const due = ticket.sla.dueAt ? ` Um analista responde até ${whenRelativeTo(new Date(ticket.sla.dueAt), now)}.` : '';
+    const due = ticket.sla.dueAt ? ` An analyst will reply by ${whenRelativeTo(new Date(ticket.sla.dueAt), now)}.` : '';
     const text =
       draft.view.kind === 'create'
-        ? `Pronto: abri o ${ticket.id} com prioridade ${PRIORITY_LABELS[ticket.priority].toLowerCase()}.${due}`
+        ? `Done: I opened ${ticket.id} with ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority.${due}`
         : draft.view.kind === 'comment'
-          ? `Pronto, adicionei a informação ao ${ticket.id}. O analista vê isso no histórico do chamado.`
-          : `Pronto, reabri o ${ticket.id}.${due}`;
-    const verb = draft.view.kind === 'create' ? 'criou' : draft.view.kind === 'comment' ? 'atualizou' : 'reabriu';
+          ? `Done, I added the information to ${ticket.id}. The analyst will see it in the ticket history.`
+          : `Done, I reopened ${ticket.id}.${due}`;
+    const verb = draft.view.kind === 'create' ? 'created' : draft.view.kind === 'comment' ? 'updated' : 'reopened';
     out.push(
       await this.appendAgent(
         conversation.id,
         text,
         [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }],
-        this.rulesTrace('confirmar_rascunho', `O funcionário confirmou o rascunho ${draft.view.id}.`, [
-          { label: `${verb} o ${ticket.id}`, detail: `Rascunho ${draft.view.id} confirmado.` },
+        this.rulesTrace('confirm_draft', `The employee confirmed draft ${draft.view.id}.`, [
+          { label: `${verb} ${ticket.id}`, detail: `Draft ${draft.view.id} confirmed.` },
         ]),
       ),
     );
 
-    // Anexo A: caso crítico vai direto para um analista.
-    if (draft.view.kind === 'create' && ticket.priority === 'critica') {
+    // Appendix A: a critical case goes straight to an analyst.
+    if (draft.view.kind === 'create' && ticket.priority === 'critical') {
       const result = await this.handoff(await this.mustFind(conversation.id), {
         reason: 'critical',
         group: 'N2',
         ticketId: ticket.id,
         confidence: 1,
-        summary: `Chamado crítico ${ticket.id}: ${ticket.title}. ${ticket.description}`,
+        summary: `Critical ticket ${ticket.id}: ${ticket.title}. ${ticket.description}`,
       });
       out.push(...result.messages);
     }
@@ -548,12 +554,13 @@ export class ConversationService {
       intent,
       understood,
       confidence: 1,
-      reasoning: 'Ação explícita do funcionário: o código grava no service desk só depois da confirmação (Anexo A).',
+      reasoning:
+        'Explicit action by the employee: the code only writes to the service desk after confirmation (Appendix A).',
       steps,
     };
   }
 
-  // ─── Internos ──────────────────────────────────────────────────────────────
+  // ─── Internals ─────────────────────────────────────────────────────────────
 
   private appendAgent(conversationId: string, text: string, blocks: readonly MessageBlock[], trace: AgentTrace) {
     return this.repo.appendMessage(
@@ -573,11 +580,11 @@ export class ConversationService {
 
   private async mustFind(id: string): Promise<Conversation> {
     const c = await this.repo.findById(id);
-    if (!c) throw new ConversationError('not_found', 'Conversa não encontrada.', 404);
+    if (!c) throw new ConversationError('not_found', 'Conversation not found.', 404);
     return c;
   }
 
-  /** Valida a ação na máquina de estados e grava com controle de concorrência. */
+  /** Validates the action in the state machine and saves it with concurrency control. */
   private async applyAction(
     c: Conversation,
     action: ConversationAction,
@@ -597,7 +604,11 @@ export class ConversationService {
     };
     const updated = await this.repo.update(c, changes, now);
     if (!updated) {
-      throw new ConversationError('conflict', 'A conversa mudou enquanto você agia. Atualize e tente de novo.', 409);
+      throw new ConversationError(
+        'conflict',
+        'The conversation changed while you were acting. Refresh and try again.',
+        409,
+      );
     }
     if (systemNote) {
       await this.repo.appendMessage(c.id, { role: 'system', authorId: null, authorName: null, text: systemNote }, now);
@@ -605,28 +616,28 @@ export class ConversationService {
     return updated;
   }
 
-  /** O responder nunca derruba o chat: uma falha vira uma resposta honesta com opção de analista. */
+  /** The responder never takes the chat down: a failure becomes an honest reply with the analyst option. */
   private async safeRespond(ctx: Parameters<AgentResponder['respond']>[0], emit?: AgentEmitter) {
     const started = Date.now();
     try {
       return await this.responder.respond(ctx, emit);
     } catch (err) {
-      this.log('falha ao gerar resposta', err);
+      this.log('failed to generate a reply', err);
       const trace: AgentTrace = {
         engine: this.responder.name,
-        intent: 'erro',
+        intent: 'error',
         confidence: 0,
-        reasoning: 'Falha inesperada ao gerar a resposta; nada foi alterado.',
+        reasoning: 'Unexpected failure while generating the reply; nothing was changed.',
         steps: [
-          { label: 'falhou ao responder', detail: err instanceof Error ? err.message : String(err), status: 'error' },
+          { label: 'failed to reply', detail: err instanceof Error ? err.message : String(err), status: 'error' },
         ],
         durationMs: Date.now() - started,
       };
       return {
         messages: [
           {
-            text: 'Tive um problema para responder agora. Pode tentar de novo? Se preferir, chamo um analista.',
-            blocks: [{ type: 'quick_replies' as const, options: [{ label: 'Falar com um analista' }] }],
+            text: 'I had a problem replying just now. Can you try again? If you prefer, I can call an analyst.',
+            blocks: [{ type: 'quick_replies' as const, options: [{ label: 'Talk to an analyst' }] }],
             trace,
           },
         ],

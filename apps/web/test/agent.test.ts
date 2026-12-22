@@ -10,15 +10,14 @@ import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '
 import { scriptedModel, type ScriptStep } from './scripted-model';
 
 /**
- * Testes do agent com IA usando um modelo simulado (roteiro de chamadas de ferramenta).
- * O Mastra, as ferramentas, as regras e o service desk são os reais; só o "cérebro" é
- * roteirizado. Assim testamos o que é responsabilidade do código: o que acontece com
- * cada decisão do modelo.
+ * AI agent tests using a simulated model (a script of tool calls). Mastra, the tools, the
+ * rules and the service desk are the real ones; only the "brain" is scripted. That way we
+ * test what is the code's responsibility: what happens with each decision of the model.
  */
 
 const answer = (over: Record<string, unknown> = {}) => ({
-  name: 'responder',
-  args: { mensagem: 'ok', intencao: 'teste', entendimento: 'teste', confianca: 0.9, motivo: 'teste', ...over },
+  name: 'reply',
+  args: { message: 'ok', intent: 'test', understanding: 'test', confidence: 0.9, reason: 'test', ...over },
 });
 
 async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) {
@@ -29,8 +28,8 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) 
   const primary = scriptedModel(scripts.primary);
   const backup = scriptedModel(scripts.backup ?? []);
   const basic = new BasicResponder(sd.access);
-  const chain: AgentResponder[] = [new LlmResponder({ name: 'IA principal', model: primary.model, deps })];
-  if (scripts.backup) chain.push(new LlmResponder({ name: 'IA reserva', model: backup.model, deps }));
+  const chain: AgentResponder[] = [new LlmResponder({ name: 'main AI', model: primary.model, deps })];
+  if (scripts.backup) chain.push(new LlmResponder({ name: 'backup AI', model: backup.model, deps }));
   chain.push(basic);
   const responder = new RoutedResponder(basic, new FallbackResponder(chain, () => {}));
   const service = new ConversationService({
@@ -49,101 +48,101 @@ const block = <T extends MessageBlock['type']>(m: ChatMessage, type: T) =>
   m.blocks.find((b): b is Extract<MessageBlock, { type: T }> => b.type === type);
 const labels = (m: ChatMessage) => m.trace?.steps.map((s) => s.label) ?? [];
 
-describe('agent com IA (Tela 2: abertura de chamado)', () => {
-  it('consulta, pergunta quem é afetado, monta o rascunho com prioridade do código e só cria após confirmar', async () => {
+describe('AI agent (Screen 2: opening a ticket)', () => {
+  it('checks, asks who is affected, prepares the draft with the priority from the code and only creates after confirmation', async () => {
     const { service, sd } = await setup({
       primary: [
         {
           tools: [
-            { name: 'consultar_chamados', args: {} },
-            { name: 'buscar_central_ajuda', args: { consulta: 'vpn erro 809' } },
+            { name: 'list_tickets', args: {} },
+            { name: 'search_help_center', args: { query: 'vpn error 809' } },
           ],
         },
         {
           tools: [
             answer({
-              mensagem:
-                'Não há chamado sobre VPN, e o artigo do erro 809 vale só para Windows 10. Vou abrir um chamado.',
-              intencao: 'abrir_chamado',
-              pergunta: 'Quem está sendo afetado?',
-              opcoes: ['Só eu', 'Minha equipe', 'Toda a empresa', 'Não sei'],
+              message:
+                'There is no ticket about the VPN, and the error 809 article only applies to Windows 10. I will open a ticket.',
+              intent: 'open_ticket',
+              question: 'Who is affected?',
+              options: ['Only me', 'My team', 'The whole company', 'Not sure'],
             }),
           ],
         },
         {
           tools: [
             {
-              name: 'preparar_rascunho_chamado',
+              name: 'draft_ticket',
               args: {
-                tipo: 'INC',
-                categoria: 'rede_vpn',
-                titulo: 'VPN não conecta no notebook — erro 809',
-                descricao:
-                  'Desde ontem o notebook (Windows 11) não conecta na VPN e mostra o erro 809. Precisa para reunião às 14h.',
-                afetados: 'individual',
-                impede_trabalho: true,
-                tem_alternativa: false,
-                compromisso_hoje: true,
+                type: 'INC',
+                category: 'network_vpn',
+                title: "VPN won't connect on my laptop — error 809",
+                description:
+                  'Since yesterday the laptop (Windows 11) has not connected to the VPN and shows error 809. Needed for a 14:00 meeting.',
+                impact: 'individual',
+                blocks_work: true,
+                has_workaround: false,
+                same_day_commitment: true,
               },
             },
           ],
         },
-        { tools: [answer({ mensagem: 'Coloquei prioridade alta por causa da reunião. Confira antes de eu criar:' })] },
+        { tools: [answer({ message: 'I set high priority because of the meeting. Review it before I create it:' })] },
       ],
     });
 
-    // 1º turno
+    // 1st turn
     const events: SendEvent[] = [];
     const first = await service.sendEmployeeMessage(
       ANA,
-      'Meu notebook não conecta na VPN desde ontem. Erro 809.',
+      "My laptop hasn't connected to the VPN since yesterday. Error 809.",
       (e) => events.push(e),
     );
     const r1 = agentReply(first.messages);
-    expect(labels(r1)).toEqual(['consultou seus chamados', 'buscou na central de ajuda']);
-    expect(block(r1, 'quick_replies')).toMatchObject({ question: 'Quem está sendo afetado?' });
-    expect(r1.trace).toMatchObject({ engine: 'IA principal', intent: 'abrir_chamado', confidence: 0.9 });
-    // Tempo real: a mensagem gravada e cada ação chegam antes do fim.
+    expect(labels(r1)).toEqual(['checked your tickets', 'searched the help center']);
+    expect(block(r1, 'quick_replies')).toMatchObject({ question: 'Who is affected?' });
+    expect(r1.trace).toMatchObject({ engine: 'main AI', intent: 'open_ticket', confidence: 0.9 });
+    // Real time: the stored message and each action arrive before the end.
     expect(events.map((e) => e.type)).toEqual(['message', 'step', 'step']);
 
-    // 2º turno
-    const second = await service.sendEmployeeMessage(ANA, 'Só eu. Tenho reunião com cliente às 14h.');
+    // 2nd turn
+    const second = await service.sendEmployeeMessage(ANA, 'Only me. I have a client meeting at 14:00.');
     const r2 = agentReply(second.messages);
-    expect(labels(r2)).toEqual(['classificou a prioridade', 'consultou o SLA', 'montou o rascunho']);
+    expect(labels(r2)).toEqual(['classified the priority', 'checked the SLA', 'prepared the draft']);
     const draft = block(r2, 'ticket_draft')!.draft;
     expect(draft).toMatchObject({ id: 'D-381', kind: 'create', status: 'pending' });
-    if (draft.kind !== 'create') throw new Error('esperado rascunho de criação');
-    expect(draft.data).toMatchObject({ priority: 'alta', dueAt: new Date('2026-10-27T14:00:00-03:00').toISOString() });
+    if (draft.kind !== 'create') throw new Error('expected a creation draft');
+    expect(draft.data).toMatchObject({ priority: 'high', dueAt: new Date('2026-10-27T14:00:00-03:00').toISOString() });
 
-    // Nada foi criado no service desk ainda.
+    // Nothing has been created in the service desk yet.
     expect((await sd.client.forActor('emp-ana').listTickets()).map((t) => t.id)).not.toContain('INC-20517');
 
-    // Confirmar: o código cria, com o número do rascunho como chave de idempotência.
+    // Confirm: the code creates it, using the draft number as the idempotency key.
     const confirmed = await service.confirmDraft(ANA, 'D-381');
     const card = confirmed.messages.find((m) => block(m, 'ticket_draft'));
     expect(block(card!, 'ticket_draft')!.draft).toMatchObject({ status: 'confirmed', ticketId: 'INC-20517' });
-    expect(agentReply(confirmed.messages).text).toMatch(/abri o INC-20517 com prioridade alta/);
+    expect(agentReply(confirmed.messages).text).toMatch(/opened INC-20517 with high priority/);
     expect((await sd.client.forActor('emp-ana').getTicket('INC-20517')).source).toBe('agent');
 
     await expect(service.confirmDraft(ANA, 'D-381')).rejects.toMatchObject({ code: 'draft_not_pending' });
   });
 
-  it('confirma por texto ("sim, pode abrir") sem chamar a IA', async () => {
+  it('confirms by text ("yes, go ahead") without calling the AI', async () => {
     const { service, primary } = await setup({
       primary: [
         {
           tools: [
             {
-              name: 'preparar_rascunho_chamado',
+              name: 'draft_ticket',
               args: {
-                tipo: 'REQ',
-                categoria: 'software',
-                titulo: 'Instalar Power BI Desktop',
-                descricao: 'Preciso do Power BI Desktop para os relatórios do fechamento.',
-                afetados: 'individual',
-                impede_trabalho: false,
-                tem_alternativa: true,
-                compromisso_hoje: false,
+                type: 'REQ',
+                category: 'software',
+                title: 'Install Power BI Desktop',
+                description: 'I need Power BI Desktop for the month-end closing reports.',
+                impact: 'individual',
+                blocks_work: false,
+                has_workaround: true,
+                same_day_commitment: false,
               },
             },
           ],
@@ -151,29 +150,29 @@ describe('agent com IA (Tela 2: abertura de chamado)', () => {
         { tools: [answer()] },
       ],
     });
-    await service.sendEmployeeMessage(ANA, 'Preciso do Power BI instalado');
+    await service.sendEmployeeMessage(ANA, 'I need Power BI installed');
     const before = primary.prompts.length;
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Sim, pode abrir');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'Yes, go ahead');
     expect(primary.prompts.length).toBe(before);
-    expect(agentReply(messages).text).toMatch(/abri o REQ-10461 com prioridade baixa/);
+    expect(agentReply(messages).text).toMatch(/opened REQ-10461 with low priority/);
   });
 
-  it('caso crítico: depois de confirmar, transfere direto para o N2', async () => {
+  it('critical case: after confirmation, hands off straight to N2', async () => {
     const { service } = await setup({
       primary: [
         {
           tools: [
             {
-              name: 'preparar_rascunho_chamado',
+              name: 'draft_ticket',
               args: {
-                tipo: 'INC',
-                categoria: 'email',
-                titulo: 'E-mail fora do ar para o Financeiro',
-                descricao: 'Ninguém do Financeiro consegue enviar ou receber e-mails desde as 9h.',
-                afetados: 'equipe',
-                impede_trabalho: true,
-                tem_alternativa: false,
-                compromisso_hoje: false,
+                type: 'INC',
+                category: 'email',
+                title: 'Email down for Finance',
+                description: 'Nobody in Finance has been able to send or receive emails since 9:00.',
+                impact: 'team',
+                blocks_work: true,
+                has_workaround: false,
+                same_day_commitment: false,
               },
             },
           ],
@@ -181,247 +180,258 @@ describe('agent com IA (Tela 2: abertura de chamado)', () => {
         { tools: [answer()] },
       ],
     });
-    await service.sendEmployeeMessage(ANA, 'O e-mail parou para todo o Financeiro');
+    await service.sendEmployeeMessage(ANA, 'Email stopped working for all of Finance');
     const { conversation, messages } = await service.confirmDraft(ANA, 'D-381');
     expect(conversation.status).toBe('waiting_analyst');
-    expect(messages.at(-1)?.text).toMatch(/Transferida para Suporte N2/);
+    expect(messages.at(-1)?.text).toMatch(/Transferred to N2 support/);
   });
 });
 
-describe('regras aplicadas pelo código', () => {
-  it('sem duplicidade: a ferramenta recusa o rascunho e o card do chamado vencido ganha a oferta de analista', async () => {
+describe('rules enforced by the code', () => {
+  it('no duplicates: the tool refuses the draft and the overdue ticket card gets the analyst offer', async () => {
     const { service } = await setup({
       primary: [
         {
           tools: [
             {
-              name: 'preparar_rascunho_chamado',
+              name: 'draft_ticket',
               args: {
-                tipo: 'INC',
-                categoria: 'hardware',
-                titulo: 'Notebook lento após atualização do Windows',
-                descricao: 'Lentidão geral no notebook desde a atualização do Windows.',
-                afetados: 'individual',
-                impede_trabalho: false,
-                tem_alternativa: true,
-                compromisso_hoje: false,
+                type: 'INC',
+                category: 'hardware',
+                title: 'Laptop slow after Windows update',
+                description: 'The laptop has been slow overall since the Windows update.',
+                impact: 'individual',
+                blocks_work: false,
+                has_workaround: true,
+                same_day_commitment: false,
               },
             },
           ],
         },
-        { tools: [answer({ mensagem: 'Você já tem um chamado sobre isso.', mostrar_chamados: ['INC-20311'] })] },
+        { tools: [answer({ message: 'You already have a ticket about this.', show_tickets: ['INC-20311'] })] },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Meu notebook continua lento');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'My laptop is still slow');
     const reply = agentReply(messages);
     expect(block(reply, 'ticket_draft')).toBeUndefined();
     expect(block(reply, 'ticket_card')!.ticket).toMatchObject({ id: 'INC-20311', overdue: true });
-    expect(block(reply, 'quick_replies')!.options.map((o) => o.label)).toContain('Falar com um analista');
-    expect(labels(reply)).toEqual(['encontrou um chamado parecido', 'ofereceu um analista']);
+    expect(block(reply, 'quick_replies')!.options.map((o) => o.label)).toContain('Talk to an analyst');
+    expect(labels(reply)).toEqual(['found a similar ticket', 'offered an analyst']);
   });
 
-  it('privacidade: o modelo não consegue mostrar o chamado de outra pessoa', async () => {
+  it("privacy: the model cannot show someone else's ticket", async () => {
     const { service } = await setup({
       primary: [
-        { tools: [{ name: 'consultar_chamado', args: { id: 'INC-20330' } }] },
-        { tools: [answer({ mostrar_chamados: ['INC-20330'] })] },
+        { tools: [{ name: 'get_ticket', args: { id: 'INC-20330' } }] },
+        { tools: [answer({ show_tickets: ['INC-20330'] })] },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o status do INC-20330?');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'What is the status of INC-20330?');
     const reply = agentReply(messages);
     expect(reply.blocks).toEqual([]);
-    expect(reply.trace?.steps[0]).toMatchObject({ label: 'procurou o INC-20330', status: 'error' });
+    expect(reply.trace?.steps[0]).toMatchObject({ label: 'looked for INC-20330', status: 'error' });
   });
 
-  it('sem segurança: transfere para um analista com o motivo registrado', async () => {
+  it('low confidence: hands off to an analyst with the reason recorded', async () => {
     const { service } = await setup({
       primary: [
-        { tools: [answer({ mensagem: 'Não entendi bem.', confianca: 0.2, entendimento: 'Algo sobre o ponto' })] },
+        {
+          tools: [
+            answer({
+              message: 'I did not quite understand.',
+              confidence: 0.2,
+              understanding: 'Something about the time clock',
+            }),
+          ],
+        },
       ],
     });
-    const { conversation, messages } = await service.sendEmployeeMessage(ANA, 'o negócio do sistema travou o lance');
+    const { conversation, messages } = await service.sendEmployeeMessage(ANA, 'the system thing got the stuff stuck');
     expect(conversation.status).toBe('waiting_analyst');
-    expect(agentReply(messages).text).toMatch(/chamei um analista/);
+    expect(agentReply(messages).text).toMatch(/called an analyst/);
     const stored = await service.getOrStart(ANA);
     expect(stored).toMatchObject({ handoffReason: 'low_confidence', handoffConfidence: 0.2 });
   });
 
-  it('pedido explícito de analista vai pelas regras, sem gastar IA', async () => {
+  it('an explicit request for an analyst goes through the rules, with no AI cost', async () => {
     const { service, primary } = await setup({ primary: [] });
-    const { conversation } = await service.sendEmployeeMessage(ANA, 'Quero falar com um analista');
+    const { conversation } = await service.sendEmployeeMessage(ANA, 'I want to talk to an analyst');
     expect(conversation.status).toBe('waiting_analyst');
     expect(primary.prompts).toHaveLength(0);
   });
 });
 
-describe('plano B', () => {
-  it('se a IA principal falha, a reserva responde e a troca fica registrada', async () => {
+describe('fallback', () => {
+  it('if the main AI fails, the backup replies and the switch is recorded', async () => {
     const { service } = await setup({
-      primary: [{ error: new Error('limite de uso') }],
-      backup: [{ tools: [answer({ mensagem: 'Respondido pela reserva.' })] }],
+      primary: [{ error: new Error('usage limit') }],
+      backup: [{ tools: [answer({ message: 'Answered by the backup.' })] }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Como configuro o e-mail no celular?');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'How do I set up email on my phone?');
     const reply = agentReply(messages);
-    expect(reply.text).toBe('Respondido pela reserva.');
-    expect(reply.trace?.engine).toBe('IA reserva');
+    expect(reply.text).toBe('Answered by the backup.');
+    expect(reply.trace?.engine).toBe('backup AI');
     expect(reply.trace?.steps[0]).toMatchObject({
-      label: 'IA principal indisponível, usei IA reserva',
+      label: 'main AI unavailable, used backup AI',
       status: 'error',
     });
   });
 
-  it('se as duas IAs falham, o modo básico responde', async () => {
+  it('if both AIs fail, basic mode replies', async () => {
     const { service } = await setup({
-      primary: [{ error: new Error('fora do ar') }],
-      backup: [{ error: new Error('fora do ar') }],
+      primary: [{ error: new Error('down') }],
+      backup: [{ error: new Error('down') }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o horário do service desk?');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'What are the service desk hours?');
     const reply = agentReply(messages);
-    expect(reply.trace?.engine).toBe('regras do service desk (sem IA)');
-    expect(block(reply, 'article')).toMatchObject({ id: 'kb-horario' });
+    expect(reply.trace?.engine).toBe('service desk rules (no AI)');
+    expect(block(reply, 'article')).toMatchObject({ id: 'kb-hours' });
     expect(labels(reply).slice(0, 2)).toEqual([
-      'IA principal indisponível, usei IA reserva',
-      'IA reserva indisponível, usei regras do service desk (sem IA)',
+      'main AI unavailable, used backup AI',
+      'backup AI unavailable, used service desk rules (no AI)',
     ]);
   });
 
-  it('se o modelo escreve a resposta como JSON no texto (gpt-oss no Groq), a decisão é recuperada', async () => {
+  it('if the model writes the answer as JSON in the text (gpt-oss on Groq), the decision is recovered', async () => {
     const json = JSON.stringify({
-      confianca: 0.99,
-      entendimento: 'Quer saber o status de um chamado sem informar o número.',
-      intencao: 'consultar_chamado',
-      mensagem: 'Você tem três chamados abertos. Qual deles quer consultar?',
-      mostrar_artigo: null,
-      mostrar_chamados: ['INC-20298', 'REQ-10442', 'INC-20311'],
-      motivo: 'Sem número, listo os chamados e peço para escolher.',
-      opcoes: null,
+      confidence: 0.99,
+      understanding: 'Wants to know the status of a ticket without giving the number.',
+      intent: 'check_ticket',
+      message: 'You have three open tickets. Which one do you want to check?',
+      show_article: null,
+      show_tickets: ['INC-20298', 'REQ-10442', 'INC-20311'],
+      reason: 'With no number, I list the tickets and ask them to choose.',
+      options: null,
     });
     const { service } = await setup({
-      primary: [{ tools: [{ name: 'consultar_chamados', args: {} }] }, { text: `Encontrei seus chamados. ${json}` }],
+      primary: [{ tools: [{ name: 'list_tickets', args: {} }] }, { text: `I found your tickets. ${json}` }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o status do meu chamado?');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'What is the status of my ticket?');
     const reply = agentReply(messages);
-    expect(reply.text).toBe('Você tem três chamados abertos. Qual deles quer consultar?');
-    expect(reply.trace).toMatchObject({ intent: 'consultar_chamado', confidence: 0.99 });
+    expect(reply.text).toBe('You have three open tickets. Which one do you want to check?');
+    expect(reply.trace).toMatchObject({ intent: 'check_ticket', confidence: 0.99 });
     expect(block(reply, 'ticket_list')!.tickets).toHaveLength(3);
-    expect(labels(reply)).toContain('leu a decisão escrita no texto');
+    expect(labels(reply)).toContain('read the decision written in the text');
   });
 
-  it('se o modelo escreve a decisão como "chave: valor" no texto (gpt-oss no Groq), ela também é recuperada', async () => {
-    // Formato real visto no Groq: prosa, depois os campos sem JSON.
+  it('if the model writes the decision as "key: value" in the text (gpt-oss on Groq), it is recovered too', async () => {
+    // Format seen on Groq: prose, then the fields without JSON.
     const text =
-      'Entendi que sua VPN está com o erro 809. confianca: 0.98 entendimento: "Problema de conexão VPN com erro 809" ' +
-      'intenção: "duvida" mensagem: "Reinstale o cliente de VPN pelo portal de softwares e reinicie o notebook." ' +
-      'mostrar_artigo: "kb-vpn-809" mostrar_chamados: null motivo: "Regra 2: buscar na central de ajuda antes de abrir chamado" ' +
-      'opções: null pergunta: null';
+      'I understood your VPN shows error 809. confidence: 0.98 understanding: "VPN connection problem with error 809" ' +
+      'Intent: "question" message: "Reinstall the VPN client from the software portal and restart the laptop." ' +
+      'show_article: "kb-vpn-809" show_tickets: null reason: "Rule 2: search the help center before opening a ticket" ' +
+      'options: null question: null';
     const { service } = await setup({
-      primary: [{ tools: [{ name: 'buscar_central_ajuda', args: { consulta: 'vpn erro 809' } }] }, { text }],
+      primary: [{ tools: [{ name: 'search_help_center', args: { query: 'vpn error 809' } }] }, { text }],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Minha VPN dá erro 809.');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'My VPN shows error 809.');
     const reply = agentReply(messages);
-    expect(reply.text).toBe('Reinstale o cliente de VPN pelo portal de softwares e reinicie o notebook.');
-    expect(reply.text).not.toMatch(/confian/);
-    expect(reply.trace).toMatchObject({ intent: 'duvida', confidence: 0.98, engine: 'IA principal' });
+    expect(reply.text).toBe('Reinstall the VPN client from the software portal and restart the laptop.');
+    expect(reply.text).not.toMatch(/confidence/);
+    expect(reply.trace).toMatchObject({ intent: 'question', confidence: 0.98, engine: 'main AI' });
     expect(block(reply, 'article')).toMatchObject({ id: 'kb-vpn-809' });
   });
 
-  it('texto sem decisão registrada nunca chega ao funcionário: a cadeia passa para o próximo', async () => {
-    const { service } = await setup({ primary: [{ text: 'Olá! Como posso ajudar?' }] });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Qual o horário do service desk?');
+  it('text with no recorded decision never reaches the employee: the chain moves on to the next one', async () => {
+    const { service } = await setup({ primary: [{ text: 'Hello! How can I help?' }] });
+    const { messages } = await service.sendEmployeeMessage(ANA, 'What are the service desk hours?');
     const reply = agentReply(messages);
-    expect(reply.text).not.toBe('Olá! Como posso ajudar?');
-    expect(reply.trace?.engine).toBe('regras do service desk (sem IA)');
+    expect(reply.text).not.toBe('Hello! How can I help?');
+    expect(reply.trace?.engine).toBe('service desk rules (no AI)');
     expect(reply.trace?.steps[0]).toMatchObject({
-      label: 'IA principal indisponível, usei regras do service desk (sem IA)',
-      detail: expect.stringMatching(/sem registrar a decisão/),
+      label: 'main AI unavailable, used service desk rules (no AI)',
+      detail: expect.stringMatching(/without recording the decision/),
       status: 'error',
     });
   });
 
-  it('chamada de ferramenta malformada (Groq 400): tenta de novo no mesmo provedor e registra', async () => {
+  it('malformed tool call (Groq 400): tries again on the same provider and records it', async () => {
     const malformed = Object.assign(
       new Error("Tool call validation failed: attempted to call tool 'json' which was not in request.tools"),
       { statusCode: 400 },
     );
     const { service } = await setup({
-      // Duas falhas seguidas: a primeira é repetida pelo próprio Mastra; a segunda derruba a tentativa.
+      // Two failures in a row: Mastra itself retries the first; the second ends the attempt.
       primary: [
         { error: malformed, once: true },
         { error: malformed, once: true },
-        { tools: [answer({ mensagem: 'Deu certo na segunda.' })] },
+        { tools: [answer({ message: 'It worked the second time.' })] },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Quanto vou receber de vale-refeição?');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'How much will I get in meal vouchers?');
     const reply = agentReply(messages);
-    expect(reply.text).toBe('Deu certo na segunda.');
-    expect(reply.trace?.engine).toBe('IA principal');
-    expect(reply.trace?.steps[0]).toMatchObject({ label: 'o modelo errou o formato, tentei de novo', status: 'error' });
-  });
-
-  it('resposta sem decisão: tenta de novo uma vez antes de passar para o próximo', async () => {
-    const { service } = await setup({
-      primary: [{ text: 'Olá! Como posso ajudar?' }, { tools: [answer({ mensagem: 'Agora com decisão.' })] }],
+    expect(reply.text).toBe('It worked the second time.');
+    expect(reply.trace?.engine).toBe('main AI');
+    expect(reply.trace?.steps[0]).toMatchObject({
+      label: 'the model got the format wrong, tried again',
+      status: 'error',
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'oi');
-    const reply = agentReply(messages);
-    expect(reply.text).toBe('Agora com decisão.');
-    expect(reply.trace).toMatchObject({ engine: 'IA principal', intent: 'teste' });
   });
 
-  it('rascunho de um turno descartado é cancelado e o rascunho anterior volta a valer', async () => {
-    const draftArgs = (titulo: string) => ({
-      name: 'preparar_rascunho_chamado',
+  it('reply with no decision: tries once more before moving on to the next one', async () => {
+    const { service } = await setup({
+      primary: [{ text: 'Hello! How can I help?' }, { tools: [answer({ message: 'Now with a decision.' })] }],
+    });
+    const { messages } = await service.sendEmployeeMessage(ANA, 'hi');
+    const reply = agentReply(messages);
+    expect(reply.text).toBe('Now with a decision.');
+    expect(reply.trace).toMatchObject({ engine: 'main AI', intent: 'test' });
+  });
+
+  it('a draft from a discarded turn is canceled and the previous draft is valid again', async () => {
+    const draftArgs = (title: string) => ({
+      name: 'draft_ticket',
       args: {
-        tipo: 'INC',
-        categoria: 'rede_vpn',
-        titulo,
-        descricao: 'O notebook não conecta na VPN e mostra o erro 809 desde ontem.',
-        afetados: 'individual',
-        impede_trabalho: true,
-        tem_alternativa: false,
-        compromisso_hoje: false,
+        type: 'INC',
+        category: 'network_vpn',
+        title,
+        description: 'The laptop has not connected to the VPN and shows error 809 since yesterday.',
+        impact: 'individual',
+        blocks_work: true,
+        has_workaround: false,
+        same_day_commitment: false,
       },
     });
     const { service, drafts } = await setup({
       primary: [
-        { tools: [draftArgs('VPN com erro 809')] },
-        { tools: [answer({ mensagem: 'Confira o rascunho:' })] },
-        // 2º turno: monta outro rascunho e termina em texto, sem decisão.
-        { tools: [draftArgs('VPN com erro 809 (de novo)')] },
-        { text: 'Preparei o rascunho, confirme.' },
+        { tools: [draftArgs('VPN error 809')] },
+        { tools: [answer({ message: 'Review the draft:' })] },
+        // 2nd turn: prepares another draft and ends in text, with no decision.
+        { tools: [draftArgs('VPN error 809 (again)')] },
+        { text: 'I prepared the draft, please confirm.' },
       ],
-      backup: [{ tools: [answer({ mensagem: 'Seu rascunho D-381 continua aguardando confirmação.' })] }],
+      backup: [{ tools: [answer({ message: 'Your draft D-381 is still waiting for confirmation.' })] }],
     });
-    await service.sendEmployeeMessage(ANA, 'Minha VPN dá erro 809.');
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Só eu.');
+    await service.sendEmployeeMessage(ANA, 'My VPN shows error 809.');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'Only me.');
 
     const reply = agentReply(messages);
-    expect(reply.trace?.engine).toBe('IA reserva');
+    expect(reply.trace?.engine).toBe('backup AI');
     expect(block(reply, 'ticket_draft')).toBeUndefined();
     expect((await drafts.drafts.findById('D-382'))?.view.status).toBe('cancelled');
     expect((await drafts.drafts.findById('D-381'))?.view.status).toBe('pending');
-    // O card do D-381 no chat volta a ter os botões.
+    // The D-381 card in the chat gets its buttons back.
     const snapshot = await service.snapshotFor(ANA);
     const cards = snapshot.messages.flatMap((m) => m.blocks).filter((b) => b.type === 'ticket_draft');
     expect(cards.map((b) => [b.draft.id, b.draft.status])).toEqual([['D-381', 'pending']]);
   });
 
-  it('erro do provedor depois de montar um rascunho também desfaz o rascunho', async () => {
+  it('a provider error after preparing a draft also undoes the draft', async () => {
     const { service, drafts } = await setup({
       primary: [
         {
           tools: [
             {
-              name: 'preparar_rascunho_chamado',
+              name: 'draft_ticket',
               args: {
-                tipo: 'INC',
-                categoria: 'rede_vpn',
-                titulo: 'VPN com erro 809',
-                descricao: 'O notebook não conecta na VPN e mostra o erro 809 desde ontem.',
-                afetados: 'individual',
-                impede_trabalho: true,
-                tem_alternativa: false,
-                compromisso_hoje: false,
+                type: 'INC',
+                category: 'network_vpn',
+                title: 'VPN error 809',
+                description: 'The laptop has not connected to the VPN and shows error 809 since yesterday.',
+                impact: 'individual',
+                blocks_work: true,
+                has_workaround: false,
+                same_day_commitment: false,
               },
             },
           ],
@@ -429,31 +439,31 @@ describe('plano B', () => {
         { error: new Error('Parsing failed') },
       ],
     });
-    const { messages } = await service.sendEmployeeMessage(ANA, 'Minha VPN dá erro 809.');
-    expect(agentReply(messages).trace?.engine).toBe('regras do service desk (sem IA)');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'My VPN shows error 809.');
+    expect(agentReply(messages).trace?.engine).toBe('service desk rules (no AI)');
     expect((await drafts.drafts.findById('D-381'))?.view.status).toBe('cancelled');
     const { conversation } = await service.snapshotFor(ANA);
     expect(await drafts.drafts.findPending(conversation.id)).toBeNull();
   });
 });
 
-describe('leitura da decisão escrita no texto', () => {
-  it('aceita chaves com acento e listas', () => {
+describe('reading the decision written in the text', () => {
+  it('accepts capitalized keys and lists', () => {
     const text =
-      'Entendi, vamos abrir um chamado. confiança: 1 entendimento: "VPN erro 809 impede reunião às 14h" ' +
-      'intenção: "abrir_chamado" mensagem: "Preparei o rascunho com prioridade alta. Confira." mostrar_artigo: null ' +
-      'mostrar_chamados: null motivo: "Regra 4: preparar rascunho antes de abrir" opções: ["Confirmar", "Cancelar"] pergunta: null';
+      'Got it, let us open a ticket. Confidence: 1 Understanding: "VPN error 809 blocks the 14:00 meeting" ' +
+      'intent: "open_ticket" Message: "I prepared the draft with high priority. Please review it." show_article: null ' +
+      'show_tickets: null reason: "Rule 4: prepare a draft before opening" options: ["Confirm", "Cancel"] question: null';
     expect(salvageFinalAnswer(text)).toMatchObject({
-      message: 'Preparei o rascunho com prioridade alta. Confira.',
-      intent: 'abrir_chamado',
+      message: 'I prepared the draft with high priority. Please review it.',
+      intent: 'open_ticket',
       confidence: 1,
-      options: ['Confirmar', 'Cancelar'],
+      options: ['Confirm', 'Cancel'],
     });
   });
 
-  it('recusa quando falta um campo obrigatório ou não há decisão', () => {
-    expect(salvageFinalAnswer('Olá! Como posso ajudar?')).toBeNull();
-    expect(salvageFinalAnswer('mensagem: "oi" confianca: 0.9')).toBeNull();
-    expect(salvageFinalAnswer('{"mensagem": "oi", "confianca": 2}')).toBeNull();
+  it('refuses when a required field is missing or there is no decision', () => {
+    expect(salvageFinalAnswer('Hello! How can I help?')).toBeNull();
+    expect(salvageFinalAnswer('message: "hi" confidence: 0.9')).toBeNull();
+    expect(salvageFinalAnswer('{"message": "hi", "confidence": 2}')).toBeNull();
   });
 });

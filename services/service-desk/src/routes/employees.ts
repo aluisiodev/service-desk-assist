@@ -7,22 +7,22 @@ import { validate } from '../middleware/validate';
 
 const ByEmailQuerySchema = z.object({ email: z.email() });
 
-/** /employees: diretório de funcionários, usado no login e no console do analista. */
+/** /employees: employee directory, used by the login and by the analyst console. */
 export function employeeRoutes() {
   return (
     new Hono<AppEnv>()
-      // Login: o app procura o funcionário pelo e-mail corporativo (protegido pela chave de API).
+      // Login: the app looks up the employee by corporate email (protected by the API key).
       .get('/lookup', validate('query', ByEmailQuerySchema), async (c) => {
         const employee = await c.var.repos.employees.findByEmail(c.req.valid('query').email);
-        if (!employee) throw notFound('Funcionário não encontrado.');
+        if (!employee) throw notFound('Employee not found.');
         return c.json({ employee });
       })
       .get('/:id', requireActor, async (c) => {
         const { employee: actor } = c.var.actor;
         const id = c.req.param('id');
-        if (actor.role !== 'analyst' && actor.id !== id) throw forbidden('Você só pode ver o seu próprio perfil.');
+        if (actor.role !== 'analyst' && actor.id !== id) throw forbidden('You can only see your own profile.');
         const employee = await c.var.repos.employees.findById(id);
-        if (!employee) throw notFound('Funcionário não encontrado.');
+        if (!employee) throw notFound('Employee not found.');
         return c.json({ employee });
       })
   );

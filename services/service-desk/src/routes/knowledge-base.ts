@@ -10,7 +10,7 @@ const SearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(10).default(3),
 });
 
-/** /kb: central de ajuda. Conteúdo público dentro da empresa, então não exige ator. */
+/** /kb: help center. Its content is public within the company, so it does not require an actor. */
 export function knowledgeBaseRoutes() {
   return new Hono<AppEnv>()
     .get('/search', validate('query', SearchQuerySchema), async (c) => {
@@ -19,7 +19,7 @@ export function knowledgeBaseRoutes() {
     })
     .get('/articles/:id', async (c) => {
       const article = await c.var.repos.articles.findById(c.req.param('id'));
-      if (!article) throw notFound('Artigo não encontrado.');
+      if (!article) throw notFound('Article not found.');
       return c.json({ article });
     });
 }

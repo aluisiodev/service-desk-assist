@@ -5,12 +5,12 @@ import { useEffect, useId, useState } from 'react';
 import type { AgentTrace } from '@/lib/chat';
 
 /**
- * Linha de status acima da resposta ("consultou seus chamados") e, ao expandir, o
- * registro completo da decisão: o que entendeu, o que fez, com que segurança e por quê.
+ * Status line above the reply ("checked your tickets") and, when expanded, the full
+ * decision record: what it understood, what it did, how confident it was and why.
  */
 export function AgentStatusLine({ trace, expandAll = false }: { trace: AgentTrace | null; expandAll?: boolean }) {
   const [open, setOpen] = useState(expandAll);
-  // No console, o analista pode abrir todos os registros de uma vez.
+  // In the console, the analyst can open every record at once.
   useEffect(() => setOpen(expandAll), [expandAll]);
   const panelId = useId();
   const steps = trace?.steps ?? [];
@@ -40,7 +40,7 @@ export function AgentStatusLine({ trace, expandAll = false }: { trace: AgentTrac
             aria-controls={panelId}
             className="flex items-center gap-0.5 rounded px-1 text-ink-3 underline-offset-2 hover:text-ink hover:underline"
           >
-            {open ? 'ocultar detalhes' : 'por quê?'}
+            {open ? 'hide details' : 'why?'}
             <ChevronDown className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
         )}
@@ -52,27 +52,27 @@ export function AgentStatusLine({ trace, expandAll = false }: { trace: AgentTrac
 
 function TraceDetails({ id, trace }: { id: string; trace: AgentTrace }) {
   const confidence = trace.confidence;
-  const level = confidence === undefined ? null : confidence >= 0.75 ? 'alta' : confidence >= 0.5 ? 'média' : 'baixa';
-  const barColor = level === 'alta' ? 'bg-success' : level === 'média' ? 'bg-warning' : 'bg-danger';
+  const level = confidence === undefined ? null : confidence >= 0.75 ? 'high' : confidence >= 0.5 ? 'medium' : 'low';
+  const barColor = level === 'high' ? 'bg-success' : level === 'medium' ? 'bg-warning' : 'bg-danger';
 
   return (
     <div id={id} className="max-w-[600px] rounded-xl border border-rule bg-desk px-4 py-3 text-[13px] text-ink-2">
       <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
         {trace.understood && (
           <>
-            <dt className="text-ink-3">Entendi que</dt>
+            <dt className="text-ink-3">I understood</dt>
             <dd>{trace.understood}</dd>
           </>
         )}
         {trace.intent && (
           <>
-            <dt className="text-ink-3">Intenção</dt>
+            <dt className="text-ink-3">Intent</dt>
             <dd className="font-data text-[12px]">{trace.intent}</dd>
           </>
         )}
         {confidence !== undefined && (
           <>
-            <dt className="text-ink-3">Segurança</dt>
+            <dt className="text-ink-3">Confidence</dt>
             <dd className="flex items-center gap-2">
               <span className="h-1.5 w-24 overflow-hidden rounded-full bg-rule" aria-hidden="true">
                 <span className={`block h-full ${barColor}`} style={{ width: `${Math.round(confidence * 100)}%` }} />
@@ -83,13 +83,13 @@ function TraceDetails({ id, trace }: { id: string; trace: AgentTrace }) {
         )}
         {trace.reasoning && (
           <>
-            <dt className="text-ink-3">Por quê</dt>
+            <dt className="text-ink-3">Why</dt>
             <dd>{trace.reasoning}</dd>
           </>
         )}
         {trace.steps.length > 0 && (
           <>
-            <dt className="text-ink-3">Ações</dt>
+            <dt className="text-ink-3">Actions</dt>
             <dd>
               <ol className="flex flex-col gap-1">
                 {trace.steps.map((s, i) => (
@@ -104,11 +104,11 @@ function TraceDetails({ id, trace }: { id: string; trace: AgentTrace }) {
         )}
         {trace.tools && trace.tools.length > 0 && (
           <>
-            <dt className="text-ink-3">Ferramentas</dt>
+            <dt className="text-ink-3">Tools</dt>
             <dd className="font-data text-[12px] text-ink-3">{trace.tools.join(' → ')}</dd>
           </>
         )}
-        <dt className="text-ink-3">Respondido por</dt>
+        <dt className="text-ink-3">Answered by</dt>
         <dd>
           {trace.engine}
           {trace.durationMs !== undefined && (

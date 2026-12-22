@@ -18,14 +18,14 @@ export function LoginForm() {
       aria-describedby={state.error ? ids.error : undefined}
     >
       <div className="flex flex-col gap-[18px]">
-        <Field label="E-mail corporativo" htmlFor={ids.email} error={state.fieldErrors?.email}>
+        <Field label="Corporate email" htmlFor={ids.email} error={state.fieldErrors?.email}>
           <Mail className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
           <input
             id={ids.email}
             name="email"
             type="email"
             autoComplete="username"
-            placeholder="nome.sobrenome@example.com"
+            placeholder="first.last@example.com"
             defaultValue={state.email ?? ''}
             required
             autoFocus
@@ -35,10 +35,10 @@ export function LoginForm() {
         </Field>
 
         <Field
-          label="Senha"
+          label="Password"
           htmlFor={ids.password}
           error={state.fieldErrors?.password}
-          extra={<span className="text-[13.5px] font-medium text-primary-text">Esqueci minha senha</span>}
+          extra={<span className="text-[13.5px] font-medium text-primary-text">Forgot my password</span>}
         >
           <LockKeyhole className="size-4 shrink-0 text-ink-3 group-focus-within:text-primary-text" aria-hidden="true" />
           <input
@@ -54,7 +54,7 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             className="grid size-[30px] shrink-0 place-items-center rounded-md text-ink-3 hover:bg-desk"
-            aria-label={showPassword ? 'Esconder senha' : 'Mostrar senha'}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
@@ -71,7 +71,7 @@ export function LoginForm() {
           <span className="grid size-[18px] place-items-center rounded-md border border-ink/20 bg-paper peer-checked:border-cta peer-checked:bg-cta peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cta">
             {remember && <Check className="size-3 text-white" strokeWidth={3} aria-hidden="true" />}
           </span>
-          Manter conectado neste computador
+          Keep me signed in on this computer
         </label>
       </div>
 
@@ -92,17 +92,17 @@ export function LoginForm() {
       >
         {pending ? (
           <>
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Entrando…
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Signing in…
           </>
         ) : (
           <>
-            Entrar <ArrowRight className="size-4" aria-hidden="true" />
+            Sign in <ArrowRight className="size-4" aria-hidden="true" />
           </>
         )}
       </button>
 
       <p className="border-t border-rule pt-4 text-[12.5px] leading-normal text-ink-3">
-        Ambiente de demonstração: use um e-mail dos dados de exemplo (ex.: ana.souza@example.com) e qualquer senha.
+        Demo environment: use an email from the sample data (e.g. ana.souza@example.com) and any password.
       </p>
     </form>
   );

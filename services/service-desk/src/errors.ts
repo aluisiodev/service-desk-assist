@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
-/** Erro de negócio com status HTTP e código estável que o cliente consegue tratar. */
+/** Business error with an HTTP status and a stable code the client can handle. */
 export class AppError extends Error {
   constructor(
     readonly status: ContentfulStatusCode,
@@ -28,7 +28,7 @@ export function errorResponse(c: Context, err: unknown): Response {
     const body: ErrorBody = { error: { code: err.code, message: err.message, details: err.details } };
     return c.json(body, err.status);
   }
-  console.error('[service-desk] erro inesperado', err);
-  const body: ErrorBody = { error: { code: 'internal_error', message: 'Erro interno no service desk.' } };
+  console.error('[service-desk] unexpected error', err);
+  const body: ErrorBody = { error: { code: 'internal_error', message: 'Internal service desk error.' } };
   return c.json(body, 500);
 }

@@ -3,9 +3,9 @@ import { ConsoleView } from '@/components/console/console-view';
 import { requireUser } from '@/server/auth/session';
 import { container } from '@/server/container';
 
-export const metadata: Metadata = { title: 'Console do analista' };
+export const metadata: Metadata = { title: 'Analyst console' };
 
-/** Tela 4: fila de conversas do analista. */
+/** Screen 4: the analyst's conversation queue. */
 export default async function ConsolePage() {
   const user = await requireUser('analyst');
   const { console: consoleService } = await container();

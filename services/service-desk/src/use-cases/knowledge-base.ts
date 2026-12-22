@@ -4,8 +4,8 @@ import type { Repositories } from '../context';
 export const ARTICLE_MIN_SCORE = 0.34;
 
 /**
- * Busca na central de ajuda. O título e as tags pesam mais que o corpo, para que uma
- * palavra genérica no corpo não puxe artigos fora de assunto.
+ * Help center search. The title and tags weigh more than the body, so that a generic
+ * word in the body does not pull in off-topic articles.
  */
 export async function searchArticles(repos: Repositories, query: string, limit = 3): Promise<ArticleHit[]> {
   const articles = await repos.articles.listAll();

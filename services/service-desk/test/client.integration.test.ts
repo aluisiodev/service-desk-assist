@@ -2,7 +2,7 @@ import { createServiceDeskClient, ServiceDeskError, type RetryInfo } from '@sda/
 import { describe, expect, it } from 'vitest';
 import { ANA, API_KEY, BRUNO, createTestServer, vpnTicket } from './helpers';
 
-/** Cliente real falando com a app real, sem rede: fetch → app.request. */
+/** Real client talking to the real app, with no network: fetch → app.request. */
 async function setup(chaos?: Parameters<typeof createTestServer>[0]) {
   const s = await createTestServer(chaos);
   const retries: RetryInfo[] = [];
@@ -16,19 +16,19 @@ async function setup(chaos?: Parameters<typeof createTestServer>[0]) {
   return { s, client, retries };
 }
 
-describe('cliente tipado + serviço', () => {
-  it('consulta chamados e artigos com tipos validados', async () => {
+describe('typed client + service', () => {
+  it('reads tickets and articles with validated types', async () => {
     const { client } = await setup();
     const ana = client.forActor(ANA, { viaAgent: true });
     const tickets = await ana.listTickets();
     expect(tickets.map((t) => t.id)).toContain('INC-20311');
     expect(tickets.find((t) => t.id === 'INC-20311')?.sla.overdue).toBe(true);
-    expect((await client.searchArticles('vpn erro 809'))[0]?.id).toBe('kb-vpn-809');
+    expect((await client.searchArticles('vpn error 809'))[0]?.id).toBe('kb-vpn-809');
     expect(await client.findEmployeeByEmail('ana.souza@example.com')).toMatchObject({ id: ANA });
     expect(await client.findEmployeeByEmail('ninguem@example.com')).toBeNull();
   });
 
-  it('erros de negócio viram ServiceDeskError com código estável', async () => {
+  it('business errors become a ServiceDeskError with a stable code', async () => {
     const { client } = await setup();
     const err = await client
       .forActor(ANA)
@@ -39,14 +39,14 @@ describe('cliente tipado + serviço', () => {
 
     const reopen = await client
       .forActor(ANA)
-      .reopenTicket('INC-19877', { reason: 'de novo' }, 'k-1')
+      .reopenTicket('INC-19877', { reason: 'again' }, 'k-1')
       .catch((e: unknown) => e);
     expect(reopen).toMatchObject({ kind: 'conflict', code: 'reopen_window_expired' });
   });
 
-  it('atravessa uma queda do legado com retry e cria o chamado uma vez só', async () => {
+  it('gets through a legacy outage with retries and creates the ticket only once', async () => {
     let now = 0;
-    // 1ª chamada derruba o serviço por 1s; o "sleep" do cliente avança o relógio.
+    // The 1st call takes the service down for 1s; the client's "sleep" moves the clock forward.
     const randoms = [0.01];
     const s = await createTestServer({
       chaos: { failureRate: 0.5, outageMs: 1000, latencyMs: 0, now: () => now, random: () => randoms.shift() ?? 0.99 },
@@ -71,7 +71,7 @@ describe('cliente tipado + serviço', () => {
     expect(again.id).toBe('INC-20517');
   });
 
-  it('desiste depois do limite e informa que está indisponível', async () => {
+  it('gives up after the limit and reports that it is unavailable', async () => {
     const { client, retries } = await setup({ chaos: { failureRate: 1, outageMs: 60_000, latencyMs: 0 } });
     const err = await client
       .forActor(BRUNO)

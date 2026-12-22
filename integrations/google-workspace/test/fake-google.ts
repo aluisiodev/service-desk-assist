@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Imitação mínima dos serviços do Google usados pelo script, só com o que ele chama. Serve para
- * testar o fluxo inteiro (planilha → API → e-mail → log) sem conta Google. Não substitui o teste
- * de verdade no Forms: aqui só provamos a nossa lógica, não o comportamento do Google.
+ * Minimal imitation of the Google services the script uses, with only what it calls. It lets us
+ * test the whole flow (spreadsheet → API → email → log) without a Google account. It does not
+ * replace the real test in Forms: here we only prove our own logic, not Google's behavior.
  */
 export type Cell = string | number | boolean | Date;
 
@@ -22,7 +22,7 @@ export class FakeSheet {
   insertColumnsAfter = (_after: number, count: number) => void (this.maxColumns += count);
   appendRow = (row: Cell[]) => void this.rows.push([...row]);
   getRange(row: number, column: number, height = 1, width = 1) {
-    if (column + width - 1 > this.maxColumns) throw new Error('Coordenadas fora da planilha.');
+    if (column + width - 1 > this.maxColumns) throw new Error('Coordinates outside the sheet.');
     const set = (r: number, c: number, value: Cell) => {
       const line = (this.rows[r] ??= []);
       while (line.length < c) line.push('');
@@ -40,7 +40,7 @@ export class FakeSheet {
       setValue: (value: Cell) => set(row - 1, column - 1, value),
     };
   }
-  /** Linha como { cabeçalho: valor }, para as verificações. */
+  /** Row as { header: value }, for the assertions. */
   record(row: number): Record<string, Cell> {
     return Object.fromEntries((this.rows[0] ?? []).map((h, i) => [String(h), this.rows[row - 1]?.[i] ?? '']));
   }
@@ -59,7 +59,7 @@ export interface FakeReply {
 export function createFakeGoogle(opts: {
   sheet: FakeSheet;
   properties: Record<string, string>;
-  /** Responde cada chamada HTTP; lançar um erro imita falha de rede. */
+  /** Answers each HTTP call; throwing an error imitates a network failure. */
   fetch: (request: FakeRequest) => FakeReply;
 }) {
   const sheets = [opts.sheet];
@@ -67,7 +67,7 @@ export function createFakeGoogle(opts: {
   const sleeps: number[] = [];
   const triggers: { handler: string }[] = [];
   const spreadsheet = {
-    getId: () => 'planilha-1',
+    getId: () => 'spreadsheet-1',
     getSheets: () => sheets,
     getSheetByName: (name: string) => sheets.find((s) => s.name === name) ?? null,
     insertSheet: (name: string) => {
@@ -96,14 +96,14 @@ export function createFakeGoogle(opts: {
       sleep: (ms: number) => void sleeps.push(ms),
       DigestAlgorithm: { SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
-      // O Apps Script devolve bytes com sinal (-128 a 127), como em Java.
+      // Apps Script returns signed bytes (-128 to 127), as Java does.
       computeDigest: (_algorithm: string, text: string) => [
         ...new Int8Array(createHash('sha256').update(text, 'utf8').digest()),
       ],
       formatDate: (date: Date) =>
-        new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
+        new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
           .format(date)
-          .replace(', ', ' às '),
+          .replace(', ', ' at '),
     },
     ScriptApp: {
       getProjectTriggers: () => triggers.map((t) => ({ ...t, getHandlerFunction: () => t.handler })),

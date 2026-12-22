@@ -1,83 +1,81 @@
 import type { Impact, Priority, TicketType } from './types';
 
 /**
- * Classificação de prioridade (Anexo A): combina impacto (quantas pessoas) e urgência
- * (compromisso em risco). É determinística de propósito: o LLM extrai os fatos da
- * conversa, e esta função decide. Assim a regra é testável, barata e explicável.
+ * Priority classification (Appendix A): combines impact (how many people) and urgency
+ * (a commitment at risk). It is deterministic on purpose: the LLM extracts the facts from
+ * the conversation and this function decides. That keeps the rule testable, cheap and explainable.
  */
 export interface PriorityFacts {
   readonly type: TicketType;
   readonly impact: Impact;
-  /** Algo parou / impede de trabalhar (vs. apenas atrapalha). */
+  /** Something stopped / prevents work (vs. just getting in the way). */
   readonly blocksWork: boolean;
-  /** Existe alternativa de contorno. */
+  /** A workaround exists. */
   readonly hasWorkaround: boolean;
-  /** Há um compromisso no mesmo dia que depende da solução. */
+  /** There is a same-day commitment that depends on the fix. */
   readonly sameDayCommitment: boolean;
 }
 
 export type PriorityRuleId =
-  | 'critica_parado_coletivo'
-  | 'alta_impede_trabalho'
-  | 'alta_compromisso_hoje'
-  | 'media_atrapalha'
-  | 'baixa_pedido_sem_urgencia';
+  'critical_group_blocked' | 'high_blocks_work' | 'high_same_day_commitment' | 'medium_disruptive' | 'low_not_urgent';
 
 export interface PriorityDecision {
   readonly priority: Priority;
   readonly rule: PriorityRuleId;
-  /** Frase curta, em português, mostrada ao funcionário e ao analista. */
+  /** Short sentence shown to the employee and to the analyst. */
   readonly reason: string;
-  /** Suposições feitas por falta de informação (o agent deve confirmar). */
+  /** Assumptions made because information was missing (the agent should confirm them). */
   readonly assumptions: readonly string[];
 }
 
 export function classifyPriority(facts: PriorityFacts): PriorityDecision {
   const assumptions: string[] = [];
-  if (facts.impact === 'desconhecido') {
-    assumptions.push('Impacto não informado: considerei que afeta só você.');
+  if (facts.impact === 'unknown') {
+    assumptions.push('Impact not provided: I assumed it affects only you.');
   }
-  const collective = facts.impact === 'equipe' || facts.impact === 'empresa';
+  const collective = facts.impact === 'team' || facts.impact === 'company';
 
   if (collective && facts.blocksWork && !facts.hasWorkaround) {
-    const who = facts.impact === 'empresa' ? 'a empresa' : 'uma equipe';
+    const who = facts.impact === 'company' ? 'the whole company' : 'a team';
     return {
-      priority: 'critica',
-      rule: 'critica_parado_coletivo',
-      reason: `Está parado para ${who}, sem alternativa.`,
+      priority: 'critical',
+      rule: 'critical_group_blocked',
+      reason: `Work has stopped for ${who}, with no workaround.`,
       assumptions,
     };
   }
   if (facts.sameDayCommitment) {
     return {
-      priority: 'alta',
-      rule: 'alta_compromisso_hoje',
-      reason: 'Há um compromisso hoje que depende da solução.',
+      priority: 'high',
+      rule: 'high_same_day_commitment',
+      reason: 'A commitment today depends on the fix.',
       assumptions,
     };
   }
   if (facts.blocksWork && !facts.hasWorkaround) {
     return {
-      priority: 'alta',
-      rule: 'alta_impede_trabalho',
+      priority: 'high',
+      rule: 'high_blocks_work',
       reason: collective
-        ? 'Impede o trabalho de mais de uma pessoa.'
-        : 'Impede você de trabalhar e não há alternativa.',
+        ? 'It stops more than one person from working.'
+        : 'It stops you from working and there is no workaround.',
       assumptions,
     };
   }
   if (facts.type === 'REQ' && !facts.blocksWork) {
     return {
-      priority: 'baixa',
-      rule: 'baixa_pedido_sem_urgencia',
-      reason: 'Pedido sem urgência.',
+      priority: 'low',
+      rule: 'low_not_urgent',
+      reason: 'Request with no urgency.',
       assumptions,
     };
   }
   return {
-    priority: 'media',
-    rule: 'media_atrapalha',
-    reason: facts.hasWorkaround ? 'Atrapalha, mas há alternativa.' : 'Atrapalha o trabalho, sem parar tudo.',
+    priority: 'medium',
+    rule: 'medium_disruptive',
+    reason: facts.hasWorkaround
+      ? 'It gets in the way, but there is a workaround.'
+      : 'It gets in the way of work without stopping everything.',
     assumptions,
   };
 }

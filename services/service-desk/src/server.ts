@@ -16,16 +16,15 @@ async function main(): Promise<void> {
   app.route('/', createApp({ db, apiKey: config.apiKey, chaos: config.chaos }));
 
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-    console.log(`[service-desk] ouvindo em http://localhost:${info.port}`);
-    console.log(`[service-desk] banco: ${config.databaseUrl}${seeded ? ' (dados de exemplo criados agora)' : ''}`);
+    console.log(`[service-desk] listening on http://localhost:${info.port}`);
+    console.log(`[service-desk] database: ${config.databaseUrl}${seeded ? ' (sample data created now)' : ''}`);
     const { failureRate, outageMs } = config.chaos;
     console.log(
       failureRate > 0
-        ? `[service-desk] instabilidade simulada: ${Math.round(failureRate * 100)}% de chance de queda de ${outageMs} ms`
-        : '[service-desk] instabilidade simulada desligada',
+        ? `[service-desk] simulated instability: ${Math.round(failureRate * 100)}% chance of a ${outageMs} ms outage`
+        : '[service-desk] simulated instability is off',
     );
-    if (config.usingDevApiKey)
-      console.warn('[service-desk] usando a chave de API de desenvolvimento (defina SERVICE_DESK_API_KEY)');
+    if (config.usingDevApiKey) console.warn('[service-desk] using the development API key (set SERVICE_DESK_API_KEY)');
   });
 
   const shutdown = () => {

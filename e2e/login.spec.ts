@@ -1,37 +1,37 @@
 import { expect, test } from '@playwright/test';
 import { ANA, login, RAFAEL } from './helpers';
 
-test.describe('login (Tela 1)', () => {
-  test('funcionário entra no atendimento e analista no console', async ({ page }) => {
+test.describe('login (Screen 1)', () => {
+  test('an employee lands in support and an analyst in the console', async ({ page }) => {
     await login(page, ANA);
-    await expect(page).toHaveURL(/\/atendimento$/);
+    await expect(page).toHaveURL(/\/support$/);
     await expect(page.getByText('Ana Souza').first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'Sair' }).last().click();
+    await page.getByRole('button', { name: 'Sign out' }).last().click();
     await expect(page).toHaveURL(/\/login$/);
 
     await login(page, RAFAEL);
     await expect(page).toHaveURL(/\/console$/);
-    await expect(page.getByRole('heading', { name: 'Fila de atendimento' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Support queue' })).toBeVisible();
   });
 
-  test('e-mail fora do diretório mostra erro e não entra', async ({ page }) => {
-    await login(page, 'ninguem@example.com');
-    await expect(page.getByText('Não encontramos esse e-mail corporativo')).toBeVisible();
+  test('an email outside the directory shows an error and does not sign in', async ({ page }) => {
+    await login(page, 'nobody@example.com');
+    await expect(page.getByText('We could not find this corporate email')).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('conta técnica da integração não entra no app', async ({ page }) => {
-    await login(page, 'integracao.workspace@example.com');
-    await expect(page.getByText('Não encontramos esse e-mail corporativo')).toBeVisible();
+  test('the integration service account cannot sign in to the app', async ({ page }) => {
+    await login(page, 'workspace.integration@example.com');
+    await expect(page.getByText('We could not find this corporate email')).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('funcionário não acessa o console', async ({ page }) => {
+  test('an employee cannot open the console', async ({ page }) => {
     await login(page, ANA);
-    await expect(page).toHaveURL(/\/atendimento$/);
+    await expect(page).toHaveURL(/\/support$/);
     await page.goto('/console');
-    await expect(page).toHaveURL(/\/atendimento$/);
+    await expect(page).toHaveURL(/\/support$/);
     const api = await page.request.get('/api/console/queue');
     expect(api.status()).toBe(403);
   });

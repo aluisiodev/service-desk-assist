@@ -1,24 +1,24 @@
-/** Leitura e escrita na planilha. As colunas são achadas pelo cabeçalho, nunca pela posição. */
+/** Reading from and writing to the spreadsheet. Columns are found by their header, never by position. */
 
-/** Colunas que o script acrescenta à direita das respostas do Forms. */
+/** Columns the script adds to the right of the Forms responses. */
 const RESULT_COLUMNS = {
-  ticketId: 'Chamado',
-  priority: 'Prioridade',
-  reason: 'Motivo',
-  deadline: 'Prazo',
-  status: 'Status da integração',
-  key: 'ID da resposta',
+  ticketId: 'Ticket',
+  priority: 'Priority',
+  reason: 'Reason',
+  deadline: 'Deadline',
+  status: 'Integration status',
+  key: 'Response ID',
 };
 
 const LOG_SHEET = 'Log';
-const LOG_COLUMNS = ['Data', 'ID da resposta', 'HTTP', 'Latência (ms)', 'Tentativas', 'Resultado', 'Detalhe'];
+const LOG_COLUMNS = ['Date', 'Response ID', 'HTTP', 'Latency (ms)', 'Attempts', 'Result', 'Detail'];
 
-/** A aba que recebe as respostas do Forms (a única com um formulário vinculado). */
+/** The sheet that receives the Forms responses (the only one with a linked form). */
 function findResponseSheet_() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet()
     .getSheets()
     .find((s) => s.getFormUrl());
-  if (!sheet) throw new Error('Nenhuma aba desta planilha está vinculada a um formulário.');
+  if (!sheet) throw new Error('No sheet in this spreadsheet is linked to a form.');
   return sheet;
 }
 
@@ -36,7 +36,7 @@ function ensureResultColumns_(sheet) {
   sheet.getRange(1, first, 1, missing.length).setValues([missing]);
 }
 
-/** Linha da planilha como { cabeçalho: valor }. */
+/** Spreadsheet row as { header: value }. */
 function readRow_(sheet, row) {
   const headers = headersOf_(sheet);
   const values = sheet.getRange(row, 1, 1, headers.length).getValues()[0];
@@ -47,18 +47,18 @@ function readRow_(sheet, row) {
   return record;
 }
 
-/** Grava só os campos informados, ex.: writeResult_(sheet, 5, { status: 'Pendente' }). */
+/** Writes only the given fields, e.g. writeResult_(sheet, 5, { status: 'Pending' }). */
 function writeResult_(sheet, row, fields) {
   const headers = headersOf_(sheet);
   Object.keys(fields).forEach((field) => {
     const column = headers.indexOf(RESULT_COLUMNS[field]) + 1;
     if (column > 0) sheet.getRange(row, column).setValue(asPlainText(fields[field]));
   });
-  // Grava já: se a execução for interrompida depois daqui, a chave e o status não se perdem.
+  // Write now: if the run is interrupted after this point, the key and the status are not lost.
   SpreadsheetApp.flush();
 }
 
-/** Uma linha por execução: é daqui que saem os números medidos (latência, falhas). */
+/** One row per run: this is where the measured numbers come from (latency, failures). */
 function appendLog_(entry) {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   let log = spreadsheet.getSheetByName(LOG_SHEET);

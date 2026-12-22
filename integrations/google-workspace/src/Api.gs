@@ -1,7 +1,7 @@
 /**
- * Chama a API do Service-desk assist, com até MAX_ATTEMPTS tentativas.
- * Repetir é seguro porque todo POST leva a mesma Idempotency-Key: se a primeira tentativa criou o
- * chamado e só a resposta se perdeu, a segunda recebe o mesmo chamado de volta.
+ * Calls the Service-desk assist API, with up to MAX_ATTEMPTS attempts.
+ * Repeating is safe because every POST carries the same Idempotency-Key: if the first attempt
+ * created the ticket and only the response was lost, the second one gets the same ticket back.
  */
 function postTicket_(config, payload, idempotencyKey) {
   return requestWithRetry_(`${config.url}/api/integrations/workspace/tickets`, {
@@ -9,7 +9,7 @@ function postTicket_(config, payload, idempotencyKey) {
     contentType: 'application/json',
     payload: JSON.stringify(payload),
     headers: { 'x-integration-key': config.key, 'Idempotency-Key': idempotencyKey },
-    // Sem isto, o UrlFetchApp lança exceção em 4xx/5xx e perdemos a mensagem de erro da API.
+    // Without this, UrlFetchApp throws on 4xx/5xx and we lose the error message from the API.
     muteHttpExceptions: true,
   });
 }
@@ -25,10 +25,10 @@ function requestWithRetry_(url, options) {
       const headers = response.getHeaders();
       retryAfter = headers['Retry-After'] || headers['retry-after'] || null;
     } catch (err) {
-      // Falha de rede, DNS ou tempo esgotado: não houve resposta HTTP.
+      // Network failure, DNS or timeout: there was no HTTP response.
       last = { http: 0, body: '' };
     }
-    // Latência só desta tentativa, sem contar as esperas: é o número que vai para a aba Log.
+    // Latency of this attempt only, without the waits: this is the number that goes to the Log sheet.
     last.latencyMs = Date.now() - startedAt;
     last.attempts = attempt;
     if (!shouldRetry(last.http) || attempt === MAX_ATTEMPTS) return last;

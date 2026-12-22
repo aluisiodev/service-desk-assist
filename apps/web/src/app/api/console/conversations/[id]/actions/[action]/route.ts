@@ -10,7 +10,7 @@ export const POST = withUser<{ params: Promise<{ id: string; action: string }> }
   'analyst',
   async (user, _req, ctx) => {
     const { id, action } = await ctx.params;
-    if (!isAction(action)) return apiError(404, 'not_found', 'Ação desconhecida.');
+    if (!isAction(action)) return apiError(404, 'not_found', 'Unknown action.');
     const { console: consoleService } = await container();
     return NextResponse.json<ConsoleSnapshot>(await consoleService.act(user, id, action));
   },

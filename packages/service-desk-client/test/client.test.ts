@@ -9,7 +9,7 @@ function fakeFetch(responses: (Response | Error)[]) {
   const fn: typeof fetch = async (input, init) => {
     calls.push({ url: String(input), init });
     const next = responses.shift();
-    if (!next) throw new Error('sem mais respostas');
+    if (!next) throw new Error('no more responses');
     if (next instanceof Error) throw next;
     return next;
   };
@@ -28,7 +28,7 @@ const make = (fetchFn: typeof fetch, delays: number[] = []) =>
   });
 
 describe('createServiceDeskClient', () => {
-  it('envia chave, ator e marca de agent nos cabeçalhos', async () => {
+  it('sends the key, the actor and the agent mark in the headers', async () => {
     const { fn, calls } = fakeFetch([jsonResponse(200, { tickets: [] })]);
     await make(fn).forActor('emp-ana', { viaAgent: true }).listTickets({ status: 'all' });
     const headers = calls[0]?.init?.headers as Record<string, string>;
@@ -36,7 +36,7 @@ describe('createServiceDeskClient', () => {
     expect(headers).toMatchObject({ 'x-api-key': 'k'.repeat(20), 'x-actor-id': 'emp-ana', 'x-actor-via': 'agent' });
   });
 
-  it('GET repete em 503 com backoff exponencial, respeitando Retry-After', async () => {
+  it('GET retries on 503 with exponential backoff, honoring Retry-After', async () => {
     const delays: number[] = [];
     const { fn, calls } = fakeFetch([
       jsonResponse(503, {}, { 'retry-after': '2' }),
@@ -48,10 +48,10 @@ describe('createServiceDeskClient', () => {
     expect(delays).toEqual([2000, 600]);
   });
 
-  it('erro de negócio não é repetido e preserva o código do serviço', async () => {
+  it('a business error is not retried and keeps the service code', async () => {
     const { fn, calls } = fakeFetch([
       jsonResponse(409, {
-        error: { code: 'possible_duplicate', message: 'Já existe o INC-1', details: { ticketId: 'INC-1' } },
+        error: { code: 'possible_duplicate', message: 'INC-1 already exists', details: { ticketId: 'INC-1' } },
       }),
     ]);
     const err = await make(fn)
@@ -59,10 +59,10 @@ describe('createServiceDeskClient', () => {
       .createTicket(
         {
           type: 'INC',
-          category: 'outros',
-          title: 'Teste de título',
-          description: 'Descrição longa o bastante',
-          priority: 'baixa',
+          category: 'other',
+          title: 'Test title',
+          description: 'A long enough description',
+          priority: 'low',
           impact: 'individual',
         },
         'k-1',
@@ -72,17 +72,17 @@ describe('createServiceDeskClient', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('POST com chave de idempotência repete em 503 e reenvia a mesma chave', async () => {
+  it('POST with an idempotency key retries on 503 and sends the same key again', async () => {
     const ticket = {
       id: 'INC-1',
       type: 'INC',
-      category: 'outros',
-      title: 'Teste de título',
-      description: 'Descrição longa o bastante',
-      priority: 'baixa',
+      category: 'other',
+      title: 'Test title',
+      description: 'A long enough description',
+      priority: 'low',
       priorityReason: null,
       impact: 'individual',
-      status: 'aguardando_analista',
+      status: 'awaiting_analyst',
       requesterId: 'emp-ana',
       assignedGroup: 'N1',
       assigneeId: null,
@@ -91,17 +91,17 @@ describe('createServiceDeskClient', () => {
       updatedAt: '2026-10-27T13:00:00.000Z',
       slaReferenceAt: '2026-10-27T13:00:00.000Z',
       resolvedAt: null,
-      sla: { dueAt: null, overdue: false, target: '5 dias úteis', paused: false },
+      sla: { dueAt: null, overdue: false, target: '5 business days', paused: false },
       canReopen: false,
     };
     const { fn, calls } = fakeFetch([jsonResponse(503, {}), jsonResponse(201, { ticket })]);
     const created = await make(fn).forActor('emp-ana').createTicket(
       {
         type: 'INC',
-        category: 'outros',
-        title: 'Teste de título',
-        description: 'Descrição longa o bastante',
-        priority: 'baixa',
+        category: 'other',
+        title: 'Test title',
+        description: 'A long enough description',
+        priority: 'low',
         impact: 'individual',
       },
       'draft-1',
@@ -113,7 +113,7 @@ describe('createServiceDeskClient', () => {
     ]);
   });
 
-  it('valida o contrato da resposta', async () => {
+  it('validates the response contract', async () => {
     const { fn } = fakeFetch([jsonResponse(200, { tickets: [{ id: 'X' }] })]);
     const err = await make(fn)
       .forActor('emp-ana')
@@ -123,7 +123,7 @@ describe('createServiceDeskClient', () => {
     expect(err).toMatchObject({ kind: 'invalid_response' });
   });
 
-  it('timeout vira "unavailable" depois das tentativas', async () => {
+  it('a timeout becomes "unavailable" after the attempts', async () => {
     const timeout = Object.assign(new Error('timeout'), { name: 'TimeoutError' });
     const { fn, calls } = fakeFetch([timeout, timeout, timeout, timeout]);
     const err = await make(fn)
@@ -131,7 +131,7 @@ describe('createServiceDeskClient', () => {
       .listTickets()
       .catch((e: unknown) => e);
     expect(err).toMatchObject({ kind: 'unavailable' });
-    expect((err as Error).message).toContain('timeout');
+    expect((err as Error).message).toContain('timed out');
     expect(calls).toHaveLength(4);
   });
 });

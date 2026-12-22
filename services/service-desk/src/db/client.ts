@@ -4,8 +4,8 @@ import { createClient, type Client } from '@libsql/client';
 import { SCHEMA_SQL } from './schema';
 
 /**
- * Abre o banco (criando a pasta, se for arquivo local) e aplica o esquema. Aceita um
- * arquivo local (`file:`) ou um libSQL remoto (`libsql://…` no Turso, com token).
+ * Opens the database (creating the folder if it is a local file) and applies the schema. Accepts
+ * a local file (`file:`) or a remote libSQL (`libsql://…` on Turso, with a token).
  */
 export async function openDatabase(url: string, authToken?: string): Promise<Client> {
   if (url.startsWith('file:')) {

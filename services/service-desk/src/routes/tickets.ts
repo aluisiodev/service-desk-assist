@@ -34,7 +34,7 @@ const ctxOf = (c: Context<AppEnv>): tickets.UseCaseContext => ({
   calendar: c.var.calendar,
 });
 
-/** /tickets: o "sistema legado" de chamados, com instabilidade simulada. */
+/** /tickets: the ticket "legacy system", with simulated instability. */
 export function ticketRoutes(chaosOptions: ChaosOptions) {
   return new Hono<AppEnv>()
     .use('*', chaos(chaosOptions))

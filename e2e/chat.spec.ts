@@ -1,55 +1,52 @@
 import { expect, test } from '@playwright/test';
 import { ANA, freshChat, login, send } from './helpers';
 
-test.describe('chat do funcionário (Telas 2 e 3, modo básico)', () => {
+test.describe('employee chat (Screens 2 and 3, basic mode)', () => {
   test.beforeEach(async ({ page }) => {
     await login(page, ANA);
     await freshChat(page);
   });
 
-  test('consulta os chamados, mostra o vencido e o registro da decisão ("por quê?")', async ({ page }) => {
-    await send(page, 'Qual o status dos meus chamados?');
+  test('checks the tickets, shows the overdue one and the decision record ("why?")', async ({ page }) => {
+    await send(page, 'What is the status of my tickets?');
 
-    const list = page.getByRole('list', { name: 'Seus chamados' });
+    const list = page.getByRole('list', { name: 'Your tickets' });
     await expect(list).toBeVisible();
     await expect(list.getByText('INC-20311')).toBeVisible();
-    await expect(list.getByText('Prazo vencido')).toBeVisible();
+    await expect(list.getByText('Overdue')).toBeVisible();
 
-    await page.getByRole('button', { name: 'por quê?' }).last().click();
-    await expect(page.getByText('Respondido por')).toBeVisible();
-    await expect(page.getByText('regras do service desk (sem IA)').last()).toBeVisible();
-    await expect(page.getByText('consultou seus chamados').last()).toBeVisible();
+    await page.getByRole('button', { name: 'why?' }).last().click();
+    await expect(page.getByText('Answered by')).toBeVisible();
+    await expect(page.getByText('service desk rules (no AI)').last()).toBeVisible();
+    await expect(page.getByText('checked your tickets').last()).toBeVisible();
   });
 
-  test('escolher um chamado da lista mostra o card com prazo', async ({ page }) => {
-    await send(page, 'Qual o status dos meus chamados?');
-    await page
-      .getByRole('list', { name: 'Seus chamados' })
-      .getByText('Notebook lento após atualização do Windows')
-      .click();
-    const card = page.getByRole('article', { name: 'Chamado INC-20311' });
+  test('choosing a ticket from the list shows the card with the deadline', async ({ page }) => {
+    await send(page, 'What is the status of my tickets?');
+    await page.getByRole('list', { name: 'Your tickets' }).getByText('Laptop slow after Windows update').click();
+    const card = page.getByRole('article', { name: 'Ticket INC-20311' });
     await expect(card).toBeVisible();
-    await expect(card.getByText('prazo vencido')).toBeVisible();
+    await expect(card.getByText('overdue')).toBeVisible();
   });
 
-  test('privacidade: chamado de outra pessoa aparece como "não encontrado"', async ({ page }) => {
-    // INC-20330 existe, mas é do Bruno: a Ana recebe a mesma resposta de um número inexistente.
-    await send(page, 'Qual o status do INC-20330?');
-    await expect(page.getByText('Não encontrei o INC-20330 entre os seus chamados')).toBeVisible();
+  test('privacy: someone else\'s ticket shows up as "not found"', async ({ page }) => {
+    // INC-20330 exists, but it is Bruno's: Ana gets the same answer as for a nonexistent number.
+    await send(page, 'What is the status of INC-20330?');
+    await expect(page.getByText('I could not find INC-20330 among your tickets')).toBeVisible();
   });
 
-  test('a conversa sobrevive a recarregar a página', async ({ page }) => {
-    await send(page, 'Qual o horário do service desk?');
-    await expect(page.getByText('De segunda a sexta, das 8h às 18h').last()).toBeVisible();
+  test('the conversation survives a page reload', async ({ page }) => {
+    await send(page, 'What are the service desk hours?');
+    await expect(page.getByText('Monday to Friday, 8:00 to 18:00').last()).toBeVisible();
     await page.reload();
-    await expect(page.getByText('Qual o horário do service desk?')).toBeVisible();
-    await expect(page.getByText(/1\/30 mensagens com o assistente/)).toBeVisible();
+    await expect(page.getByText('What are the service desk hours?')).toBeVisible();
+    await expect(page.getByText(/1\/30 assistant messages/)).toBeVisible();
   });
 
-  test('celular: sem rolagem horizontal', async ({ page }) => {
+  test('phone: no horizontal scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await send(page, 'Qual o status dos meus chamados?');
-    await expect(page.getByRole('list', { name: 'Seus chamados' })).toBeVisible();
+    await send(page, 'What is the status of my tickets?');
+    await expect(page.getByRole('list', { name: 'Your tickets' })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

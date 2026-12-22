@@ -3,9 +3,9 @@ import { ChatView } from '@/components/chat/chat-view';
 import { requireUser } from '@/server/auth/session';
 import { container } from '@/server/container';
 
-export const metadata: Metadata = { title: 'Atendimento' };
+export const metadata: Metadata = { title: 'Support' };
 
-/** Telas 2 e 3: conversa do funcionário com o Service-desk assist. Retoma a conversa em aberto. */
+/** Screens 2 and 3: the employee's conversation with Service-desk assist. Resumes the open conversation. */
 export default async function AttendancePage() {
   const user = await requireUser('employee');
   const { conversations, responder } = await container();

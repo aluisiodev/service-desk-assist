@@ -1,7 +1,7 @@
 import type { TicketView } from '@sda/domain';
 import type { TicketSummary } from '../../lib/chat';
 
-/** Converte o chamado do service desk no formato dos cards do chat. */
+/** Converts the service desk ticket to the format of the chat cards. */
 export function toTicketSummary(t: TicketView): TicketSummary {
   return {
     id: t.id,

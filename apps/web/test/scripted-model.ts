@@ -4,9 +4,9 @@ import { MockLanguageModelV3 } from 'ai/test';
 type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
 
 /**
- * Modelo de IA simulado para testes: cada chamada ao modelo consome o próximo "passo"
- * do roteiro (chamar ferramentas ou responder texto). Permite testar o agent de verdade
- * (Mastra, ferramentas, regras) sem rede, sem chave e sem custo.
+ * Simulated AI model for tests: each call to the model consumes the next "step" of the
+ * script (call tools or reply with text). It lets us test the real agent (Mastra, tools,
+ * rules) with no network, no key and no cost.
  */
 export type ScriptStep =
   | { readonly tools: readonly { readonly name: string; readonly args: Record<string, unknown> }[] }
@@ -22,13 +22,13 @@ export function scriptedModel(script: readonly ScriptStep[]) {
   const steps = [...script];
   const prompts: unknown[] = [];
   const model = new MockLanguageModelV3({
-    provider: 'teste',
-    modelId: 'roteiro',
+    provider: 'test',
+    modelId: 'script',
     doStream: async (options) => {
       prompts.push(options.prompt);
-      const step = steps[0] ?? { text: '(fim do roteiro)' };
-      // Falha "persistente": o provedor continua fora do ar mesmo com novas tentativas.
-      // Com `once`, a falha acontece uma vez só (ex.: chamada malformada que se resolve ao repetir).
+      const step = steps[0] ?? { text: '(end of script)' };
+      // "Persistent" failure: the provider stays down even with new attempts.
+      // With `once`, the failure happens only once (e.g. a malformed call that works when repeated).
       if ('error' in step) {
         if (step.once) steps.shift();
         throw step.error;
@@ -63,6 +63,6 @@ export function scriptedModel(script: readonly ScriptStep[]) {
       };
     },
   });
-  // O mock do AI SDK implementa a mesma especificação (v3) que o Mastra aceita.
+  // The AI SDK mock implements the same specification (v3) that Mastra accepts.
   return { model: model as unknown as AgentModel, prompts, remaining: () => steps.length };
 }

@@ -5,5 +5,6 @@ import { resetDatabase } from '../seed/seed';
 const config = loadConfig();
 const db = await openDatabase(config.databaseUrl, config.databaseAuthToken);
 await resetDatabase(db, new Date());
-console.log('[service-desk] banco recriado com os dados de exemplo.');
+const where = config.databaseUrl.startsWith('file:') ? 'local file' : new URL(config.databaseUrl).host;
+console.log(`[service-desk] database recreated with the sample data (${where}).`);
 db.close();

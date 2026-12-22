@@ -2,8 +2,8 @@ import type { AiBudget } from '../limits/ai-budget';
 import type { AgentContext, AgentEmitter, AgentReply, AgentResponder } from './types';
 
 /**
- * Usa a IA enquanto houver cota no dia; depois, responde no modo básico em vez de
- * bloquear o funcionário. A troca aparece no "por quê?".
+ * Uses the AI while there is quota for the day; after that, replies in basic mode instead
+ * of blocking the employee. The switch shows up under "why?".
  */
 export class BudgetedResponder implements AgentResponder {
   readonly name: string;
@@ -20,8 +20,8 @@ export class BudgetedResponder implements AgentResponder {
     if (await this.budget.tryConsume()) return this.ai.respond(ctx, emit);
 
     const note = {
-      label: 'cota diária de IA atingida, respondi no modo básico',
-      detail: `Limite de ${this.budget.dailyLimit} respostas com IA por dia (AI_DAILY_CALL_LIMIT).`,
+      label: 'daily AI quota reached, replied in basic mode',
+      detail: `Limit of ${this.budget.dailyLimit} AI replies per day (AI_DAILY_CALL_LIMIT).`,
       status: 'error' as const,
     };
     emit?.({ type: 'step', step: note });

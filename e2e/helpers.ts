@@ -2,18 +2,18 @@ import { expect, type Browser, type Page } from '@playwright/test';
 
 export const ANA = 'ana.souza@example.com';
 export const DIEGO = 'diego.ramos@example.com';
-export const RAFAEL = 'rafael.lima@example.com'; // analista N2
-export const JULIANA = 'juliana.costa@example.com'; // analista N1
+export const RAFAEL = 'rafael.lima@example.com'; // N2 analyst
+export const JULIANA = 'juliana.costa@example.com'; // N1 analyst
 
-/** Entra com o e-mail (o desafio pede que a senha não seja verificada). */
+/** Signs in with the email (the challenge asks for the password not to be checked). */
 export async function login(page: Page, email: string): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('E-mail corporativo').fill(email);
-  await page.getByLabel('Senha', { exact: true }).fill('qualquer-senha');
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByLabel('Corporate email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('any-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
-/** Uma pessoa = um navegador separado (cookies próprios). */
+/** One person = one separate browser (its own cookies). */
 export async function personFor(browser: Browser, email: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -21,14 +21,14 @@ export async function personFor(browser: Browser, email: string): Promise<Page> 
   return page;
 }
 
-/** Começa uma conversa limpa para o funcionário (encerra a anterior, se houver). */
+/** Starts a clean conversation for the employee (closes the previous one, if any). */
 export async function freshChat(page: Page): Promise<void> {
-  await expect(page).toHaveURL(/\/atendimento$/);
-  await page.getByRole('button', { name: 'Nova conversa' }).click();
-  await expect(page.getByRole('heading', { name: 'Como posso ajudar?' })).toBeVisible();
+  await expect(page).toHaveURL(/\/support$/);
+  await page.getByRole('button', { name: 'New conversation' }).click();
+  await expect(page.getByRole('heading', { name: 'How can I help?' })).toBeVisible();
 }
 
 export async function send(page: Page, text: string): Promise<void> {
-  await page.getByLabel('Mensagem').fill(text);
-  await page.getByRole('button', { name: 'Enviar' }).click();
+  await page.getByLabel('Message').fill(text);
+  await page.getByRole('button', { name: 'Send' }).click();
 }

@@ -8,9 +8,9 @@ const bubbleText = 'whitespace-pre-wrap break-words text-[14.5px] leading-normal
 const noop = () => {};
 
 /**
- * Mensagem vista pelo analista. A perspectiva é a do atendimento: o funcionário fala
- * à esquerda e a equipe (o analista) à direita. As respostas do agent usam o mesmo
- * componente do chat, com os cards em modo somente leitura e o "por quê?" disponível.
+ * Message as seen by the analyst. The perspective is the support side: the employee speaks
+ * on the left and the team (the analyst) on the right. The agent's replies use the same
+ * component as the chat, with read-only cards and the "why?" available.
  */
 export function ConsoleMessage({
   message: m,
@@ -26,9 +26,9 @@ export function ConsoleMessage({
       <div className="flex flex-col gap-1.5">
         <p className="flex items-center gap-2 text-[12.5px]">
           <span className="grid size-5 place-items-center rounded-full bg-desk text-[10px] font-bold text-ink-2">
-            {initials(m.authorName ?? 'F')}
+            {initials(m.authorName ?? 'E')}
           </span>
-          <span className="font-semibold text-ink">{m.authorName ?? 'Funcionário'}</span>
+          <span className="font-semibold text-ink">{m.authorName ?? 'Employee'}</span>
           <span className="text-ink-3">{formatTime(m.createdAt)}</span>
         </p>
         <p
@@ -46,7 +46,7 @@ export function ConsoleMessage({
       <div className="flex flex-col items-end gap-1.5">
         <p className="flex items-center gap-2 text-[12.5px]">
           <span className="text-ink-3">
-            {mine ? 'você' : 'analista'} · {formatTime(m.createdAt)}
+            {mine ? 'you' : 'analyst'} · {formatTime(m.createdAt)}
           </span>
           <span className="font-semibold text-ink">{m.authorName}</span>
           <span className="grid size-5 place-items-center rounded-full bg-violet-soft text-[10px] font-bold text-violet-text">
@@ -62,6 +62,6 @@ export function ConsoleMessage({
     );
   }
 
-  // Agent e avisos do sistema: iguais ao chat do funcionário, sem interação.
+  // Agent and system notices: same as the employee's chat, with no interaction.
   return <MessageItem message={m} isLast={false} onSend={noop} expandTraces={expandTraces} />;
 }

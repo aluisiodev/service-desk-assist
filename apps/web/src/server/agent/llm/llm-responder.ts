@@ -12,35 +12,35 @@ import {
 } from '../types';
 import { toModelMessages } from './history';
 import { buildInstructions } from './instructions';
-import { AGENT_TOOLS, ResponderInputSchema, toFinalAnswer, TURN_KEY } from './tools';
+import { AGENT_TOOLS, ReplyInputSchema, toFinalAnswer, TURN_KEY } from './tools';
 import { TurnState, type TurnDeps } from './turn';
 
 type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
 
 export interface LlmResponderOptions {
-  /** Nome exibido em "Respondido por", ex.: "Gemini (gemini-flash-lite-latest)". */
+  /** Name shown in "Answered by", e.g. "Gemini (gemini-flash-lite-latest)". */
   readonly name: string;
-  /** String do roteador do Mastra ("google/…", "groq/…") ou um modelo (testes). */
+  /** Mastra router string ("google/…", "groq/…") or a model (tests). */
   readonly model: AgentModel;
   readonly deps: TurnDeps;
   readonly maxSteps?: number;
   readonly timeoutMs?: number;
   /**
-   * 'required' obriga o modelo a sempre usar uma ferramenta (garante o registro da
-   * decisão). Nem todo provedor aceita bem: no Groq, usar 'auto'.
+   * 'required' forces the model to always use a tool (guarantees the decision is
+   * recorded). Not every provider handles it well: on Groq, use 'auto'.
    */
   readonly toolChoice?: 'required' | 'auto';
-  /** Opções específicas do provedor (ex.: esforço de raciocínio no Groq). */
+  /** Provider-specific options (e.g. reasoning effort on Groq). */
   readonly providerOptions?: Record<string, Record<string, string>>;
 }
 
-/** Abaixo disso, sem outra ação, o agent pede ajuda a um analista (Anexo A). */
+/** Below this, with no other action, the agent asks an analyst for help (Appendix A). */
 export const LOW_CONFIDENCE = 0.35;
 
 /**
- * Agent com IA (Mastra). O modelo decide quais ferramentas usar; o código decide o
- * que é regra: cards a partir de dados reais, oferta de analista para chamado vencido
- * e transferência quando a confiança é baixa.
+ * AI agent (Mastra). The model decides which tools to use; the code decides what is a
+ * rule: cards built from real data, offering an analyst for an overdue ticket and
+ * handing off when confidence is low.
  */
 export class LlmResponder implements AgentResponder {
   readonly name: string;
@@ -68,9 +68,9 @@ export class LlmResponder implements AgentResponder {
   }
 
   /**
-   * Gera a resposta. Se o modelo errar o FORMATO (chamada de ferramenta inválida ou
-   * resposta sem decisão), tenta mais uma vez: é sorteio, e a segunda costuma sair certa.
-   * Falha do provedor (cota, fora do ar, tempo) vai direto para o próximo da cadeia.
+   * Generates the reply. If the model gets the FORMAT wrong (invalid tool call or a reply
+   * with no decision), it tries once more: it is a matter of luck, and the second usually works.
+   * A provider failure (quota, down, timeout) goes straight to the next one in the chain.
    */
   async respond(ctx: AgentContext, emit?: AgentEmitter): Promise<AgentReply> {
     const started = Date.now();
@@ -78,7 +78,7 @@ export class LlmResponder implements AgentResponder {
     for (let attempt = 1; ; attempt++) {
       const turn = new TurnState(ctx, this.deps, emit);
       if (previous) {
-        turn.step({ label: 'o modelo errou o formato, tentei de novo', detail: previous, status: 'error' });
+        turn.step({ label: 'the model got the format wrong, tried again', detail: previous, status: 'error' });
       }
       try {
         return await this.attempt(ctx, turn, started);
@@ -103,7 +103,7 @@ export class LlmResponder implements AgentResponder {
       const output = await this.agent.stream(toModelMessages(ctx.history), {
         requestContext,
         maxSteps: this.maxSteps,
-        // Para assim que a resposta final é entregue (sem um passo extra de texto).
+        // Stops as soon as the final answer is delivered (no extra text step).
         stopWhen: [() => turn.final !== null],
         toolChoice: this.toolChoice,
         ...(this.providerOptions ? { providerOptions: this.providerOptions } : {}),
@@ -115,7 +115,7 @@ export class LlmResponder implements AgentResponder {
         },
       });
       for await (const chunk of output.fullStream) {
-        if (chunk.type === 'error') throw (chunk.payload as { error?: unknown }).error ?? new Error('erro no modelo');
+        if (chunk.type === 'error') throw (chunk.payload as { error?: unknown }).error ?? new Error('model error');
         if (chunk.type === 'tool-call') tools.push((chunk.payload as { toolName: string }).toolName);
       }
       text = (await output.text) ?? '';
@@ -127,30 +127,30 @@ export class LlmResponder implements AgentResponder {
       throw new Kind(this.name, describeError(err), { cause: err });
     }
 
-    // Alguns modelos (ex.: gpt-oss no Groq) escrevem a resposta final no texto em vez de
-    // chamar a ferramenta. Lemos a decisão de lá para não perdê-la.
+    // Some models (e.g. gpt-oss on Groq) write the final answer in the text instead of
+    // calling the tool. We read the decision from there so it is not lost.
     if (!turn.final && text.trim()) {
       const salvaged = salvageFinalAnswer(text);
       if (salvaged) {
         turn.final = salvaged;
         turn.steps.push({
-          label: 'leu a decisão escrita no texto',
-          detail: 'O modelo escreveu a resposta no texto em vez de chamar a ferramenta "responder".',
+          label: 'read the decision written in the text',
+          detail: 'The model wrote the answer in the text instead of calling the "reply" tool.',
         });
       }
     }
 
-    // Sem decisão registrada, a resposta não vai para o funcionário: não há "por quê?"
-    // para mostrar e o texto pode afirmar algo que nenhuma ferramenta fez. O turno é
-    // desfeito e a cadeia de reserva tenta o próximo (outra IA ou o modo básico).
+    // With no recorded decision, the reply does not go to the employee: there is no "why?"
+    // to show and the text may claim something no tool did. The turn is undone and the
+    // fallback chain tries the next one (another AI or basic mode).
     const final = turn.final;
     if (!final) {
       await this.discard(turn);
       throw new MalformedOutputError(
         this.name,
         text.trim()
-          ? 'o modelo respondeu sem registrar a decisão; a resposta foi descartada'
-          : 'o modelo terminou sem resposta',
+          ? 'the model replied without recording the decision; the reply was discarded'
+          : 'the model finished without a reply',
       );
     }
 
@@ -158,8 +158,8 @@ export class LlmResponder implements AgentResponder {
     const blocks: MessageBlock[] = [];
     const steps: AgentStep[] = turn.steps;
 
-    // Cards: só de chamados que as ferramentas devolveram neste turno (ou buscados agora,
-    // com a privacidade aplicada pelo service desk).
+    // Cards: only for tickets the tools returned in this turn (or fetched now, with
+    // privacy enforced by the service desk).
     const shown = [];
     for (const id of final.showTickets) {
       const key = id.trim().toUpperCase();
@@ -175,17 +175,17 @@ export class LlmResponder implements AgentResponder {
     if (turn.draft) blocks.push({ type: 'ticket_draft', draft: turn.draft });
 
     const options: QuickReply[] = final.options.map((label) => ({ label }));
-    // Regra: chamado vencido → oferecer analista (Anexo A), mesmo que o modelo esqueça.
+    // Rule: overdue ticket → offer an analyst (Appendix A), even if the model forgets.
     const overdue = shown.some((t) => t.sla.overdue);
-    if (overdue && !turn.handoff && !options.some((o) => /analista/i.test(o.label))) {
-      options.push({ label: 'Falar com um analista' });
-      steps.push({ label: 'ofereceu um analista', detail: 'Regra: chamado com prazo vencido.' });
+    if (overdue && !turn.handoff && !options.some((o) => /analyst/i.test(o.label))) {
+      options.push({ label: 'Talk to an analyst' });
+      steps.push({ label: 'offered an analyst', detail: 'Rule: overdue ticket.' });
     }
     if (!turn.draft && options.length > 0) {
       blocks.push({ type: 'quick_replies', question: final.question, options: options.slice(0, 4) });
     }
 
-    // Regra: sem segurança e sem outra ação → pede ajuda a um analista.
+    // Rule: not confident and no other action → asks an analyst for help.
     let handoff: HandoffRequest | undefined = turn.handoff ?? undefined;
     let reply = message;
     if (!handoff && !turn.draft && final.confidence < LOW_CONFIDENCE) {
@@ -193,13 +193,13 @@ export class LlmResponder implements AgentResponder {
         reason: 'low_confidence',
         group: 'N1',
         confidence: final.confidence,
-        summary: `O agent não teve segurança para decidir (confiança ${Math.round(final.confidence * 100)}%). Entendeu: ${final.understood}. Última mensagem: "${ctx.text}"`,
+        summary: `The agent was not confident enough to decide (confidence ${Math.round(final.confidence * 100)}%). It understood: ${final.understood}. Last message: "${ctx.text}"`,
       };
       steps.push({
-        label: 'pediu ajuda a um analista',
-        detail: `Confiança ${Math.round(final.confidence * 100)}%, abaixo de ${LOW_CONFIDENCE * 100}%.`,
+        label: 'asked an analyst for help',
+        detail: `Confidence ${Math.round(final.confidence * 100)}%, below ${LOW_CONFIDENCE * 100}%.`,
       });
-      reply = `${message}\n\nComo não tenho segurança para resolver isso sozinho, chamei um analista para ajudar.`;
+      reply = `${message}\n\nI am not confident enough to solve this on my own, so I called an analyst to help.`;
     }
 
     const trace: AgentTrace = {
@@ -218,26 +218,26 @@ export class LlmResponder implements AgentResponder {
   }
 
   /**
-   * Desfaz o que o turno gravou antes de falhar: o rascunho montado nunca chegou ao
-   * funcionário, então não pode ficar pendente (um "sim" depois confirmaria algo que ele
-   * não viu). O rascunho que estava pendente antes do turno volta a valer.
+   * Undoes what the turn saved before failing: the draft never reached the employee, so it
+   * cannot stay pending (a later "yes" would confirm something they have not seen). The
+   * draft that was pending before the turn is valid again.
    */
   private async discard(turn: TurnState): Promise<void> {
     if (!turn.draft) return;
     await this.deps.drafts
       .discard(turn.draft.id, turn.ctx.pendingDraft ?? null, turn.ctx.now)
-      .catch((err: unknown) => console.warn('[agent] não consegui desfazer o rascunho', turn.draft?.id, err));
+      .catch((err: unknown) => console.warn('[agent] could not undo the draft', turn.draft?.id, err));
   }
 }
 
-/** Tentativas por resposta quando o modelo erra o formato (não quando o provedor falha). */
+/** Attempts per reply when the model gets the format wrong (not when the provider fails). */
 const MAX_ATTEMPTS = 2;
 
-/** O modelo respondeu, mas fora do formato: vale tentar de novo antes de trocar de provedor. */
+/** The model replied, but in the wrong format: worth another try before switching providers. */
 class MalformedOutputError extends ResponderUnavailableError {}
 
 /**
- * Chamada de ferramenta malformada, recusada pelo provedor (ex.: Groq: "Parsing failed",
+ * Malformed tool call, refused by the provider (e.g. Groq: "Parsing failed",
  * "attempted to call tool 'json' which was not in request.tools").
  */
 export function isMalformedOutput(err: unknown): boolean {
@@ -250,47 +250,40 @@ export function isMalformedOutput(err: unknown): boolean {
   );
 }
 
-/** Mensagem curta e sem dados sensíveis para o registro de decisões. */
+/** Short message with no sensitive data, for the decision record. */
 function describeError(err: unknown): string {
   if (err && typeof err === 'object') {
     const e = err as { statusCode?: number; status?: number; name?: string; message?: string };
     const status = e.statusCode ?? e.status;
-    if (status === 429) return 'limite de uso do provedor atingido (429)';
-    if (status === 401 || status === 403) return `chave do provedor recusada (${status})`;
-    if (status && status >= 500) return `provedor fora do ar (${status})`;
-    if (e.name?.includes('Timeout')) return 'tempo de resposta esgotado';
-    if (e.message?.match(/api key/i)) return 'chave do provedor ausente ou inválida';
+    if (status === 429) return 'provider usage limit reached (429)';
+    if (status === 401 || status === 403) return `provider key refused (${status})`;
+    if (status && status >= 500) return `provider down (${status})`;
+    if (e.name?.includes('Timeout')) return 'response timed out';
+    if (e.message?.match(/api key/i)) return 'provider key missing or invalid';
     if (e.message) return e.message.slice(0, 160);
   }
-  return 'falha desconhecida do provedor';
+  return 'unknown provider failure';
 }
 
 /**
- * Lê a decisão que o modelo escreveu no texto em vez de chamar `responder`. Aceita os
- * dois formatos vistos no gpt-oss: um objeto JSON e uma lista "chave: valor" (com ou
- * sem acento nas chaves). Só aceita se todos os campos obrigatórios passarem no schema.
+ * Reads the decision the model wrote in the text instead of calling `reply`. Accepts the
+ * two formats seen in gpt-oss: a JSON object and a "key: value" list. It only accepts the
+ * result if every required field passes the schema.
  */
 export function salvageFinalAnswer(text: string): ReturnType<typeof toFinalAnswer> | null {
   for (const raw of [jsonFields(text), keyValueFields(text)]) {
     if (!raw) continue;
-    // null → ausente (o schema usa campos opcionais); chaves sem acento, como no schema.
+    // null → absent (the schema uses optional fields); lowercase keys, as in the schema.
     const cleaned = Object.fromEntries(
       Object.entries(raw)
         .filter(([, v]) => v !== null)
-        .map(([k, v]) => [plainKey(k), v]),
+        .map(([k, v]) => [k.toLowerCase().trim(), v]),
     );
-    const parsed = ResponderInputSchema.safeParse(cleaned);
+    const parsed = ReplyInputSchema.safeParse(cleaned);
     if (parsed.success) return toFinalAnswer(parsed.data);
   }
   return null;
 }
-
-const plainKey = (key: string) =>
-  key
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
 
 function jsonFields(text: string): Record<string, unknown> | null {
   const start = text.indexOf('{');
@@ -304,11 +297,11 @@ function jsonFields(text: string): Record<string, unknown> | null {
   }
 }
 
-/** Chaves da ferramenta `responder`, com as variações de acento que o modelo usa. */
+/** Keys of the `reply` tool. */
 const KEY_PATTERN =
-  /(?<![\p{L}_])["']?(mensagem|inten[cç][aã]o|entendimento|confian[cç]a|motivo|mostrar_chamados|mostrar_artigo|pergunta|op[cç][oõ]es)["']?\s*:/giu;
+  /(?<![\p{L}_])["']?(message|intent|understanding|confidence|reason|show_tickets|show_article|question|options)["']?\s*:/giu;
 
-/** `confianca: 0.98 entendimento: "..." opcoes: ["a", "b"]` → objeto. */
+/** `confidence: 0.98 understanding: "..." options: ["a", "b"]` → object. */
 function keyValueFields(text: string): Record<string, unknown> | null {
   const matches = [...text.matchAll(KEY_PATTERN)];
   if (matches.length < 2) return null;

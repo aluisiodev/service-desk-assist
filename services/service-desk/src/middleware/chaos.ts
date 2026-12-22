@@ -4,9 +4,9 @@ import type { AppEnv, ChaosOptions } from '../context';
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
- * Simula o sistema legado instável: de vez em quando ele "cai" por alguns segundos e
- * todas as requisições recebem 503 até voltar. A falha acontece antes do handler, então
- * nunca deixa escrita pela metade.
+ * Simulates the unstable legacy system: every now and then it "goes down" for a few seconds and
+ * every request gets a 503 until it is back. The failure happens before the handler, so
+ * it never leaves a write half done.
  */
 export function chaos(options: ChaosOptions) {
   const random = options.random ?? Math.random;
@@ -25,7 +25,7 @@ export function chaos(options: ChaosOptions) {
       const retryAfter = Math.max(1, Math.ceil((outageUntil - t) / 1000));
       c.header('Retry-After', String(retryAfter));
       return c.json(
-        { error: { code: 'service_unavailable', message: 'Sistema de chamados indisponível no momento.' } },
+        { error: { code: 'service_unavailable', message: 'Ticket system unavailable at the moment.' } },
         503,
       );
     }

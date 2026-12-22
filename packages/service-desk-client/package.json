@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Cliente tipado do service desk, com timeout, retry com backoff e idempotência para o sistema legado instável.",
+  "description": "Typed service desk client with timeout, retry with backoff and idempotency for the unstable legacy system.",
   "exports": {
     ".": "./src/index.ts"
   },

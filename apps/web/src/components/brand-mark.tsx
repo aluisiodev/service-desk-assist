@@ -1,6 +1,6 @@
 /**
- * Marca do app: um balão de conversa com um "certo" (problema de TI resolvido numa conversa).
- * O "certo" é um furo no desenho (evenodd), então funciona em qualquer cor de fundo.
+ * App mark: a speech bubble with a check mark (an IT problem solved in a conversation).
+ * The check mark is a hole in the drawing (evenodd), so it works on any background color.
  */
 export function BrandMark({ className = 'size-5', color = '#037AF6' }: { className?: string; color?: string }) {
   return (

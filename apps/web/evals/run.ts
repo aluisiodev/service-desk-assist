@@ -1,13 +1,13 @@
 /**
- * Evals das decisões do agent com os provedores de IA reais (usa as chaves do .env).
+ * Evals of the agent's decisions with the real AI providers (uses the keys in .env).
  *
- *   npm run evals                     → Gemini e Groq (os que tiverem chave)
- *   npm run evals -- google           → só um provedor
- *   npm run evals -- google vpn       → só os casos cujo id contém "vpn"
+ *   npm run evals                     → Gemini and Groq (whichever have a key)
+ *   npm run evals -- google           → a single provider
+ *   npm run evals -- google vpn       → only the cases whose id contains "vpn"
  *
- * Cada caso é uma conversa com resultado esperado (ver cases.ts). O script dá uma nota,
- * mostra o que falhou e grava o detalhe em evals/results/. As chaves nunca são exibidas.
- * Sai com código 1 se a nota ficar abaixo de EVALS_MIN_SCORE (padrão 0,8).
+ * Each case is a conversation with an expected result (see cases.ts). The script gives a score,
+ * shows what failed and saves the details in evals/results/. Keys are never displayed.
+ * Exits with code 1 if the score is below EVALS_MIN_SCORE (default 0.8).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -45,8 +45,8 @@ const minScore = Number(process.env.EVALS_MIN_SCORE ?? 0.8);
 
 const RATE_LIMIT_WAIT_S = Number(process.env.EVALS_RATE_LIMIT_WAIT_S ?? 60);
 
-// O Mastra imprime o erro bruto do provedor (dezenas de linhas). Aqui o resultado do caso
-// já diz o que falhou, então essas mensagens ficam de fora para o relatório ser legível.
+// Mastra prints the provider's raw error (dozens of lines). Here the case result already
+// says what failed, so those messages are left out to keep the report readable.
 const consoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
   const first = typeof args[0] === 'string' ? args[0] : '';
@@ -61,7 +61,7 @@ async function evaluate(provider: Provider) {
   const name = `${p.label} (${p.model})`;
   console.log(`\n══════ Evals · ${name} ══════`);
   if (!p.hasKey) {
-    console.log('  (pulado: sem chave no .env)');
+    console.log('  (skipped: no key in .env)');
     return null;
   }
   const results: CaseResult[] = [];
@@ -80,13 +80,11 @@ async function evaluate(provider: Provider) {
           }),
         c,
       );
-    // Plano gratuito tem limite por minuto (no Gemini, 15 requisições): isso não é erro do
-    // agent, então esperamos a janela passar e repetimos o caso.
+    // The free plan has a per-minute limit (on Gemini, 15 requests): that is not an agent
+    // error, so we wait for the window to pass and repeat the case.
     let result = await run();
     for (let retry = 1; retry <= 3 && hitRateLimit(result); retry++) {
-      console.log(
-        `  … ${c.id}: limite por minuto do provedor, aguardando ${RATE_LIMIT_WAIT_S} s (tentativa ${retry}/3)`,
-      );
+      console.log(`  … ${c.id}: provider per-minute limit, waiting ${RATE_LIMIT_WAIT_S} s (attempt ${retry}/3)`);
       await new Promise((r) => setTimeout(r, RATE_LIMIT_WAIT_S * 1000));
       result = await run();
     }
@@ -101,24 +99,24 @@ async function evaluate(provider: Provider) {
     );
     for (const f of result.failed) console.log(`      ✗ ${f}`);
     if (result.failed.length > 0) {
-      const tools = result.observation.tools.join(' → ') || '(nenhuma)';
-      console.log(`      · ferramentas: ${tools}`);
+      const tools = result.observation.tools.join(' → ') || '(none)';
+      console.log(`      · tools: ${tools}`);
       console.log(
-        `      · última resposta: ${(result.observation.last?.text ?? '(nenhuma)').replace(/\s+/g, ' ').slice(0, 160)}`,
+        `      · last reply: ${(result.observation.last?.text ?? '(none)').replace(/\s+/g, ' ').slice(0, 160)}`,
       );
     }
   }
   const s = summarize(results);
   console.log(
-    `\n  Nota: ${s.passedChecks}/${s.checks} verificações (${pct(s.score)}) · ${s.perfectCases}/${s.cases} casos perfeitos · ` +
-      `${s.errors} erro(s) · ${s.avgSecondsPerReply.toFixed(1)} s e ${Math.round(s.avgTokensPerReply)} tokens por resposta`,
+    `\n  Score: ${s.passedChecks}/${s.checks} checks (${pct(s.score)}) · ${s.perfectCases}/${s.cases} perfect cases · ` +
+      `${s.errors} error(s) · ${s.avgSecondsPerReply.toFixed(1)} s and ${Math.round(s.avgTokensPerReply)} tokens per reply`,
   );
 
   const dir = join(here, 'results');
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${provider}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   writeFileSync(file, JSON.stringify({ provider: name, summary: s, results }, null, 2));
-  console.log(`  Detalhes: ${file}`);
+  console.log(`  Details: ${file}`);
   return { name, summary: s };
 }
 
@@ -126,8 +124,8 @@ const outcomes = [];
 for (const t of targets) outcomes.push(await evaluate(t));
 const ran = outcomes.filter((o): o is NonNullable<typeof o> => o !== null);
 
-console.log('\n══════ Resumo ══════');
-if (ran.length === 0) console.log('  Nenhum provedor com chave no .env.');
+console.log('\n══════ Summary ══════');
+if (ran.length === 0) console.log('  No provider with a key in .env.');
 for (const o of ran)
-  console.log(`  ${o.name}: ${pct(o.summary.score)} (${o.summary.perfectCases}/${o.summary.cases} casos perfeitos)`);
+  console.log(`  ${o.name}: ${pct(o.summary.score)} (${o.summary.perfectCases}/${o.summary.cases} perfect cases)`);
 process.exit(ran.some((o) => o.summary.score < minScore) ? 1 : 0);
