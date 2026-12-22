@@ -1,5 +1,7 @@
 # Service-desk assist
 
+[![CI](https://github.com/aluisiodev/service-desk-assist/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aluisiodev/service-desk-assist/actions/workflows/ci.yml)
+
 IT support agent for the service desk of Example Corp (a fictional company). The employee describes the problem in a chat; the agent checks their tickets, searches the help center, prepares tickets for them to confirm and calls an analyst when needed. The analyst follows everything in a console, with the reason behind every decision the agent made.
 
 ## Running it
@@ -32,6 +34,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm test` | Unit and integration tests (Vitest), with no network and no AI key |
 | `npm run test:e2e` | End-to-end browser tests (Playwright). The first time: `npx playwright install chromium` |
 | `npm run evals` | Evals of the agent's decisions against the real Gemini and Groq (uses the keys in `.env`), with a score |
+| `npm run benchmark:workspace` | Measures the Google Workspace integration with simulated outages (after `npm run build`) and saves the result to `docs/benchmarks` |
 | `npm run agent:smoke` | Talks to the real Gemini and Groq and shows every decision (manual inspection) |
 | `npm run agent:models` | Lists the models your `.env` keys can use |
 | `npm run typecheck` | Strict type checking in every package |
@@ -44,7 +47,11 @@ Besides the chat, an employee can open a ticket through a Google form. A script 
 
 ![Demo: the Google Forms response lands in the spreadsheet, becomes a critical ticket with a number and a deadline, and triggers a confirmation email](docs/demo-google-forms.gif)
 
-Recorded on the deployed app, with sample data and shortened waits, before the project was translated: the form and the spreadsheet in it are still in Portuguese. Setup, permissions and decisions: [integrations/google-workspace](integrations/google-workspace/README.md).
+Recorded on the deployed app, with sample data and shortened waits, before the project was translated: the form and the spreadsheet in it are still in Portuguese.
+
+**Measured with the ticket system failing on purpose** (5% chance of a 4 s outage per request): 100 out of 100 tickets were opened, half of them in up to 0.10 s and 95% in up to 4.15 s, because the integration waits for the outage to end and tries again. Sending all 100 again with the same keys created no duplicate. These are local numbers, with no internet latency: [method and full result](docs/benchmarks/workspace-2026-12-22.md).
+
+Setup, permissions and decisions: [integrations/google-workspace](integrations/google-workspace/README.md).
 
 ## Deploying
 
@@ -240,9 +247,11 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
 | AI agent | **Simulated** model with a script: Screen 2 flow, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
-| Google Workspace | The Apps Script code runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
+| Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
 | Evals | `npm run evals`: 10 scored cases, against Gemini and Groq |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
+
+In numbers: **207 unit and integration tests** (`npm test`) and **13 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
