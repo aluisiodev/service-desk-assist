@@ -1,4 +1,4 @@
-import { addBusinessMinutes, businessMinutesPerDay, NEXO_CALENDAR, type BusinessCalendar } from './business-time';
+import { addBusinessMinutes, businessMinutesPerDay, DEFAULT_CALENDAR, type BusinessCalendar } from './business-time';
 import { SLA_RUNNING_STATUSES, type Priority, type SlaInfo, type Ticket } from './types';
 
 /**
@@ -21,7 +21,7 @@ export const SLA_POLICY: Record<Priority, SlaRule> = {
 };
 
 /** Quando vence o prazo de um chamado com esta prioridade, contado a partir de `reference`. */
-export function computeDueAt(priority: Priority, reference: Date, cal: BusinessCalendar = NEXO_CALENDAR): Date {
+export function computeDueAt(priority: Priority, reference: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
   const rule = SLA_POLICY[priority];
   return rule.clock === 'calendar'
     ? new Date(reference.getTime() + rule.minutes * 60_000)
@@ -32,7 +32,7 @@ export function computeDueAt(priority: Priority, reference: Date, cal: BusinessC
 export function computeSla(
   ticket: Pick<Ticket, 'priority' | 'status' | 'slaReferenceAt'>,
   now: Date,
-  cal: BusinessCalendar = NEXO_CALENDAR,
+  cal: BusinessCalendar = DEFAULT_CALENDAR,
 ): SlaInfo {
   const target = SLA_POLICY[ticket.priority].label;
   if (!SLA_RUNNING_STATUSES.includes(ticket.status)) {

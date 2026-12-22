@@ -55,7 +55,7 @@ test('transferência: funcionária pede analista; analista assume, responde, dev
 
   // Devolver ao agent: o assistente volta a responder.
   await juliana.getByRole('button', { name: 'Devolver ao agent' }).click();
-  await expect(ana.getByText(/devolveu a conversa ao Nexo Assist/)).toBeVisible();
+  await expect(ana.getByText(/devolveu a conversa ao Service-desk assist/)).toBeVisible();
   await expect(ana.getByText(/Assistente (online|em modo básico)/)).toBeVisible();
   await send(ana, 'Qual o horário do service desk?');
   await expect(ana.getByText('De segunda a sexta, das 8h às 18h').last()).toBeVisible();

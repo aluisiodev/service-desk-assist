@@ -1,5 +1,5 @@
 import type { Client } from '@libsql/client';
-import { NEXO_CALENDAR, TicketSchema } from '@nexo/domain';
+import { DEFAULT_CALENDAR, TicketSchema } from '@sda/domain';
 import { migrate } from '../db/client';
 import { TABLES_DROP_ORDER } from '../db/schema';
 import { createRepositories } from '../context';
@@ -9,7 +9,7 @@ const DAY_MS = 86_400_000;
 
 /** Converte "N dias atrás às HH:MM (São Paulo)" em ISO, a partir de `now`. */
 export function resolveRelative(now: Date, rel: RelativeTime): string {
-  const offsetMs = NEXO_CALENDAR.utcOffsetMinutes * 60_000;
+  const offsetMs = DEFAULT_CALENDAR.utcOffsetMinutes * 60_000;
   const local = new Date(now.getTime() + offsetMs - rel.daysAgo * DAY_MS);
   local.setUTCHours(rel.hour, rel.minute ?? 0, 0, 0);
   let utc = local.getTime() - offsetMs;

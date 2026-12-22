@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addBusinessMinutes, NEXO_CALENDAR, type BusinessCalendar } from './business-time';
+import { addBusinessMinutes, DEFAULT_CALENDAR, type BusinessCalendar } from './business-time';
 
 /**
  * Estados de uma conversa do chat (não confundir com o status de um chamado).
@@ -129,7 +129,7 @@ export function nextRoute(status: ConversationStatus, agentMessageCount: number)
  * Até quando um analista deve falar com o funcionário depois da transferência.
  * Crítico segue o plantão (1 hora corrida); o resto, 2 horas úteis.
  */
-export function handoffDueAt(reason: HandoffReason, at: Date, cal: BusinessCalendar = NEXO_CALENDAR): Date {
+export function handoffDueAt(reason: HandoffReason, at: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
   return reason === 'critical' ? new Date(at.getTime() + 60 * 60_000) : addBusinessMinutes(at, 120, cal);
 }
 

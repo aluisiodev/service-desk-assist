@@ -13,7 +13,7 @@ import {
   type TicketListFilter,
   type TicketView,
   type TransferTicketInput,
-} from '@nexo/domain';
+} from '@sda/domain';
 import type { z } from 'zod';
 import type { Actor, Repositories } from '../context';
 import { conflict, forbidden, notFound } from '../errors';

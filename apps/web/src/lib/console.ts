@@ -5,7 +5,7 @@ import {
   HandoffReasonSchema,
   SupportGroupSchema,
   type SupportGroup,
-} from '@nexo/domain';
+} from '@sda/domain';
 import { z } from 'zod';
 import { ChatMessageSchema, TicketSummarySchema } from './chat';
 

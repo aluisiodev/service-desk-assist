@@ -23,6 +23,10 @@ const EnvSchema = z.object({
   // Limites de uso (0 desliga). Por minuto: por funcionário. Diário: respostas com IA no app todo.
   CHAT_RATE_LIMIT_PER_MINUTE: opt(z.coerce.number().int().min(0).default(10)),
   AI_DAILY_CALL_LIMIT: opt(z.coerce.number().int().min(0).default(300)),
+
+  // Integração com o Google Workspace. Sem a chave, as rotas de integração ficam desligadas (404).
+  WORKSPACE_INTEGRATION_KEY: opt(z.string().min(32, 'precisa ter ao menos 32 caracteres').optional()),
+  WORKSPACE_RATE_LIMIT_PER_MINUTE: opt(z.coerce.number().int().min(0).default(60)),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;

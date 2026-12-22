@@ -15,7 +15,7 @@ const JULIANA_VIEW = { id: JULIANA.employeeId, group: JULIANA.supportGroup };
 
 const item = (over: Partial<QueueItem> = {}): QueueItem => ({
   id: 'c_1',
-  employee: { id: 'emp-ana', name: 'Ana Souza', email: 'ana.souza@nexo.com.br', department: 'Financeiro' },
+  employee: { id: 'emp-ana', name: 'Ana Souza', email: 'ana.souza@example.com', department: 'Financeiro' },
   status: 'agent',
   assignedAnalystId: null,
   assignedAnalystName: null,
@@ -186,7 +186,7 @@ describe('ConsoleService', () => {
 
     const returned = await consoleService.act(JULIANA, id, 'return');
     expect(returned.conversation.status).toBe('agent');
-    expect(returned.messages.at(-1)?.text).toMatch(/devolveu a conversa ao Nexo Assist/);
+    expect(returned.messages.at(-1)?.text).toMatch(/devolveu a conversa ao Service-desk assist/);
 
     const closed = await consoleService.act(RAFAEL, id, 'close');
     expect(closed.conversation).toMatchObject({

@@ -11,7 +11,7 @@ const rootEnv = resolve(repoRoot, '.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
-  // Os pacotes do monorepo (@nexo/*) ficam fora de apps/web.
+  // Os pacotes do monorepo (@sda/*) ficam fora de apps/web.
   turbopack: { root: repoRoot },
   outputFileTracingRoot: repoRoot,
   poweredByHeader: false,

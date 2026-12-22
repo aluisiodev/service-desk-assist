@@ -9,7 +9,7 @@ import {
   type ConversationStatus,
   type HandoffReason,
   type SupportGroup,
-} from '@nexo/domain';
+} from '@sda/domain';
 import { z } from 'zod';
 import {
   AgentTraceSchema,

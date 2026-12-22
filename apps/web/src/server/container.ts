@@ -1,5 +1,5 @@
 import 'server-only';
-import { createServiceDeskClient, type ServiceDeskClient } from '@nexo/service-desk-client';
+import { createServiceDeskClient, type ServiceDeskClient } from '@sda/service-desk-client';
 import { buildResponder } from './agent/build-responder';
 import { ConsoleService } from './console/service';
 import type { AgentResponder, ServiceDeskAccess } from './agent/types';
@@ -10,6 +10,7 @@ import { openAppDatabase } from './db/open';
 import { DraftRepository } from './drafts/repository';
 import { DraftService } from './drafts/service';
 import { env } from './env';
+import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
 
@@ -24,13 +25,15 @@ export interface Container {
   readonly responder: AgentResponder;
   /** Mensagens por minuto por funcionário para o assistente (protege a cota de IA). */
   readonly chatRateLimit: RateLimiter;
+  /** Rotas chamadas pelo Google Apps Script (sem sessão de navegador; autenticam por chave). */
+  readonly workspace: WorkspaceApi;
 }
 
 /**
  * Monta as dependências uma única vez por processo. Fica em globalThis para sobreviver
  * ao hot reload do `next dev` sem abrir conexões novas a cada edição.
  */
-const holder = globalThis as typeof globalThis & { __nexoContainer?: Promise<Container> };
+const holder = globalThis as typeof globalThis & { __appContainer?: Promise<Container> };
 
 async function build(): Promise<Container> {
   const e = env();
@@ -85,13 +88,18 @@ async function build(): Promise<Container> {
     serviceDeskAccess,
     responder,
     chatRateLimit: new RateLimiter(e.CHAT_RATE_LIMIT_PER_MINUTE),
+    workspace: createWorkspaceApi({
+      integrationKey: e.WORKSPACE_INTEGRATION_KEY,
+      serviceDesk,
+      rateLimit: new RateLimiter(e.WORKSPACE_RATE_LIMIT_PER_MINUTE),
+    }),
   };
 }
 
 export function container(): Promise<Container> {
-  holder.__nexoContainer ??= build().catch((err: unknown) => {
-    holder.__nexoContainer = undefined;
+  holder.__appContainer ??= build().catch((err: unknown) => {
+    holder.__appContainer = undefined;
     throw err;
   });
-  return holder.__nexoContainer;
+  return holder.__appContainer;
 }

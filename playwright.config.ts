@@ -56,7 +56,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
   webServer: [
     {
-      command: 'npm run start -w @nexo/service-desk',
+      command: 'npm run start -w @sda/service-desk',
       url: `http://localhost:${SD_PORT}/health`,
       env,
       reuseExistingServer: false,
@@ -64,7 +64,7 @@ export default defineConfig({
     },
     {
       // Build de produção, como numa publicação de verdade.
-      command: 'npm run build -w @nexo/web && npm run start -w @nexo/web',
+      command: 'npm run build -w @sda/web && npm run start -w @sda/web',
       url: `http://localhost:${WEB_PORT}/login`,
       env,
       reuseExistingServer: false,

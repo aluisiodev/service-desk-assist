@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORY_LABELS, IMPACT_LABELS, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@nexo/domain';
+import { CATEGORY_LABELS, IMPACT_LABELS, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
 import { BookOpen, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DraftView, MessageBlock, QuickReply, TicketSummary } from '@/lib/chat';

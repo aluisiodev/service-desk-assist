@@ -1,5 +1,6 @@
 'use server';
 
+import { isServiceAccount } from '@sda/domain';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -10,7 +11,7 @@ const LoginSchema = z.object({
   email: z
     .email('Informe um e-mail válido.')
     .transform((e) => e.trim().toLowerCase())
-    .refine((e) => e.endsWith('@nexo.com.br'), 'Use seu e-mail corporativo (@nexo.com.br).'),
+    .refine((e) => e.endsWith('@example.com'), 'Use seu e-mail corporativo (@example.com).'),
   // Desafio: qualquer senha é aceita para os funcionários dos dados de exemplo.
   password: z.string().min(1, 'Informe a senha.'),
   remember: z.boolean(),
@@ -41,7 +42,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   } catch {
     return { email: rawEmail, error: 'O service desk está indisponível agora. Tente de novo em instantes.' };
   }
-  if (!employee) {
+  // Conta técnica de integração responde como e-mail inexistente: ninguém entra por ela.
+  if (!employee || isServiceAccount(employee)) {
     return {
       email: rawEmail,
       error: 'Não encontramos esse e-mail corporativo. Confira o endereço ou ligue no ramal 4000.',

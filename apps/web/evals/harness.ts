@@ -1,4 +1,4 @@
-import type { HandoffReason, SupportGroup } from '@nexo/domain';
+import type { HandoffReason, SupportGroup } from '@sda/domain';
 import type { ChatMessage, DraftView } from '../src/lib/chat';
 import type { TurnDeps } from '../src/server/agent/llm/turn';
 import type { AgentResponder } from '../src/server/agent/types';

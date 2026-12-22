@@ -8,7 +8,7 @@ import { openAppDatabase } from '@/server/db/open';
 import { AiBudget } from '@/server/limits/ai-budget';
 import { RateLimiter } from '@/server/limits/rate-limiter';
 
-const tempDb = () => openAppDatabase(`file:${join(mkdtempSync(join(tmpdir(), 'nexo-limits-')), 'app.db')}`);
+const tempDb = () => openAppDatabase(`file:${join(mkdtempSync(join(tmpdir(), 'sda-limits-')), 'app.db')}`);
 
 describe('limite de mensagens por minuto', () => {
   it('deixa passar uma rajada até o limite; depois espera só a próxima ficha, não o minuto inteiro', () => {

@@ -1,5 +1,5 @@
-import type { HandoffReason, SupportGroup } from '@nexo/domain';
-import type { ActorServiceDeskClient, RetryInfo, ServiceDeskClient } from '@nexo/service-desk-client';
+import type { HandoffReason, SupportGroup } from '@sda/domain';
+import type { ActorServiceDeskClient, RetryInfo, ServiceDeskClient } from '@sda/service-desk-client';
 import type { AgentStep, AgentTrace, ChatMessage, DraftView, MessageBlock } from '../../lib/chat';
 import type { SessionUser } from '../auth/sessions';
 import type { Conversation } from '../conversations/repository';

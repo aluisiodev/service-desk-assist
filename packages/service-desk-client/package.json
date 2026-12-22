@@ -1,5 +1,5 @@
 {
-  "name": "@nexo/service-desk-client",
+  "name": "@sda/service-desk-client",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@nexo/domain": "*",
+    "@sda/domain": "*",
     "zod": "^4.6.7"
   }
 }

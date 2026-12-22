@@ -24,7 +24,7 @@ export interface TestServer {
 }
 
 export async function createTestServer(opts: { chaos?: ChaosOptions; now?: Date } = {}): Promise<TestServer> {
-  const dir = mkdtempSync(join(tmpdir(), 'nexo-sd-'));
+  const dir = mkdtempSync(join(tmpdir(), 'sda-sd-'));
   const db = await openDatabase(`file:${join(dir, 'test.db')}`);
   const now = opts.now ?? NOW;
   await seed(db, now);

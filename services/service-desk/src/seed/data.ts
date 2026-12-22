@@ -1,4 +1,5 @@
-import type { Article, Employee, Ticket, TicketEventKind, ActorType } from '@nexo/domain';
+import { WORKSPACE_ACTOR_ID } from '@sda/domain';
+import type { Article, Employee, Ticket, TicketEventKind, ActorType } from '@sda/domain';
 
 /**
  * Dados de exemplo (Anexo B). As datas são relativas ao momento do seed, para que os
@@ -9,7 +10,7 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'emp-ana',
     name: 'Ana Souza',
-    email: 'ana.souza@nexo.com.br',
+    email: 'ana.souza@example.com',
     department: 'Financeiro',
     role: 'employee',
     supportGroup: null,
@@ -17,7 +18,7 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'emp-bruno',
     name: 'Bruno Tavares',
-    email: 'bruno.tavares@nexo.com.br',
+    email: 'bruno.tavares@example.com',
     department: 'Comercial',
     role: 'employee',
     supportGroup: null,
@@ -25,7 +26,7 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'emp-carla',
     name: 'Carla Mendes',
-    email: 'carla.mendes@nexo.com.br',
+    email: 'carla.mendes@example.com',
     department: 'Controladoria',
     role: 'employee',
     supportGroup: null,
@@ -33,7 +34,7 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'emp-diego',
     name: 'Diego Ramos',
-    email: 'diego.ramos@nexo.com.br',
+    email: 'diego.ramos@example.com',
     department: 'Marketing',
     role: 'employee',
     supportGroup: null,
@@ -41,7 +42,7 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'emp-elisa',
     name: 'Elisa Prado',
-    email: 'elisa.prado@nexo.com.br',
+    email: 'elisa.prado@example.com',
     department: 'Recursos Humanos',
     role: 'employee',
     supportGroup: null,
@@ -49,7 +50,7 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'ana-rafael',
     name: 'Rafael Lima',
-    email: 'rafael.lima@nexo.com.br',
+    email: 'rafael.lima@example.com',
     department: 'TI · Service desk',
     role: 'analyst',
     supportGroup: 'N2',
@@ -57,10 +58,19 @@ export const EMPLOYEES: readonly Employee[] = [
   {
     id: 'ana-juliana',
     name: 'Juliana Costa',
-    email: 'juliana.costa@nexo.com.br',
+    email: 'juliana.costa@example.com',
     department: 'TI · Service desk',
     role: 'analyst',
     supportGroup: 'N1',
+  },
+  {
+    // Conta técnica (não é uma pessoa): lê os chamados para o relatório do Google Workspace.
+    id: WORKSPACE_ACTOR_ID,
+    name: 'Integração Google Workspace',
+    email: 'integracao.workspace@example.com',
+    department: 'TI · Integrações',
+    role: 'analyst',
+    supportGroup: null,
   },
 ];
 
@@ -84,7 +94,7 @@ export const ARTICLES: readonly Article[] = [
     title: 'Trocar ou desbloquear a senha da rede',
     category: 'acesso',
     tags: ['senha', 'bloqueio', 'desbloquear', 'login', 'rede'],
-    body: 'Use o autoatendimento em senha.nexo.com.br: informe seu e-mail corporativo e confirme o código enviado ao celular cadastrado. Depois de 5 tentativas erradas a conta fica bloqueada por 15 minutos e libera sozinha. A nova senha vale para e-mail, VPN e Wi-Fi.',
+    body: 'Use o autoatendimento em senha.example.com: informe seu e-mail corporativo e confirme o código enviado ao celular cadastrado. Depois de 5 tentativas erradas a conta fica bloqueada por 15 minutos e libera sozinha. A nova senha vale para e-mail, VPN e Wi-Fi.',
   },
   {
     id: 'kb-sap-senha',
@@ -112,21 +122,21 @@ export const ARTICLES: readonly Article[] = [
     title: 'Notebook lento depois de atualização',
     category: 'hardware',
     tags: ['notebook', 'lento', 'lentidão', 'atualização', 'windows', 'desempenho'],
-    body: 'Reinicie o notebook (desligar e ligar, não só fechar a tampa), rode o "Diagnóstico Nexo" no portal de softwares e confira se há pelo menos 15 GB livres no disco C:. Se continuar lento, abra um chamado de Hardware informando o resultado do diagnóstico.',
+    body: 'Reinicie o notebook (desligar e ligar, não só fechar a tampa), rode o "Diagnóstico de TI" no portal de softwares e confira se há pelo menos 15 GB livres no disco C:. Se continuar lento, abra um chamado de Hardware informando o resultado do diagnóstico.',
   },
   {
     id: 'kb-instalar-software',
     title: 'Instalar programas',
     category: 'software',
     tags: ['software', 'instalar', 'programa', 'portal de softwares', 'licença'],
-    body: 'Programas homologados ficam no portal de softwares (software.nexo.com.br) e instalam sozinhos. Para um programa fora da lista, abra uma requisição de Software com o nome, a versão e a justificativa; programas pagos precisam de aprovação do gestor.',
+    body: 'Programas homologados ficam no portal de softwares (software.example.com) e instalam sozinhos. Para um programa fora da lista, abra uma requisição de Software com o nome, a versão e a justificativa; programas pagos precisam de aprovação do gestor.',
   },
   {
     id: 'kb-wifi',
     title: 'Wi-Fi do escritório',
     category: 'rede_vpn',
     tags: ['wifi', 'wi-fi', 'internet', 'rede', 'visitante'],
-    body: 'Funcionários usam a rede Nexo-Corp com o login e a senha da rede. Visitantes usam a Nexo-Guest; a senha do dia fica na recepção. Se a Nexo-Corp não aparecer, desligue e ligue o Wi-Fi do notebook.',
+    body: 'Funcionários usam a rede Corp-WiFi com o login e a senha da rede. Visitantes usam a Guest-WiFi; a senha do dia fica na recepção. Se a Corp-WiFi não aparecer, desligue e ligue o Wi-Fi do notebook.',
   },
 ];
 
@@ -186,7 +196,7 @@ export const TICKETS: readonly SeedTicket[] = [
         kind: 'comment',
         actorType: 'analyst',
         actorId: 'ana-juliana',
-        body: 'Pode rodar o Diagnóstico Nexo e me mandar o resultado?',
+        body: 'Pode rodar o Diagnóstico de TI e me mandar o resultado?',
         at: t(7, 9, 30),
       },
       {

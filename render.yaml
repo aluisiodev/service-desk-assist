@@ -4,7 +4,7 @@
 # que tem plano gratuito. Veja "Publicar" no README.
 services:
   - type: web
-    name: nexo-assist
+    name: service-desk-assist
     runtime: node
     plan: free
     region: virginia
@@ -34,3 +34,6 @@ services:
         value: '10'
       - key: AI_DAILY_CALL_LIMIT
         value: '300'
+      # Liga a integração com o Google Workspace; o mesmo valor vai no Apps Script.
+      - key: WORKSPACE_INTEGRATION_KEY
+        sync: false

@@ -1,6 +1,6 @@
-# Nexo Assist
+# Service-desk assist
 
-Agent de atendimento do service desk de TI da Nexo. O funcionário descreve o problema num chat; o agent consulta os chamados dele, busca na central de ajuda, prepara chamados para ele confirmar e chama um analista quando precisa. O analista acompanha tudo num console, com o motivo de cada decisão do agent.
+Agent de atendimento do service desk de TI da Empresa Exemplo (empresa fictícia). O funcionário descreve o problema num chat; o agent consulta os chamados dele, busca na central de ajuda, prepara chamados para ele confirmar e chama um analista quando precisa. O analista acompanha tudo num console, com o motivo de cada decisão do agent.
 
 ## Como rodar
 
@@ -16,10 +16,10 @@ Abra http://localhost:3000 e entre com um e-mail dos dados de exemplo e **qualqu
 
 | Quem | E-mail | O que testar |
 |---|---|---|
-| Ana Souza (funcionária) | ana.souza@nexo.com.br | "Qual o status do meu chamado?" → INC-20311 vencido → "Falar com um analista" |
-| Diego Ramos (funcionário) | diego.ramos@nexo.com.br | Chamado aguardando resposta dele (prazo pausado) |
-| Rafael Lima (analista N2) | rafael.lima@nexo.com.br | Console: casos críticos e vencidos chegam no N2 |
-| Juliana Costa (analista N1) | juliana.costa@nexo.com.br | Console: pedidos de analista e "agent sem segurança" chegam no N1 |
+| Ana Souza (funcionária) | ana.souza@example.com | "Qual o status do meu chamado?" → INC-20311 vencido → "Falar com um analista" |
+| Diego Ramos (funcionário) | diego.ramos@example.com | Chamado aguardando resposta dele (prazo pausado) |
+| Rafael Lima (analista N2) | rafael.lima@example.com | Console: casos críticos e vencidos chegam no N2 |
+| Juliana Costa (analista N1) | juliana.costa@example.com | Console: pedidos de analista e "agent sem segurança" chegam no N1 |
 
 Sem chave de IA o app funciona no **modo básico** (regras, sem IA). Com uma chave gratuita do Gemini (`GOOGLE_GENERATIVE_AI_API_KEY`) e/ou do Groq (`GROQ_API_KEY`) no `.env`, o agent com IA assume. Os bancos SQLite são criados na primeira execução e **sobrevivem a reinícios**.
 
@@ -39,6 +39,21 @@ Sem chave de IA o app funciona no **modo básico** (regras, sem IA). Com uma cha
 | `npm run typecheck` | Checagem de tipos estrita em todos os pacotes |
 | `npm run format` | Formata o código (Prettier) |
 | `npm run db:reset` | Recria o banco do service desk com os dados de exemplo |
+
+## Publicar
+
+O `render.yaml` descreve a publicação no Render (um serviço web roda os dois processos) e os dois bancos ficam no Turso (libSQL).
+
+**Bancos criados antes da versão com o nome atual:** os e-mails de exemplo mudaram para `@example.com`, então o login só funciona depois de recriar o banco do service desk. No banco local, rode `npm run db:reset`. No Turso, rode o mesmo comando apontando para o banco remoto, logo depois de publicar a versão nova. **Isso apaga todos os chamados desse banco** e recria os dados de exemplo:
+
+```powershell
+# Windows (PowerShell), na raiz do projeto
+$env:SERVICE_DESK_DATABASE_URL = "libsql://SEU-BANCO.turso.io"
+$env:SERVICE_DESK_DATABASE_AUTH_TOKEN = "SEU-TOKEN"
+npm run db:reset
+```
+
+Feche esse terminal ao terminar, para os próximos comandos voltarem a usar o banco local.
 
 ## Arquitetura
 
@@ -171,7 +186,7 @@ Para uma versão publicada não esgotar a cota gratuita de IA, há dois limites,
 | GET | `/kb/search?q=` · `/kb/articles/:id` | Central de ajuda |
 | GET | `/employees/lookup?email=` · `/employees/:id` | Login e perfil |
 
-Cabeçalhos: `x-api-key` (chave do serviço), `x-actor-id` (funcionário da sessão), `x-actor-via: agent` (ação feita pelo Nexo Assist em nome dele) e `Idempotency-Key` (em POSTs).
+Cabeçalhos: `x-api-key` (chave do serviço), `x-actor-id` (funcionário da sessão), `x-actor-via: agent` (ação feita pelo Service-desk assist em nome dele) e `Idempotency-Key` (em POSTs).
 
 ## Decisões
 

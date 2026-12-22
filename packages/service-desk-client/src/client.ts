@@ -12,7 +12,7 @@ import {
   type ReopenTicketInput,
   type TicketListFilter,
   type TransferTicketInput,
-} from '@nexo/domain';
+} from '@sda/domain';
 import { z } from 'zod';
 import { isTransientStatus, kindFromStatus, ServiceDeskError } from './errors';
 

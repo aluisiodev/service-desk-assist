@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { NexoMark } from '@/components/nexo-mark';
+import { BrandMark } from '@/components/brand-mark';
 import { currentUser, homeFor } from '@/server/auth/session';
 import { LoginForm } from './login-form';
 
@@ -25,13 +25,13 @@ export default async function LoginPage() {
         <div className="flex justify-center py-10">
           <div className="flex w-full max-w-[380px] flex-col gap-7">
             <div className="flex items-center gap-2.5 lg:hidden">
-              <NexoMark className="size-6" />
-              <span className="text-[17px] font-bold tracking-[-0.2px] text-ink">Nexo Assist</span>
+              <BrandMark className="size-6" />
+              <span className="text-[17px] font-bold tracking-[-0.2px] text-ink">Service-desk assist</span>
             </div>
             <div className="flex flex-col gap-2">
               <h1 className="font-display text-[40px] leading-[1.1] tracking-[-0.8px] text-ink">Entrar</h1>
               <p className="text-[15.5px] leading-normal text-ink-3">
-                Use seu e-mail corporativo e a senha da rede Nexo.
+                Use seu e-mail corporativo e a senha da rede da Empresa Exemplo.
               </p>
             </div>
             <LoginForm />
@@ -39,7 +39,7 @@ export default async function LoginPage() {
         </div>
 
         <footer className="flex justify-between gap-4 text-[12.5px] text-ink-3">
-          <span>© 2026 Nexo · Service desk de TI</span>
+          <span>© 2026 Empresa Exemplo · Service desk de TI</span>
           <span>Privacidade e uso de dados</span>
         </footer>
       </section>
@@ -51,13 +51,13 @@ function Showcase() {
   return (
     <aside className="hidden w-[800px] max-w-[55vw] shrink-0 flex-col justify-between bg-ink px-16 pb-12 pt-10 lg:flex">
       <div className="flex items-center gap-2.5">
-        <NexoMark className="size-6" color="#FFFFFF" />
-        <span className="text-[17px] font-bold tracking-[-0.2px] text-white">Nexo Assist</span>
+        <BrandMark className="size-6" color="#FFFFFF" />
+        <span className="text-[17px] font-bold tracking-[-0.2px] text-white">Service-desk assist</span>
       </div>
 
       <div className="flex flex-col gap-9">
         <div className="flex flex-col gap-[18px]">
-          <p className="text-[13.5px] font-medium text-white/55">Service desk de TI da Nexo</p>
+          <p className="text-[13.5px] font-medium text-white/55">Service desk de TI da Empresa Exemplo</p>
           <h2 className="font-display text-[54px] leading-[1.04] tracking-[-1.2px] text-white">
             Seu problema de TI, resolvido em uma conversa.
           </h2>
@@ -77,7 +77,7 @@ function Showcase() {
             </div>
             <div className="flex flex-col gap-1.5">
               <p className="flex gap-1.5 text-[12.5px]">
-                <span className="font-semibold text-white/80">Nexo Assist</span>
+                <span className="font-semibold text-white/80">Service-desk assist</span>
                 <span className="text-white/45">consultou seus chamados · criou um chamado</span>
               </p>
               <p className="w-[380px] max-w-full rounded-[4px_12px_12px_12px] bg-white/8 px-3.5 py-2.5 text-[13.5px] leading-normal text-white">
