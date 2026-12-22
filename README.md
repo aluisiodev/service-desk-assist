@@ -47,7 +47,7 @@ Besides the chat, an employee can open a ticket through a Google form. A script 
 
 ![Demo: the Google Forms response lands in the spreadsheet, becomes a critical ticket with a number and a deadline, and triggers a confirmation email](docs/demo-google-forms.gif)
 
-Recorded on the deployed app, with sample data and shortened waits, before the project was translated: the form and the spreadsheet in it are still in Portuguese.
+Recorded on the deployed app, with sample data and shortened waits. The email address is hidden, and Google's own buttons and labels, which follow the account's language, were translated or left out.
 
 **Measured with the ticket system failing on purpose** (5% chance of a 4 s outage per request): 100 out of 100 tickets were opened, half of them in up to 0.10 s and 95% in up to 4.15 s, because the integration waits for the outage to end and tries again. Sending all 100 again with the same keys created no duplicate. These are local numbers, with no internet latency: [method and full result](docs/benchmarks/workspace-2026-12-22.md).
 
