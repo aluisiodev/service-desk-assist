@@ -52,7 +52,7 @@ export async function askEverything(t, current) {
     optional: true,
   });
   answers['TIME_ZONE'] = await t.ask({
-    text: 'Time zone',
+    text: 'Time zone, such as America/Sao_Paulo',
     fallback: known('TIME_ZONE', Intl.DateTimeFormat().resolvedOptions().timeZone),
     check: isTimeZone,
   });

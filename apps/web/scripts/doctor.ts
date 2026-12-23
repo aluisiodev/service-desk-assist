@@ -6,7 +6,7 @@
  *
  * It only reads tickets and asks the AI one short question. Keys are never displayed.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { llmSettingsFrom, type LlmProvider } from '../src/server/agent/llm/providers';
@@ -17,6 +17,11 @@ import { ticketSystemFrom } from '../src/server/tickets/ticket-system';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
+// Inside Docker without a key in .env, the container created one (docker-entrypoint.sh).
+const dockerKey = '/data/service-desk.key';
+if (!process.env.SERVICE_DESK_API_KEY && existsSync(dockerKey)) {
+  process.env.SERVICE_DESK_API_KEY = readFileSync(dockerKey, 'utf8');
+}
 
 const MARK = { ok: '✓', warning: '!', problem: '✗' } as const;
 let problems = 0;

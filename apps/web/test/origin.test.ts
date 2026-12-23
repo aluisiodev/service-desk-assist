@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSameOrigin } from '@/server/origin';
+import { isSameOrigin, secureCookie } from '@/server/origin';
 
 const PUBLIC = 'https://service-desk-assist.onrender.com';
 
@@ -53,4 +53,11 @@ describe('origin check (CSRF)', () => {
     expect(isSameOrigin(post({ origin: 'not a url' }), {})).toBe(false);
     expect(isSameOrigin(post({ origin: 'null' }), {})).toBe(false);
   });
+});
+
+it('the session cookie is secure, except on a page opened over plain http', () => {
+  expect(secureCookie(PUBLIC)).toBe(true);
+  expect(secureCookie(null)).toBe(true);
+  expect(secureCookie('http://localhost:3000')).toBe(false);
+  expect(secureCookie('http://192.168.0.10:3000')).toBe(false);
 });

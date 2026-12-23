@@ -2,7 +2,7 @@ import type { SlaRule } from '@sda/domain';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { BrandMark } from '@/components/brand-mark';
-import { company } from '@/server/company';
+import { company, describeHour } from '@/server/company';
 import { env } from '@/server/env';
 import { currentUser, homeFor } from '@/server/auth/session';
 import { LoginForm } from './login-form';
@@ -67,7 +67,7 @@ const short = ({ label }: SlaRule) =>
 function Showcase() {
   const { name, policy } = company();
   const { critical, high } = policy.sla;
-  const hour = (h: number) => (h % 1 ? `${Math.floor(h)}:${Math.round((h % 1) * 60)}` : String(h));
+  const hour = (h: number) => describeHour(h).replace(':00', '');
   return (
     <aside className="hidden w-[800px] max-w-[55vw] shrink-0 flex-col justify-between bg-ink px-16 pb-12 pt-10 lg:flex">
       <div className="flex items-center gap-2.5">

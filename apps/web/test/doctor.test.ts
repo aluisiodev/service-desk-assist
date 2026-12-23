@@ -31,6 +31,15 @@ describe('doctor: AI', () => {
     expect(JSON.stringify(finding)).not.toContain('secret-key');
   });
 
+  it('Google refuses a wrong key with HTTP 400 and a list', async () => {
+    const reply = [{ error: { code: 400, message: 'Please pass a valid API key', status: 'INVALID_ARGUMENT' } }];
+    const google = llmSettingsFrom({ GOOGLE_GENERATIVE_AI_API_KEY: 'wrong' });
+    const finding = await checkAi('google', google, { google: 'wrong', groq: undefined }, async () =>
+      Response.json(reply, { status: 400 }),
+    );
+    expect(finding).toMatchObject({ status: 'problem', fix: 'Check GOOGLE_GENERATIVE_AI_API_KEY.' });
+  });
+
   it('server off: mentions Docker, where localhost is another machine', async () => {
     const finding = await ai(() => Promise.reject(new TypeError('fetch failed')));
     expect(finding.fix).toContain('host.docker.internal');

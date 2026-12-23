@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/aluisiodev/service-desk-assist/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aluisiodev/service-desk-assist/actions/workflows/ci.yml)
 
-IT support agent for the service desk of Example Corp (a fictional company). The employee describes the problem in a chat; the agent checks their tickets, searches the help center, prepares tickets for them to confirm and calls an analyst when needed. The analyst follows everything in a console, with the reason behind every decision the agent made.
+Open-source AI assistant for IT support that connects to your company's ticket system. The employee describes the problem in a chat; the agent checks their tickets, searches the help center, prepares tickets for them to confirm and calls an analyst when needed. The analyst follows everything in a console, with the reason behind every decision the agent made.
 
 ## Installing
 
-**Just to see it**, with sample data and no AI (requires [Docker](https://docs.docker.com/get-docker/)):
+**Just to see it**, with sample data and no AI (requires [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or newer):
 
 ```bash
 git clone https://github.com/aluisiodev/service-desk-assist
@@ -24,7 +24,7 @@ docker compose exec app npm run doctor
 
 `npm run doctor` tests the AI and the ticket system and says what to fix. Add an email (`npm run doctor -- person@company.com`) to check that person too. It only reads: no ticket is opened or changed.
 
-No Node.js on the computer? Run the questions in Docker: `docker run --rm -it -v "$PWD:/app" -w /app node:22-slim node scripts/setup.mjs`.
+No Node.js on the computer? Run the questions in Docker: `docker run --rm -it -v "${PWD}:/app" -w /app node:22-slim node scripts/setup.mjs`.
 
 > **Sign-in is still a demo and accepts any password.** That is why Docker only opens the app to the computer it runs on (`127.0.0.1` in `docker-compose.yml`). Do not expose it with real data.
 
@@ -32,7 +32,7 @@ Good to know:
 
 - The databases live in the Docker volume `data` and survive updates. To update: `git pull` and `docker compose up -d --build`.
 - An AI or a ticket system on the same computer is `http://host.docker.internal:PORT` for the app inside Docker, not `localhost`.
-- On a private test network without HTTPS, set `APP_ORIGIN=http://ADDRESS:3000`; otherwise the browser drops the session cookie.
+- To let colleagues on a private network try it, with made-up data, change `127.0.0.1:3000:3000` to `3000:3000` in `docker-compose.yml`.
 
 ### Your company's rules
 
@@ -45,7 +45,7 @@ HOLIDAYS=2026-12-25,2027-01-01
 SLA_HIGH='2 business hours'
 ```
 
-Restart the app after changing them. The deadlines of open tickets are calculated again with the new rules. The screens are in English only for now.
+To apply a change, run `docker compose up -d` again (`docker compose restart` does not read `.env`) or restart `npm run dev`. The deadlines of open tickets are calculated again with the new rules. The screens are in English only for now.
 
 ## Running it for development
 
@@ -147,6 +147,7 @@ services/
   service-desk/         Simulated "legacy system" (Hono + SQLite), separate from the agent.
 integrations/
   google-workspace/     Google Forms → ticket, and the daily robot (Apps Script).
+scripts/                npm run setup: the questions that write .env.
 e2e/                    Browser tests (Playwright).
 ```
 

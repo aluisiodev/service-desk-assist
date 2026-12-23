@@ -99,7 +99,15 @@ export async function checkAi(
     const why = err instanceof Error && err.name === 'TimeoutError' ? 'took more than 30 s' : 'did not answer';
     return problem(`${name} ${why}.`, where + local);
   }
-  if (response.status === 401 || response.status === 403) {
+  // Google answers errors as a list with one item.
+  const answer = [await response.json().catch(() => null)].flat()[0] as {
+    choices?: { message?: { tool_calls?: unknown[] } }[];
+    error?: { message?: string } | string;
+  } | null;
+  const error = typeof answer?.error === 'string' ? answer.error : answer?.error?.message;
+  // …and refuses a wrong key with 400.
+  const refusedKey = response.status === 400 && /api key/i.test(error ?? '');
+  if (response.status === 401 || response.status === 403 || refusedKey) {
     return problem(`${name} refused the key (HTTP ${response.status}).`, `Check ${vars.key}.`);
   }
   if (response.status === 404) {
@@ -111,12 +119,7 @@ export async function checkAi(
   if (response.status === 429) {
     return problem(`${name} is over the usage limit (HTTP 429).`, 'Wait a little or check the plan of this key.');
   }
-  const body = (await response.json().catch(() => null)) as {
-    choices?: { message?: { tool_calls?: unknown[] } }[];
-    error?: { message?: string } | string;
-  } | null;
   if (!response.ok) {
-    const error = typeof body?.error === 'string' ? body.error : body?.error?.message;
     const hint =
       provider === 'custom' && toolChoice === 'required'
         ? ' If it does not accept tool_choice "required", set LLM_CUSTOM_TOOL_CHOICE=auto.'
@@ -126,8 +129,8 @@ export async function checkAi(
       `Check ${vars.model}.${hint}`,
     );
   }
-  if (!body?.choices) return problem(`${name} did not answer in the OpenAI format.`, where);
-  if (!body.choices[0]?.message?.tool_calls?.length) {
+  if (!answer?.choices) return problem(`${name} did not answer in the OpenAI format.`, where);
+  if (!answer.choices[0]?.message?.tool_calls?.length) {
     return problem(
       `${name} answered, but did not call the tool.`,
       `The assistant needs a model with tool calling. Try another one in ${vars.model}.`,
@@ -155,7 +158,10 @@ function explain(err: unknown, builtin: boolean): Finding {
     case 'invalid_response':
       return problem(text, 'Your API answered in a different format. Compare it with docs/connectors.md.');
     default:
-      return problem(text, 'Check TICKET_API_URL and whether the system is on and reachable from here.');
+      return problem(
+        text,
+        'Check TICKET_API_URL and whether the system is on. Inside Docker, this computer is host.docker.internal, not localhost.',
+      );
   }
 }
 

@@ -93,12 +93,14 @@ let cached: Company | undefined;
 /** The company of this installation. `env()` already validated it at startup. */
 export const company = (): Company => (cached ??= CompanySchema.parse(process.env));
 
-const clock = (hour: number) => `${Math.floor(hour)}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`;
+/** 8.5 → "8:30" */
+export const describeHour = (hour: number) =>
+  `${Math.floor(hour)}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`;
 
 /** "Mon–Fri, 8:00–18:00" */
 export function describeHours({ workdays: days, startHour, endHour }: SupportPolicy): string {
   const first = days[0] ?? 0;
   const inARow = days.length > 2 && days.every((d, i) => d === first + i);
   const names = inARow ? `${DAY_NAMES[first]}–${DAY_NAMES[days.at(-1)!]}` : days.map((d) => DAY_NAMES[d]).join(', ');
-  return `${names}, ${clock(startHour)}–${clock(endHour)}`;
+  return `${names}, ${describeHour(startHour)}–${describeHour(endHour)}`;
 }

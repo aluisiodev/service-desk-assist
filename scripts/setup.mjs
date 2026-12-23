@@ -6,7 +6,7 @@
  * It works before `npm install`. With an existing .env, the current values are the suggestions, the
  * rest of the file stays as it is, and a copy is kept in .env.backup.
  */
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chownSync, copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +76,11 @@ input.close();
 if (exists) copyFileSync(envFile, join(root, '.env.backup'));
 // Only the owner can read it: the file has keys.
 writeFileSync(envFile, updateEnv(content, answers), { mode: 0o600 });
+// Inside Docker this runs as root, and on Linux the files would not belong to the person who asked.
+const { uid, gid } = statSync(root);
+if (process.getuid?.() === 0 && uid !== 0) {
+  for (const file of [envFile, join(root, '.env.backup')]) if (existsSync(file)) chownSync(file, uid, gid);
+}
 
 console.log(`
 Saved to .env${exists ? ' (the previous one is in .env.backup)' : ''}.
