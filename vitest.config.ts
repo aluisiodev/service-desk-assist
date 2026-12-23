@@ -12,6 +12,7 @@ export default defineConfig({
       'services/*/test/**/*.test.ts',
       'apps/*/test/**/*.test.ts',
       'integrations/*/test/**/*.test.ts',
+      'scripts/test/**/*.test.ts',
     ],
     environment: 'node',
   },

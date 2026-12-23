@@ -2,6 +2,7 @@ import 'server-only';
 import { createTicketDesk, type TicketDesk } from '@sda/ticket-desk';
 import { buildResponder } from './agent/build-responder';
 import { llmSettingsFrom } from './agent/llm/providers';
+import { company } from './company';
 import { ConsoleService } from './console/service';
 import { agentAccess, type AgentResponder, type ServiceDeskAccess } from './agent/types';
 import { SessionRepository } from './auth/sessions';
@@ -41,7 +42,11 @@ const holder = globalThis as typeof globalThis & { __appContainer?: Promise<Cont
 async function build(): Promise<Container> {
   const e = env();
   const db = await openAppDatabase(e.APP_DATABASE_URL, e.APP_DATABASE_AUTH_TOKEN);
-  const serviceDesk = createTicketDesk({ ...ticketSystemFrom(e), operations: new OperationLogRepository(db) });
+  const serviceDesk = createTicketDesk({
+    ...ticketSystemFrom(e),
+    operations: new OperationLogRepository(db),
+    policy: company().policy,
+  });
   console.log(`[tickets] connected to: ${serviceDesk.name}`);
   const serviceDeskAccess = agentAccess(serviceDesk);
 

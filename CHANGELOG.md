@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Easy install: `npm run setup` asks the questions and writes `.env`, `npm run doctor` checks the AI and the ticket system, and `docker compose up` starts everything.
+- Company name, support phone, time zone, support hours, days off and deadlines are now variables (`COMPANY_NAME`, `TIME_ZONE`, `BUSINESS_HOURS`, `SLA_*`…), with daylight saving time. Without them nothing changes, except that the sample phone extension is no longer shown.
+- On plain http (`APP_ORIGIN=http://…`), the session cookie is no longer marked as secure, so a test on the local network can sign in.
 - Connect any ticket system: the rules (privacy, duplicates, deadlines, no double tickets) moved to a core, `packages/ticket-desk`, and each system is a connector chosen in `TICKET_SYSTEM`.
 - `TICKET_SYSTEM=http`: connects your company's own system through a small HTTP API (`docs/connectors.md`).
 - A real system only starts in production with `ALLOW_DEMO_SIGN_IN=true`, because sign-in still accepts any password. Any email domain can sign in, as long as the person is in the directory.

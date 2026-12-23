@@ -4,7 +4,7 @@ import { ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 
 import { useActionState, useId, useState, type ReactNode } from 'react';
 import { login, type LoginState } from './actions';
 
-export function LoginForm() {
+export function LoginForm({ sampleData }: { sampleData: boolean }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -25,7 +25,7 @@ export function LoginForm() {
             name="email"
             type="email"
             autoComplete="username"
-            placeholder="first.last@example.com"
+            placeholder="first.last@company.com"
             defaultValue={state.email ?? ''}
             required
             autoFocus
@@ -102,7 +102,9 @@ export function LoginForm() {
       </button>
 
       <p className="border-t border-rule pt-4 text-[12.5px] leading-normal text-ink-3">
-        Demo environment: use an email from the sample data (e.g. ana.souza@example.com) and any password.
+        {sampleData
+          ? 'Demo environment: use an email from the sample data (e.g. ana.souza@example.com) and any password.'
+          : 'Test environment: the password is not checked. Do not use it with real data.'}
       </p>
     </form>
   );

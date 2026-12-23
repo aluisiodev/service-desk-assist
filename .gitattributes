@@ -4,3 +4,5 @@
 *.gif binary
 *.ico binary
 *.pen binary
+# Runs inside a Linux container, even when the project was cloned on Windows.
+*.sh text eol=lf

@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { HTTP_API_FEATURES, NUMBER_PREFIX_PATTERN } from '@sda/ticket-desk';
 import { LLM_PROVIDERS } from './agent/llm/providers';
+import { CompanySchema } from './company';
 import { TICKET_SYSTEMS } from './tickets/ticket-system';
 
 const blankAsUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
@@ -87,15 +88,22 @@ export const EnvSchema = z
 
 export type AppEnv = z.infer<typeof EnvSchema>;
 
+/** Everything wrong in the variables, in one list: "NAME: what to do". */
+export function configProblems(source: NodeJS.ProcessEnv): string[] {
+  return [EnvSchema.safeParse(source), CompanySchema.safeParse(source)]
+    .flatMap((r) => r.error?.issues ?? [])
+    .map((i) => `${i.path.join('.')}: ${i.message}`);
+}
+
 let cached: AppEnv | undefined;
 
 /** App variables, validated once. The root .env is loaded by next.config.ts. */
 export function env(): AppEnv {
   if (cached) return cached;
   const parsed = EnvSchema.safeParse(process.env);
-  if (!parsed.success) {
-    const problems = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
-    throw new Error(`Invalid web app configuration:\n${problems}`);
+  const problems = configProblems(process.env);
+  if (!parsed.success || problems.length > 0) {
+    throw new Error(`Invalid web app configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
   const usesDevKey =
     parsed.data.TICKET_SYSTEM === 'builtin' && parsed.data.SERVICE_DESK_API_KEY === 'dev-only-service-desk-key';

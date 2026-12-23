@@ -1,18 +1,19 @@
 import type { Client } from '@libsql/client';
-import { DEFAULT_CALENDAR, TicketSchema } from '@sda/domain';
+import { TicketSchema } from '@sda/domain';
 import { migrate } from '../db/client';
 import { TABLES_DROP_ORDER } from '../db/schema';
 import { createRepositories } from '../context';
 import { ARTICLES, EMPLOYEES, SEQUENCES, TICKETS, type RelativeTime } from './data';
 
 const DAY_MS = 86_400_000;
+/** The sample data was written for São Paulo (UTC-3, no daylight saving time). */
+const SAMPLE_OFFSET_MS = -180 * 60_000;
 
 /** Converts "N days ago at HH:MM (São Paulo)" to ISO, relative to `now`. */
 export function resolveRelative(now: Date, rel: RelativeTime): string {
-  const offsetMs = DEFAULT_CALENDAR.utcOffsetMinutes * 60_000;
-  const local = new Date(now.getTime() + offsetMs - rel.daysAgo * DAY_MS);
+  const local = new Date(now.getTime() + SAMPLE_OFFSET_MS - rel.daysAgo * DAY_MS);
   local.setUTCHours(rel.hour, rel.minute ?? 0, 0, 0);
-  let utc = local.getTime() - offsetMs;
+  let utc = local.getTime() - SAMPLE_OFFSET_MS;
   // "Today at 9 AM" cannot be in the future if the seed runs at 8 AM: cap it at now.
   if (utc > now.getTime()) utc = now.getTime();
   return new Date(utc).toISOString();

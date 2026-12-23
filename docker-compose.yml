@@ -1,0 +1,33 @@
+# docker compose up -d --build     → http://localhost:3000
+#
+# It works without .env, with sample data and no AI. To configure it: npm run setup.
+services:
+  app:
+    build: .
+    image: service-desk-assist
+    restart: unless-stopped
+    init: true
+    # Only this computer can open it: sign-in is still a demo and accepts any password.
+    ports:
+      - '127.0.0.1:3000:3000'
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Fixed inside the container, whatever .env says.
+      PORT: '3000'
+      SERVICE_DESK_PORT: '4010'
+      SERVICE_DESK_URL: http://localhost:4010
+      APP_DATABASE_URL: file:/data/app.db
+      SERVICE_DESK_DATABASE_URL: file:/data/service-desk.db
+      APP_DATABASE_AUTH_TOKEN: ''
+      SERVICE_DESK_DATABASE_AUTH_TOKEN: ''
+      CHAOS_FAILURE_RATE: '0'
+    volumes:
+      - data:/data
+    # Lets the app reach an AI or a ticket system running on this computer: host.docker.internal.
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+volumes:
+  data:

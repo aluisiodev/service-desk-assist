@@ -4,16 +4,23 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './globals.css';
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { company } from '@/server/company';
 
-export const metadata: Metadata = {
-  title: { default: 'Service-desk assist', template: '%s · Service-desk assist' },
-  description: "Example Corp's IT service desk: your IT problem, solved in a conversation.",
-};
+/** Read on every request, so the same build serves any company. */
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  return {
+    title: { default: 'Service-desk assist', template: '%s · Service-desk assist' },
+    description: `${company().name}'s IT service desk: your IT problem, solved in a conversation.`,
+  };
+}
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  await connection();
   return (
-    <html lang="en">
+    <html lang="en" data-time-zone={company().policy.timeZone}>
       <body>{children}</body>
     </html>
   );

@@ -12,12 +12,12 @@ import {
   WORKSPACE_ACTOR_ID,
   type AddCommentInput,
   type ArticleHit,
-  type BusinessCalendar,
   type Category,
   type CreateTicketInput,
   type Employee,
   type ReopenTicketInput,
   type SimilarTicket,
+  type SupportPolicy,
   type Ticket,
   type TicketEvent,
   type TicketListFilter,
@@ -37,7 +37,8 @@ export interface TicketDeskDeps {
   readonly helpCenter?: HelpCenter | undefined;
   readonly operations: OperationLog;
   readonly clock?: () => Date;
-  readonly calendar?: BusinessCalendar;
+  /** Working hours and deadlines of the company. */
+  readonly policy?: SupportPolicy;
 }
 
 export interface ActorOptions {
@@ -95,7 +96,7 @@ export function createTicketDesk(deps: TicketDeskDeps): TicketDesk {
   const roles = new Map<string, { readonly analyst: boolean; readonly until: number }>();
 
   const view = (ticket: Ticket): TicketView => {
-    const v = toTicketView(ticket, clock(), deps.calendar);
+    const v = toTicketView(ticket, clock(), deps.policy);
     return connector.reopenTicket ? v : { ...v, canReopen: false };
   };
 
@@ -142,7 +143,7 @@ export function createTicketDesk(deps: TicketDeskDeps): TicketDesk {
     }
 
     async function similar(requesterId: string, problem: { text: string; category?: string }) {
-      const found = rankSimilarTickets(await list(requesterId, 'all'), problem, clock(), deps.calendar);
+      const found = rankSimilarTickets(await list(requesterId, 'all'), problem, clock(), deps.policy);
       return connector.reopenTicket ? found : found.filter((m) => m.reason === 'open_duplicate');
     }
 

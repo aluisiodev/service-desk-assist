@@ -50,3 +50,23 @@ describe('isWithinBusinessHours', () => {
     expect(isWithinBusinessHours(sp('2026-10-31T10:00:00'))).toBe(false);
   });
 });
+
+describe('time zones with daylight saving time', () => {
+  const newYork = { timeZone: 'America/New_York', startHour: 9, endHour: 17, workdays: [1, 2, 3, 4, 5] };
+
+  it('keeps the local opening hours when the clock changes', () => {
+    // Friday 16:00 (UTC-4) + 2 business hours = Monday 10:00, already in UTC-5 (clocks change on 2026-11-01).
+    expect(addBusinessMinutes(new Date('2026-10-30T16:00:00-04:00'), 120, newYork)).toEqual(
+      new Date('2026-11-02T10:00:00-05:00'),
+    );
+    expect(isWithinBusinessHours(new Date('2026-11-02T09:00:00-05:00'), newYork)).toBe(true);
+    expect(isWithinBusinessHours(new Date('2026-11-02T08:59:00-05:00'), newYork)).toBe(false);
+  });
+
+  it('skips holidays', () => {
+    const cal = { ...newYork, holidays: ['2026-11-26'] };
+    expect(addBusinessMinutes(new Date('2026-11-25T16:30:00-05:00'), 60, cal)).toEqual(
+      new Date('2026-11-27T09:30:00-05:00'),
+    );
+  });
+});

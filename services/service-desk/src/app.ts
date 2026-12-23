@@ -21,7 +21,7 @@ export function createApp(deps: AppDeps) {
   app.use('*', async (c, next) => {
     c.set('repos', repos);
     c.set('clock', clock);
-    c.set('calendar', deps.calendar);
+    c.set('policy', deps.policy);
     await next();
   });
 

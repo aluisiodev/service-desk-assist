@@ -1,0 +1,192 @@
+import { WORKSPACE_ACTOR_ID } from '@sda/domain';
+import { createMemoryOperationLog, createTicketDesk, ServiceDeskError } from '@sda/ticket-desk';
+import type { LlmProvider, LlmSettings } from '../agent/llm/providers';
+import type { TicketSystem } from '../tickets/ticket-system';
+
+/** What `npm run doctor` found. Every problem says what to do about it. */
+export interface Finding {
+  readonly status: 'ok' | 'warning' | 'problem';
+  readonly text: string;
+  readonly fix?: string;
+}
+
+const ok = (text: string): Finding => ({ status: 'ok', text });
+const problem = (text: string, fix: string): Finding => ({ status: 'problem', text, fix });
+
+// ─── AI ──────────────────────────────────────────────────────────────────────
+
+interface AiTarget {
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly apiKey: string | undefined;
+  readonly toolChoice: 'required' | 'auto';
+  /** Variables to look at when it fails. */
+  readonly vars: { readonly key: string; readonly model: string; readonly url: string };
+}
+
+export type AiKeys = Readonly<Record<'google' | 'groq', string | undefined>>;
+
+function aiTarget(provider: LlmProvider, s: LlmSettings, keys: AiKeys): AiTarget | null {
+  // Google and Groq also answer in the OpenAI format, so one check serves everybody.
+  switch (provider) {
+    case 'google':
+      return !s.hasGoogleKey
+        ? null
+        : {
+            baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+            model: s.googleModel,
+            apiKey: keys.google,
+            toolChoice: 'required',
+            vars: { key: 'GOOGLE_GENERATIVE_AI_API_KEY', model: 'LLM_GOOGLE_MODEL', url: '' },
+          };
+    case 'groq':
+      return !s.hasGroqKey
+        ? null
+        : {
+            baseUrl: 'https://api.groq.com/openai/v1',
+            model: s.groqModel,
+            apiKey: keys.groq,
+            toolChoice: 'auto',
+            vars: { key: 'GROQ_API_KEY', model: 'LLM_GROQ_MODEL', url: '' },
+          };
+    case 'custom':
+      return !s.custom
+        ? null
+        : {
+            ...s.custom,
+            apiKey: s.custom.apiKey,
+            vars: { key: 'LLM_CUSTOM_API_KEY', model: 'LLM_CUSTOM_MODEL', url: 'LLM_CUSTOM_BASE_URL' },
+          };
+  }
+}
+
+/** One short question that can only be answered with a tool, which is what the agent depends on. */
+export async function checkAi(
+  provider: LlmProvider,
+  settings: LlmSettings,
+  keys: AiKeys,
+  doFetch: typeof fetch = fetch,
+): Promise<Finding> {
+  const target = aiTarget(provider, settings, keys);
+  if (!target) {
+    return { status: 'warning', text: `AI "${provider}" has no key, so it is not used.`, fix: 'Run npm run setup.' };
+  }
+  const { baseUrl, model, apiKey, toolChoice, vars } = target;
+  const name = `AI "${provider}" (${model})`;
+  const where = vars.url ? `Check ${vars.url}: ${baseUrl}` : 'Check the internet connection and the firewall.';
+  let response: Response;
+  try {
+    response = await doFetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: 'Call the ping tool now.' }],
+        tools: [
+          {
+            type: 'function',
+            function: { name: 'ping', description: 'Connection test', parameters: { type: 'object', properties: {} } },
+          },
+        ],
+        tool_choice: toolChoice,
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch (err) {
+    const local = /\/\/(localhost|127\.0\.0\.1)\b/.test(baseUrl)
+      ? ' Inside Docker, use host.docker.internal instead of localhost.'
+      : '';
+    const why = err instanceof Error && err.name === 'TimeoutError' ? 'took more than 30 s' : 'did not answer';
+    return problem(`${name} ${why}.`, where + local);
+  }
+  if (response.status === 401 || response.status === 403) {
+    return problem(`${name} refused the key (HTTP ${response.status}).`, `Check ${vars.key}.`);
+  }
+  if (response.status === 404) {
+    return problem(
+      `${name} was not found (HTTP 404).`,
+      `Check ${[vars.model, vars.url].filter(Boolean).join(' and ')}.`,
+    );
+  }
+  if (response.status === 429) {
+    return problem(`${name} is over the usage limit (HTTP 429).`, 'Wait a little or check the plan of this key.');
+  }
+  const body = (await response.json().catch(() => null)) as {
+    choices?: { message?: { tool_calls?: unknown[] } }[];
+    error?: { message?: string } | string;
+  } | null;
+  if (!response.ok) {
+    const error = typeof body?.error === 'string' ? body.error : body?.error?.message;
+    const hint =
+      provider === 'custom' && toolChoice === 'required'
+        ? ' If it does not accept tool_choice "required", set LLM_CUSTOM_TOOL_CHOICE=auto.'
+        : '';
+    return problem(
+      `${name} answered HTTP ${response.status}${error ? `: ${error.slice(0, 200)}` : ''}.`,
+      `Check ${vars.model}.${hint}`,
+    );
+  }
+  if (!body?.choices) return problem(`${name} did not answer in the OpenAI format.`, where);
+  if (!body.choices[0]?.message?.tool_calls?.length) {
+    return problem(
+      `${name} answered, but did not call the tool.`,
+      `The assistant needs a model with tool calling. Try another one in ${vars.model}.`,
+    );
+  }
+  return ok(`${name} answers and calls tools.`);
+}
+
+// ─── Ticket system ───────────────────────────────────────────────────────────
+
+function explain(err: unknown, builtin: boolean): Finding {
+  const e = err instanceof ServiceDeskError ? err : null;
+  const text = `Ticket system: ${err instanceof Error ? err.message : String(err)}`;
+  if (builtin) {
+    return e?.kind === 'unauthorized'
+      ? problem(text, 'Restart the app: it and the service desk must use the same SERVICE_DESK_API_KEY.')
+      : problem(text, 'The sample service desk is not running. Start it with npm run dev and try again.');
+  }
+  switch (e?.kind) {
+    case 'unauthorized':
+    case 'forbidden':
+      return problem(text, 'Check TICKET_API_TOKEN.');
+    case 'not_found':
+      return problem(text, 'Check TICKET_API_URL: this route does not exist there. See docs/connectors.md.');
+    case 'invalid_response':
+      return problem(text, 'Your API answered in a different format. Compare it with docs/connectors.md.');
+    default:
+      return problem(text, 'Check TICKET_API_URL and whether the system is on and reachable from here.');
+  }
+}
+
+/** Only reads: it never opens or changes a ticket. */
+export async function checkTickets(system: TicketSystem, email?: string): Promise<Finding[]> {
+  const builtin = system.connector.name === 'built-in service desk';
+  const desk = createTicketDesk({ ...system, operations: createMemoryOperationLog() });
+  const findings: Finding[] = [];
+  try {
+    const all = await desk.forActor(WORKSPACE_ACTOR_ID).listTickets({ status: 'all' });
+    findings.push(ok(`Ticket system (${desk.name}) answers: ${all.length} ticket(s) listed.`));
+    const strange = all.find((t) => desk.numbers.find(desk.numbers.written(t.id)) !== t.id);
+    if (strange) {
+      findings.push(
+        problem(
+          `The chat would not recognize ticket number ${strange.id}.`,
+          'Check TICKET_NUMBER_PREFIXES: it is how the numbers start, before the digits.',
+        ),
+      );
+    }
+    const person = await desk.findEmployeeByEmail(email ?? 'service-desk-assist-check@example.com');
+    if (!email) {
+      findings.push(ok('People directory answers. To check one person: npm run doctor -- person@company.com'));
+    } else if (!person) {
+      findings.push(problem(`Nobody found with the email ${email}.`, 'Check the email and the people route.'));
+    } else {
+      const own = await desk.forActor(person.id).listTickets({ status: 'all', requesterId: person.id });
+      findings.push(ok(`${person.name} (${person.role}) can sign in and has ${own.length} ticket(s).`));
+    }
+  } catch (err) {
+    findings.push(explain(err, builtin));
+  }
+  return findings;
+}

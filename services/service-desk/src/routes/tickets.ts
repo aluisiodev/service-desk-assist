@@ -31,7 +31,7 @@ const ctxOf = (c: Context<AppEnv>): tickets.UseCaseContext => ({
   repos: c.var.repos,
   now: c.var.clock(),
   actor: c.var.actor,
-  calendar: c.var.calendar,
+  policy: c.var.policy,
 });
 
 /** /tickets: the ticket "legacy system", with simulated instability. */

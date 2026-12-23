@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { SESSION_COOKIE } from '@/server/auth/session';
+import { company } from '@/server/company';
 import { container } from '@/server/container';
 
 const LoginSchema = z.object({
@@ -42,9 +43,10 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   }
   // The integration service account answers like a nonexistent email: nobody signs in with it.
   if (!employee || isServiceAccount(employee)) {
+    const { supportPhone } = company();
     return {
       email: rawEmail,
-      error: 'We could not find this corporate email. Check the address or call extension 4000.',
+      error: `We could not find this corporate email. Check the address${supportPhone ? ` or call ${supportPhone}` : ''}.`,
     };
   }
 
@@ -52,7 +54,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    // Browsers drop a secure cookie on plain http, which is how a test on the local network runs.
+    secure: process.env.NODE_ENV === 'production' && !process.env.APP_ORIGIN?.startsWith('http://'),
     path: '/',
     // Without "keep me signed in", the cookie is gone when the browser closes.
     ...(parsed.data.remember ? { expires: expiresAt } : {}),

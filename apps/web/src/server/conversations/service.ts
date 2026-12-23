@@ -21,6 +21,8 @@ import type {
   ConversationView,
   MessageBlock,
 } from '../../lib/chat';
+import { formatDue, formatTime } from '../../lib/format';
+import { company } from '../company';
 import { toTicketSummary } from '../agent/ticket-summary';
 import type { AgentEmitter, AgentResponder, HandoffRequest, ServiceDeskAccess } from '../agent/types';
 import type { SessionUser } from '../auth/sessions';
@@ -127,14 +129,6 @@ const isCancel = (n: string) =>
     CANCEL_START,
     new Set(['it', 'the', 'draft', 'that', 'this', 'mind', 'about', 'please', 'ticket', 'thanks']),
   );
-
-const TZ = 'America/Sao_Paulo';
-const hhmm = (d: Date): string =>
-  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(d);
-const day = (d: Date): string =>
-  new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: TZ }).format(d);
-/** "13:43" if it is today; "28 Oct, 08:40" if it is another day. */
-const whenRelativeTo = (d: Date, now: Date): string => (day(d) === day(now) ? hhmm(d) : `${day(d)}, ${hhmm(d)}`);
 
 /**
  * Orchestrates the chat: stores messages, respects the conversation state (the agent stays
@@ -350,7 +344,7 @@ export class ConversationService {
       }
     }
 
-    const due = handoffDueAt(request.reason, now);
+    const due = handoffDueAt(request.reason, now, company().policy);
     const messages = [
       await this.repo.appendMessage(
         conversation.id,
@@ -358,7 +352,7 @@ export class ConversationService {
           role: 'system',
           authorId: null,
           authorName: null,
-          text: `Transferred to ${request.group} support · ${hhmm(now)}. An analyst will talk to you within ${handoffTargetLabel(request.reason)} (by ${whenRelativeTo(due, now)}).`,
+          text: `Transferred to ${request.group} support · ${formatTime(now.toISOString())}. An analyst will talk to you within ${handoffTargetLabel(request.reason)} (by ${formatDue(due, now)}).`,
         },
         now,
       ),
@@ -373,7 +367,7 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'assume', analystId: analyst.employeeId },
-      `${analyst.name} took over · agent paused · ${hhmm(this.clock())}`,
+      `${analyst.name} took over · agent paused · ${formatTime(this.clock().toISOString())}`,
       { assignedAnalystName: analyst.name },
     );
   }
@@ -383,7 +377,7 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'return_to_agent', analystId: analyst.employeeId },
-      `${analyst.name} handed the conversation back to Service-desk assist · ${hhmm(this.clock())}`,
+      `${analyst.name} handed the conversation back to Service-desk assist · ${formatTime(this.clock().toISOString())}`,
       { assignedAnalystName: null },
     );
   }
@@ -393,7 +387,7 @@ export class ConversationService {
     return this.applyAction(
       c,
       { type: 'close', by: 'analyst', analystId: analyst.employeeId },
-      `Conversation closed by ${analyst.name} · ${hhmm(this.clock())}`,
+      `Conversation closed by ${analyst.name} · ${formatTime(this.clock().toISOString())}`,
       // Whoever closed it is recorded, even without having taken it (e.g. conversation with the agent).
       { assignedAnalystName: c.assignedAnalystName ?? analyst.name },
     );
@@ -516,7 +510,7 @@ export class ConversationService {
     const card = await this.drafts.refreshBlock(this.drafts.withStatus(draft, 'confirmed', ticket.id));
     if (card) out.push(card);
 
-    const due = ticket.sla.dueAt ? ` An analyst will reply by ${whenRelativeTo(new Date(ticket.sla.dueAt), now)}.` : '';
+    const due = ticket.sla.dueAt ? ` An analyst will reply by ${formatDue(new Date(ticket.sla.dueAt), now)}.` : '';
     const text =
       draft.view.kind === 'create'
         ? `Done: I opened ${ticket.id} with ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority.${due}`

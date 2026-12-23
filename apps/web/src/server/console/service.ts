@@ -10,6 +10,7 @@ import {
   type QueueItem,
 } from '../../lib/console';
 import { toTicketSummary } from '../agent/ticket-summary';
+import { company } from '../company';
 import type { SessionUser } from '../auth/sessions';
 import type { Conversation, ConversationRepository } from '../conversations/repository';
 import { ConversationError, type ConversationService } from '../conversations/service';
@@ -103,7 +104,7 @@ export function toQueueItem(c: Conversation): QueueItem {
             group: c.handoffGroup ?? 'N1',
             confidence: c.handoffConfidence,
             at: c.handoffAt,
-            dueAt: handoffDueAt(c.handoffReason, new Date(c.handoffAt)).toISOString(),
+            dueAt: handoffDueAt(c.handoffReason, new Date(c.handoffAt), company().policy).toISOString(),
             ticketId: c.handoffTicketId,
             summary: c.handoffSummary ?? '',
           }

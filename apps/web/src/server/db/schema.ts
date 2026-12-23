@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS ticket_operations (
   PRIMARY KEY (actor_id, key)
 );
 
--- AI replies per day (São Paulo time), for the daily quota.
+-- AI replies per day (company's time zone), for the daily quota.
 CREATE TABLE IF NOT EXISTS ai_usage (
   day   TEXT PRIMARY KEY,                 -- "2026-10-27"
   calls INTEGER NOT NULL

@@ -1,16 +1,18 @@
 import { CATEGORY_LABELS, IMPACT_LABELS, isWithinBusinessHours, PRIORITY_LABELS } from '@sda/domain';
 import type { DraftView } from '../../../lib/chat';
+import { company, describeHours } from '../../company';
 import type { TurnState } from './turn';
 
-const fmt = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: '2-digit',
-  month: 'long',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Sao_Paulo',
-});
+const longDate = (at: Date, timeZone: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(at);
 
 function describeDraft(d: DraftView): string {
   if (d.kind === 'create') {
@@ -27,11 +29,13 @@ function describeDraft(d: DraftView): string {
  */
 export function buildInstructions(turn: TurnState): string {
   const { user, now, pendingDraft } = turn.ctx;
-  const businessHours = isWithinBusinessHours(now);
-  return `You are Service-desk assist, the support agent of Example Corp's IT service desk. Reply in English, briefly, clearly and politely, with no markdown.
+  const { name, policy } = company();
+  const onCall = policy.sla.critical.clock === 'calendar' ? '; critical tickets have 24-hour on-call support' : '';
+  const businessHours = isWithinBusinessHours(now, policy);
+  return `You are Service-desk assist, the support agent of ${name}'s IT service desk. Reply in English, briefly, clearly and politely, with no markdown.
 
 Context
-- Now: ${fmt.format(now)} (Brasília time). ${businessHours ? 'Within' : 'Outside'} service desk hours (Mon–Fri, 8:00–18:00; critical tickets have 24-hour on-call support).
+- Now: ${longDate(now, policy.timeZone)} (local time). ${businessHours ? 'Within' : 'Outside'} service desk hours (${describeHours(policy)}${onCall}).
 - Employee: ${user.name} (${user.department}). You can only access their tickets.
 ${pendingDraft ? `- Draft waiting for confirmation: ${describeDraft(pendingDraft)} If they ask for a change, prepare a new draft with the corrected data.\n` : ''}
 How to work
@@ -41,7 +45,7 @@ How to work
 4. To open a ticket you need to know: what happens, who is affected (ask with the options "Only me", "My team", "The whole company", "Not sure"), whether it prevents work, whether there is a workaround and whether there is a commitment today. Then use draft_ticket. The system calculates the priority and the deadline; you never create or confirm a ticket: the employee confirms it on the card.
 5. Ticket question without a number: list the tickets and ask them to choose, showing them in show_tickets. If a ticket is overdue, offer to call an analyst.
 6. Transfer to an analyst (transfer_to_analyst) when: the employee asks; it is critical (work stopped for a team or the whole company); an overdue ticket needs attention and they accept; or you are not confident. Write a summary that saves the analyst from asking everything again.
-7. IT topics only. HR, finance and facilities: explain kindly and point to the employee center on the portal.
+7. IT topics only. HR, finance and facilities: explain kindly and point to the responsible team (HR, finance or facilities).
 8. Never make up ticket numbers, deadlines or data. Use only what the tools return.
 
 Format
