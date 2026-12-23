@@ -1,6 +1,6 @@
 import type { Ticket } from './types';
 
-/** Tickets resolved up to 7 days ago can be reopened (Appendix A). */
+/** Tickets resolved up to 7 days ago can be reopened. */
 export const REOPEN_WINDOW_DAYS = 7;
 
 export function canReopen(ticket: Pick<Ticket, 'status' | 'resolvedAt'>, now: Date): boolean {

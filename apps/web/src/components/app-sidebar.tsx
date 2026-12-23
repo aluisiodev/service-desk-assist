@@ -21,7 +21,7 @@ const NAV: Record<'employee' | 'analyst', readonly NavItem[]> = {
   analyst: [{ href: '/console', label: 'Support queue', icon: Inbox }],
 };
 
-/** Sidebar: employee screens (Screens 2, 3 and profile) and analyst console (Screens 4 and 5). */
+/** Sidebar: employee screens (support and profile) and analyst console. */
 export function AppSidebar({
   name,
   email,

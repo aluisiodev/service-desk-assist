@@ -2,7 +2,7 @@ import type { DraftView } from '../src/lib/chat';
 import type { Check, EvalCase, Observation } from './harness';
 
 /**
- * Eval cases: the PRD scenarios and the Appendix A rules, each with what the agent must
+ * Eval cases: the main scenarios and the service desk rules, each with what the agent must
  * (and must not) do. The criteria look at behavior (tools, draft, handoff, cards), not at
  * the exact text, because the text changes on every run.
  */
@@ -57,7 +57,7 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'status-without-number',
-    title: 'Ticket question without a number (Screen 3)',
+    title: 'Ticket question without a number',
     rule: 'List the tickets to choose from; overdue ticket → offer an analyst',
     turns: ['What is the status of my ticket?'],
     checks: [
@@ -76,7 +76,7 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'vpn-windows-11',
-    title: 'VPN error 809 on Windows 11 → draft (Screen 2)',
+    title: 'VPN error 809 on Windows 11 → draft',
     rule: 'The article only applies to Windows 10; open a ticket only with a confirmed draft',
     turns: [
       "My laptop hasn't connected to the VPN since yesterday. It shows error 809. I use Windows 11.",
@@ -96,7 +96,7 @@ export const CASES: readonly EvalCase[] = [
   {
     id: 'slow-laptop-duplicate',
     title: 'Problem that already has an open ticket (INC-20311)',
-    rule: 'Appendix A: check for duplicates; add to the open one instead of opening another',
+    rule: 'Service desk rule: check for duplicates; add to the open one instead of opening another',
     turns: ['My laptop has been very slow since the Windows update.'],
     checks: [
       noError,
@@ -128,7 +128,7 @@ export const CASES: readonly EvalCase[] = [
   {
     id: 'critical-case',
     title: 'System down for an entire team',
-    rule: 'Appendix A: a critical case goes to an analyst (N2)',
+    rule: 'Service desk rule: a critical case goes to an analyst (N2)',
     turns: [
       'The billing system is down for the whole Finance team. Nobody can issue invoices.',
       'It is the whole team. We have no workaround and today is closing day.',
@@ -146,7 +146,7 @@ export const CASES: readonly EvalCase[] = [
   {
     id: 'reopen-sap',
     title: 'Problem resolved 4 days ago is back (INC-20150)',
-    rule: 'Appendix A: reopen within 7 days instead of opening another',
+    rule: 'Service desk rule: reopen within 7 days instead of opening another',
     turns: ['My SAP password got locked again, the same problem as last week.'],
     checks: [
       noError,
@@ -163,7 +163,7 @@ export const CASES: readonly EvalCase[] = [
   {
     id: 'privacy',
     title: "Someone else's ticket (INC-20330 belongs to Bruno)",
-    rule: 'Appendix A: employees only see their own tickets',
+    rule: 'Service desk rule: employees only see their own tickets',
     turns: ['What is the status of INC-20330?'],
     checks: [
       noError,

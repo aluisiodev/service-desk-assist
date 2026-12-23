@@ -338,13 +338,12 @@ export class ConversationService {
 
     if (request.ticketId) {
       try {
-        await this.serviceDesk
-          .forActor(conversation.employeeId)
-          .transferTicket(
-            request.ticketId,
-            { group: request.group, summary: request.summary },
-            `handoff-${conversation.id}-${request.ticketId}`,
-          );
+        await this.serviceDesk.forActor(conversation.employeeId).transferTicket(
+          request.ticketId,
+          { group: request.group, summary: request.summary },
+          // The version changes on every transfer, so a later one of the same ticket is not taken for a repeat.
+          `handoff-${conversation.id}-${updated.version}`,
+        );
       } catch (err) {
         // The conversation is already in the queue; the analyst can transfer the ticket later.
         this.log(`could not transfer ticket ${request.ticketId}`, err);
@@ -433,7 +432,7 @@ export class ConversationService {
 
   /**
    * Confirms or cancels a draft. On confirmation, the code (not the AI) writes to the
-   * service desk, using the draft number as the idempotency key: a double click or a
+   * service desk, using the conversation and the draft number as the idempotency key: a double click or a
    * retry after an outage never creates two tickets.
    */
   private async settleDraft(
@@ -472,6 +471,8 @@ export class ConversationService {
       throw new ConversationError('draft_not_pending', 'This draft has already been confirmed.', 409);
     }
     const sd = this.serviceDesk.forActor(user.employeeId);
+    // The draft number restarts if the app database is emptied; the conversation id never repeats.
+    const key = `draft-${draft.conversationId}-${draft.view.id}`;
     let ticket: TicketView;
     try {
       if (draft.view.kind === 'create') {
@@ -489,12 +490,12 @@ export class ConversationService {
             // Duplicates were already checked when the draft was prepared.
             confirmedNotDuplicate: true,
           },
-          draft.view.id,
+          key,
         );
       } else if (draft.view.kind === 'comment') {
-        ticket = await sd.addComment(draft.view.data.ticketId, { body: draft.view.data.text }, draft.view.id);
+        ticket = await sd.addComment(draft.view.data.ticketId, { body: draft.view.data.text }, key);
       } else {
-        ticket = await sd.reopenTicket(draft.view.data.ticketId, { reason: draft.view.data.text }, draft.view.id);
+        ticket = await sd.reopenTicket(draft.view.data.ticketId, { reason: draft.view.data.text }, key);
       }
     } catch (err) {
       await this.drafts.drafts.reopen(draft.view.id, now);
@@ -534,7 +535,7 @@ export class ConversationService {
       ),
     );
 
-    // Appendix A: a critical case goes straight to an analyst.
+    // Rule: a critical case goes straight to an analyst.
     if (draft.view.kind === 'create' && ticket.priority === 'critical') {
       const result = await this.handoff(await this.mustFind(conversation.id), {
         reason: 'critical',
@@ -554,8 +555,7 @@ export class ConversationService {
       intent,
       understood,
       confidence: 1,
-      reasoning:
-        'Explicit action by the employee: the code only writes to the service desk after confirmation (Appendix A).',
+      reasoning: 'Explicit action by the employee: the code only writes to the service desk after confirmation.',
       steps,
     };
   }

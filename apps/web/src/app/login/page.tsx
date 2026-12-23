@@ -6,7 +6,7 @@ import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
-/** Screen 1 of the prototype: introduction on the left, form on the right. */
+/** Sign-in: introduction on the left, form on the right. */
 export default async function LoginPage() {
   const user = await currentUser();
   if (user) redirect(homeFor(user));
@@ -67,7 +67,7 @@ function Showcase() {
           </p>
         </div>
 
-        {/* Illustrative conversation (as in the prototype). */}
+        {/* Illustrative conversation. */}
         <div className="pl-24" aria-hidden="true">
           <div className="flex w-[500px] max-w-full flex-col gap-2.5 rounded-2xl border border-white/8 bg-white/[0.04] p-[18px]">
             <div className="flex justify-end">
@@ -93,7 +93,7 @@ function Showcase() {
         </div>
       </div>
 
-      {/* Facts from the service desk rules (Appendix A) instead of the prototype's illustrative metrics. */}
+      {/* Facts from the service desk rules. */}
       <dl className="grid grid-cols-3 border-t border-white/10 pt-6">
         {[
           { value: '24 h', label: 'on-call support for critical tickets', live: false },

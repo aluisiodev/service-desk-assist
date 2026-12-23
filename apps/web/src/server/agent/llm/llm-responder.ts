@@ -34,7 +34,7 @@ export interface LlmResponderOptions {
   readonly providerOptions?: Record<string, Record<string, string>>;
 }
 
-/** Below this, with no other action, the agent asks an analyst for help (Appendix A). */
+/** Below this, with no other action, the agent asks an analyst for help. */
 export const LOW_CONFIDENCE = 0.35;
 
 /**
@@ -175,7 +175,7 @@ export class LlmResponder implements AgentResponder {
     if (turn.draft) blocks.push({ type: 'ticket_draft', draft: turn.draft });
 
     const options: QuickReply[] = final.options.map((label) => ({ label }));
-    // Rule: overdue ticket → offer an analyst (Appendix A), even if the model forgets.
+    // Rule: overdue ticket → offer an analyst, even if the model forgets.
     const overdue = shown.some((t) => t.sla.overdue);
     if (overdue && !turn.handoff && !options.some((o) => /analyst/i.test(o.label))) {
       options.push({ label: 'Talk to an analyst' });

@@ -94,7 +94,7 @@ export class BasicResponder implements AgentResponder {
                 confidence: 0.95,
                 reasoning: ticket
                   ? `Explicit request for an analyst. ${ticket.id} ${ticket.sla.overdue ? 'is overdue, so it goes to N2' : 'stays with N1'}.`
-                  : 'Explicit request for an analyst (handoff rule from Appendix A).',
+                  : 'Explicit request for an analyst (handoff rule).',
               }),
             },
           ],
@@ -237,7 +237,7 @@ export class BasicResponder implements AgentResponder {
                 intent: 'out_of_scope',
                 understood: 'HR, finance or facilities topic.',
                 confidence: 0.75,
-                reasoning: 'Scope rule from Appendix A: IT topics only.',
+                reasoning: 'Scope rule: IT topics only.',
               }),
             },
           ],
@@ -346,7 +346,7 @@ export class BasicResponder implements AgentResponder {
         intent: 'check_ticket',
         understood: `Wants to know about ${ticket.id}.`,
         confidence: 0.9,
-        reasoning: ticket.sla.overdue ? 'Overdue ticket: Appendix A says to offer a handoff.' : 'Ticket on time.',
+        reasoning: ticket.sla.overdue ? 'Overdue ticket: the rule is to offer a handoff.' : 'Ticket on time.',
       }),
     };
   }

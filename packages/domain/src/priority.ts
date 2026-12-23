@@ -1,7 +1,7 @@
 import type { Impact, Priority, TicketType } from './types';
 
 /**
- * Priority classification (Appendix A): combines impact (how many people) and urgency
+ * Priority classification: combines impact (how many people) and urgency
  * (a commitment at risk). It is deterministic on purpose: the LLM extracts the facts from
  * the conversation and this function decides. That keeps the rule testable, cheap and explainable.
  */

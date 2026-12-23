@@ -2,7 +2,7 @@ import { WORKSPACE_ACTOR_ID } from '@sda/domain';
 import type { Article, Employee, Ticket, TicketEventKind, ActorType } from '@sda/domain';
 
 /**
- * Sample data (Appendix B). Dates are relative to the moment of the seed, so that the
+ * Sample data. Dates are relative to the moment of the seed, so that the
  * "overdue" and "resolved 4 days ago" cases stay true whenever you run it.
  */
 
@@ -169,7 +169,7 @@ export interface SeedTicket {
 const t = (daysAgo: number, hour: number, minute = 0): RelativeTime => ({ daysAgo, hour, minute });
 
 export const TICKETS: readonly SeedTicket[] = [
-  // ── Ana Souza: the prototype cases ──
+  // ── Ana Souza: overdue, closed and reopenable cases ──
   {
     ticket: {
       id: 'INC-20311',

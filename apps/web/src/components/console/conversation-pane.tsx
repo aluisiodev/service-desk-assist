@@ -43,7 +43,7 @@ const READ_ONLY_ACTIONS: ChatActions = {
   readOnly: true,
 };
 
-/** Screen 5: full conversation, with the handoff summary, the agent's decisions and the actions. */
+/** Full conversation, with the handoff summary, the agent's decisions and the actions. */
 export function ConversationPane({
   conversation: c,
   messages,

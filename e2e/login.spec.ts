@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { ANA, login, RAFAEL } from './helpers';
 
-test.describe('login (Screen 1)', () => {
+test.describe('login', () => {
   test('an employee lands in support and an analyst in the console', async ({ page }) => {
     await login(page, ANA);
     await expect(page).toHaveURL(/\/support$/);

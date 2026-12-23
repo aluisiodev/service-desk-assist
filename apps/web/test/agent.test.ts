@@ -48,7 +48,7 @@ const block = <T extends MessageBlock['type']>(m: ChatMessage, type: T) =>
   m.blocks.find((b): b is Extract<MessageBlock, { type: T }> => b.type === type);
 const labels = (m: ChatMessage) => m.trace?.steps.map((s) => s.label) ?? [];
 
-describe('AI agent (Screen 2: opening a ticket)', () => {
+describe('AI agent (opening a ticket)', () => {
   it('checks, asks who is affected, prepares the draft with the priority from the code and only creates after confirmation', async () => {
     const { service, sd } = await setup({
       primary: [

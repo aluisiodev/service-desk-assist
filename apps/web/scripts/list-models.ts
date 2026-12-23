@@ -1,9 +1,9 @@
 /**
- * Lists the models your .env keys can use (Gemini and Groq).
+ * Lists the models your .env keys can use (Gemini, Groq and your own AI).
  *
  *   npm run agent:models
  *
- * Use it to choose LLM_GOOGLE_MODEL and LLM_GROQ_MODEL. Keys are never displayed.
+ * Use it to choose LLM_GOOGLE_MODEL, LLM_GROQ_MODEL and LLM_CUSTOM_MODEL. Keys are never displayed.
  */
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -45,5 +45,18 @@ async function google(): Promise<void> {
   console.log(`\n  Current: ${process.env.LLM_GOOGLE_MODEL || 'gemini-flash-lite-latest (default)'}`);
 }
 
+async function custom(): Promise<void> {
+  const baseUrl = process.env.LLM_CUSTOM_BASE_URL?.trim().replace(/\/+$/, '');
+  console.log('\n══ Your own AI ══');
+  if (!baseUrl) return console.log('  (no LLM_CUSTOM_BASE_URL in .env)');
+  const key = process.env.LLM_CUSTOM_API_KEY?.trim();
+  const res = await fetch(`${baseUrl}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} });
+  if (!res.ok) return console.log(`  HTTP error ${res.status} (not every server lists its models)`);
+  const body = (await res.json()) as { data?: { id: string }[] };
+  for (const id of (body.data ?? []).map((m) => m.id).sort()) console.log(`  ${id}`);
+  console.log(`\n  Current: ${process.env.LLM_CUSTOM_MODEL || '(LLM_CUSTOM_MODEL is empty)'}`);
+}
+
 await groq().catch((e: unknown) => console.log(`  failed: ${e instanceof Error ? e.message : String(e)}`));
 await google().catch((e: unknown) => console.log(`  failed: ${e instanceof Error ? e.message : String(e)}`));
+await custom().catch((e: unknown) => console.log(`  failed: ${e instanceof Error ? e.message : String(e)}`));

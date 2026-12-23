@@ -1,8 +1,9 @@
 /**
  * Evals of the agent's decisions with the real AI providers (uses the keys in .env).
  *
- *   npm run evals                     → Gemini and Groq (whichever have a key)
+ *   npm run evals                     → every provider configured in .env
  *   npm run evals -- google           → a single provider
+ *   npm run evals -- custom           → your own AI (LLM_CUSTOM_*)
  *   npm run evals -- google vpn       → only the cases whose id contains "vpn"
  *
  * Each case is a conversation with an expected result (see cases.ts). The script gives a score,
@@ -13,6 +14,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LlmResponder } from '../src/server/agent/llm/llm-responder';
+import { LLM_PROVIDERS, llmSettingsFrom, providerOptions, type LlmProvider } from '../src/server/agent/llm/providers';
 import { CASES } from './cases';
 import { hitRateLimit, runCase, summarize, type CaseResult } from './harness';
 
@@ -20,26 +22,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 
-const PROVIDERS = {
-  google: {
-    label: 'Gemini',
-    model: process.env.LLM_GOOGLE_MODEL || 'gemini-flash-lite-latest',
-    toolChoice: 'required' as const,
-    hasKey: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GOOGLE_API_KEY),
-  },
-  groq: {
-    label: 'Groq',
-    model: process.env.LLM_GROQ_MODEL || 'openai/gpt-oss-120b',
-    toolChoice: 'auto' as const,
-    hasKey: Boolean(process.env.GROQ_API_KEY),
-  },
-} as const;
-type Provider = keyof typeof PROVIDERS;
+const settings = llmSettingsFrom(process.env);
+const isProvider = (a: string): a is LlmProvider => (LLM_PROVIDERS as readonly string[]).includes(a);
 
 const args = process.argv.slice(2);
-const providerArgs = args.filter((a): a is Provider => a in PROVIDERS);
-const filter = args.find((a) => !(a in PROVIDERS));
-const targets: Provider[] = providerArgs.length ? providerArgs : ['google', 'groq'];
+const providerArgs = args.filter(isProvider);
+const filter = args.find((a) => !isProvider(a));
+const targets: readonly LlmProvider[] = providerArgs.length ? providerArgs : LLM_PROVIDERS;
 const cases = filter ? CASES.filter((c) => c.id.includes(filter)) : CASES;
 const minScore = Number(process.env.EVALS_MIN_SCORE ?? 0.8);
 
@@ -56,30 +45,17 @@ console.error = (...args: unknown[]) => {
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
-async function evaluate(provider: Provider) {
-  const p = PROVIDERS[provider];
-  const name = `${p.label} (${p.model})`;
-  console.log(`\n══════ Evals · ${name} ══════`);
-  if (!p.hasKey) {
-    console.log('  (skipped: no key in .env)');
+async function evaluate(provider: LlmProvider) {
+  const options = providerOptions(provider, settings);
+  console.log(`\n══════ Evals · ${options?.name ?? provider} ══════`);
+  if (!options) {
+    console.log('  (skipped: not configured in .env)');
     return null;
   }
+  const { name } = options;
   const results: CaseResult[] = [];
   for (const c of cases) {
-    const run = () =>
-      runCase(
-        (deps) =>
-          new LlmResponder({
-            name,
-            model: `${provider}/${p.model}`,
-            deps,
-            toolChoice: p.toolChoice,
-            ...(provider === 'groq' && p.model.includes('gpt-oss')
-              ? { providerOptions: { groq: { reasoningEffort: 'low' } } }
-              : {}),
-          }),
-        c,
-      );
+    const run = () => runCase((deps) => new LlmResponder({ ...options, deps }), c);
     // The free plan has a per-minute limit (on Gemini, 15 requests): that is not an agent
     // error, so we wait for the window to pass and repeat the case.
     let result = await run();
@@ -125,7 +101,7 @@ for (const t of targets) outcomes.push(await evaluate(t));
 const ran = outcomes.filter((o): o is NonNullable<typeof o> => o !== null);
 
 console.log('\n══════ Summary ══════');
-if (ran.length === 0) console.log('  No provider with a key in .env.');
+if (ran.length === 0) console.log('  No provider configured in .env.');
 for (const o of ran)
   console.log(`  ${o.name}: ${pct(o.summary.score)} (${o.summary.perfectCases}/${o.summary.cases} perfect cases)`);
 process.exit(ran.some((o) => o.summary.score < minScore) ? 1 : 0);

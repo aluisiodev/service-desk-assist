@@ -1,6 +1,7 @@
 import 'server-only';
 import { createServiceDeskClient, type ServiceDeskClient } from '@sda/service-desk-client';
 import { buildResponder } from './agent/build-responder';
+import { llmSettingsFrom } from './agent/llm/providers';
 import { ConsoleService } from './console/service';
 import type { AgentResponder, ServiceDeskAccess } from './agent/types';
 import { SessionRepository } from './auth/sessions';
@@ -58,10 +59,7 @@ async function build(): Promise<Container> {
     {
       provider: e.LLM_PROVIDER,
       fallbackProvider: e.LLM_FALLBACK_PROVIDER,
-      googleModel: e.LLM_GOOGLE_MODEL,
-      groqModel: e.LLM_GROQ_MODEL,
-      hasGoogleKey: Boolean(e.GOOGLE_GENERATIVE_AI_API_KEY ?? e.GOOGLE_API_KEY),
-      hasGroqKey: Boolean(e.GROQ_API_KEY),
+      llm: llmSettingsFrom(process.env),
     },
     { serviceDesk: serviceDeskAccess, drafts },
     new AiBudget(db, e.AI_DAILY_CALL_LIMIT),

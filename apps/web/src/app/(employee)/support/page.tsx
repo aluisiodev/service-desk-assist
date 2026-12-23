@@ -5,7 +5,7 @@ import { container } from '@/server/container';
 
 export const metadata: Metadata = { title: 'Support' };
 
-/** Screens 2 and 3: the employee's conversation with Service-desk assist. Resumes the open conversation. */
+/** The employee's conversation with Service-desk assist. Resumes the open conversation. */
 export default async function AttendancePage() {
   const user = await requireUser('employee');
   const { conversations, responder } = await container();

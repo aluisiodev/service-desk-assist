@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Your own AI through `.env`: any API in the OpenAI format (`LLM_PROVIDER=custom` and the `LLM_CUSTOM_*` variables). The evals and `agent:smoke` accept it too.
+- Fix: a second transfer of the same ticket in the same conversation (N1, back to the agent, then N2) was ignored by the service desk.
+- Fix: after emptying only the app database, a new ticket could return an old one instead of being created.
+- MIT license.
 - The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
 - Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Deploying" in the README).
 - Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.
@@ -9,7 +13,6 @@
 - Benchmark of the integration with simulated outages (`npm run benchmark:workspace`).
 - GitHub Actions runs formatting, type checking and every test on each push.
 - The Google form must be created again: the questions, options and columns are the contract with `Mapping.gs`.
-- The project was renamed from "Nexo Assist" to "Service-desk assist".
 - Packages moved to the `@sda/*` scope, and the sample emails to `@example.com` (a domain reserved for examples, RFC 2606).
 - The session cookie has a new name: anyone who was signed in has to sign in again.
 - Next.js 16.5.3 and hono 4.13.28, because of security advisories.

@@ -62,7 +62,7 @@ export function MessageItem({ message: m, isLast, pending = false, onSend, expan
 
   // Agent
   const quick = m.blocks.find((b) => b.type === 'quick_replies');
-  // As in the prototype: the ticket card comes before the text; lists and articles, after it.
+  // The ticket card comes before the text; lists and articles, after it.
   const before = m.blocks.filter((b) => b.type === 'ticket_card');
   const after = m.blocks.filter((b) => b.type !== 'ticket_card' && b.type !== 'quick_replies');
   return (

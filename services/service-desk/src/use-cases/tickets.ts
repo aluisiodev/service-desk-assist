@@ -21,7 +21,7 @@ import type { EventActor, TicketChanges } from '../repositories/tickets';
 
 /**
  * Use cases of the ticket service. Each function receives the context (repositories,
- * clock, actor) and applies the Appendix A rules that belong to the ticket system:
+ * clock, actor) and applies the rules that belong to the ticket system:
  * privacy, duplicates, reopening and deadlines. HTTP routes only translate input/output.
  */
 export interface UseCaseContext {

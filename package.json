@@ -2,6 +2,7 @@
   "name": "service-desk-assist",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Service-desk assist: IT support agent for the service desk of Example Corp",
   "workspaces": [

@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Prototype tokens (Pencil file). Same names as in Pencil to make comparison easier:
+ * Design tokens, available as Tailwind classes:
  * bg-ink, text-ink-3, border-rule, bg-cta, font-display…
  */
 @theme {

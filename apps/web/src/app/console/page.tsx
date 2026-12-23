@@ -5,7 +5,7 @@ import { container } from '@/server/container';
 
 export const metadata: Metadata = { title: 'Analyst console' };
 
-/** Screen 4: the analyst's conversation queue. */
+/** The analyst's conversation queue. */
 export default async function ConsolePage() {
   const user = await requireUser('analyst');
   const { console: consoleService } = await container();
