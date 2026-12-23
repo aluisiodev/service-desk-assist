@@ -53,3 +53,15 @@ jobs:
           path: e2e/.report
           include-hidden-files: true
           retention-days: 7
+
+  # What someone installing the project does first: no .env, only Docker.
+  docker:
+    name: Docker install
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build --wait --wait-timeout 120
+      - run: curl --fail --silent --show-error --output /dev/null http://localhost:3000/login
+      - run: docker compose logs
+        if: failure()

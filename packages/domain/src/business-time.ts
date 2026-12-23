@@ -1,25 +1,25 @@
 /**
  * Business-hours arithmetic.
  *
- * The service desk works Monday to Friday, 8:00 to 18:00 (article "Service desk
- * hours"). Brazil has had no daylight saving time since 2019, so a fixed UTC-3
- * offset is enough and avoids depending on a time zone database at runtime.
- * Public holidays are not considered (see README, trade-offs).
+ * Each company sets its time zone, working days, hours and holidays (see `SupportPolicy`).
+ * Daylight saving time comes from the time zone database of Node.
  */
 
 export interface BusinessCalendar {
-  /** Offset of the local time zone from UTC, in minutes (São Paulo: -180). */
-  readonly utcOffsetMinutes: number;
-  /** Local hour when the working day starts (inclusive). */
+  /** IANA name, e.g. "America/Sao_Paulo". */
+  readonly timeZone: string;
+  /** Local hour when the working day starts (inclusive). 8.5 means 8:30. */
   readonly startHour: number;
   /** Local hour when the working day ends (exclusive). */
   readonly endHour: number;
   /** Working days, 0 = Sunday … 6 = Saturday. */
   readonly workdays: readonly number[];
+  /** Local days off, as YYYY-MM-DD. */
+  readonly holidays?: readonly string[];
 }
 
 export const DEFAULT_CALENDAR: BusinessCalendar = {
-  utcOffsetMinutes: -180,
+  timeZone: 'America/Sao_Paulo',
   startHour: 8,
   endHour: 18,
   workdays: [1, 2, 3, 4, 5],
@@ -33,19 +33,47 @@ export function businessMinutesPerDay(cal: BusinessCalendar = DEFAULT_CALENDAR):
   return (cal.endHour - cal.startHour) * 60;
 }
 
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Local time minus UTC, at this instant. */
+function offsetMs(utcMs: number, timeZone: string): number {
+  let format = formatters.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    formatters.set(timeZone, format);
+  }
+  const p = Object.fromEntries(format.formatToParts(utcMs).map((x) => [x.type, Number(x.value)]));
+  const local = Date.UTC(p['year']!, p['month']! - 1, p['day'], p['hour'], p['minute'], p['second']);
+  return local - Math.floor(utcMs / 1000) * 1000;
+}
+
 // We work on a "local clock" represented in ms and read with UTC getters.
-const toLocalMs = (d: Date, cal: BusinessCalendar): number => d.getTime() + cal.utcOffsetMinutes * MINUTE_MS;
-const fromLocalMs = (ms: number, cal: BusinessCalendar): Date => new Date(ms - cal.utcOffsetMinutes * MINUTE_MS);
+const toLocalMs = (d: Date, cal: BusinessCalendar): number => d.getTime() + offsetMs(d.getTime(), cal.timeZone);
+function fromLocalMs(ms: number, cal: BusinessCalendar): Date {
+  // The offset depends on the instant we are looking for: the second pass fixes the days when the clock changes.
+  const guess = ms - offsetMs(ms, cal.timeZone);
+  return new Date(ms - offsetMs(guess, cal.timeZone));
+}
 const startOfDay = (localMs: number): number => Math.floor(localMs / DAY_MS) * DAY_MS;
 const isWorkday = (localMs: number, cal: BusinessCalendar): boolean =>
-  cal.workdays.includes(new Date(localMs).getUTCDay());
+  cal.workdays.includes(new Date(localMs).getUTCDay()) &&
+  !cal.holidays?.includes(new Date(localMs).toISOString().slice(0, 10));
 const openAt = (dayMs: number, cal: BusinessCalendar): number => dayMs + cal.startHour * 60 * MINUTE_MS;
 const closeAt = (dayMs: number, cal: BusinessCalendar): number => dayMs + cal.endHour * 60 * MINUTE_MS;
 
 /** Moves forward to the next instant within business hours (or stays, if already inside). */
 function nextBusinessInstant(localMs: number, cal: BusinessCalendar): number {
   let cursor = localMs;
-  for (let guard = 0; guard < 14; guard++) {
+  for (let guard = 0; guard < 366; guard++) {
     const day = startOfDay(cursor);
     if (isWorkday(cursor, cal)) {
       if (cursor < openAt(day, cal)) return openAt(day, cal);

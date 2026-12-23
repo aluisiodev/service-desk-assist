@@ -41,6 +41,12 @@ function trustedHosts(req: Request, env: Env): Set<string> {
   return hosts;
 }
 
+/**
+ * Whether the session cookie can be marked as secure. On a page opened over plain http, browsers drop
+ * such a cookie: on a local network and, in Safari, even on localhost.
+ */
+export const secureCookie = (origin: string | null): boolean => !origin?.startsWith('http://');
+
 export function isSameOrigin(req: Request, env: Env = process.env): boolean {
   const origin = req.headers.get('origin');
   if (!origin) return true; // browsers always send Origin on cross-site POSTs

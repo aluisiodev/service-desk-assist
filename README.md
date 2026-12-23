@@ -2,15 +2,58 @@
 
 [![CI](https://github.com/aluisiodev/service-desk-assist/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aluisiodev/service-desk-assist/actions/workflows/ci.yml)
 
-IT support agent for the service desk of Example Corp (a fictional company). The employee describes the problem in a chat; the agent checks their tickets, searches the help center, prepares tickets for them to confirm and calls an analyst when needed. The analyst follows everything in a console, with the reason behind every decision the agent made.
+Open-source AI assistant for IT support that connects to your company's ticket system. The employee describes the problem in a chat; the agent checks their tickets, searches the help center, prepares tickets for them to confirm and calls an analyst when needed. The analyst follows everything in a console, with the reason behind every decision the agent made.
 
-## Running it
+## Installing
+
+**Just to see it**, with sample data and no AI (requires [Docker](https://docs.docker.com/get-docker/) with Compose 2.24 or newer):
+
+```bash
+git clone https://github.com/aluisiodev/service-desk-assist
+cd service-desk-assist
+docker compose up -d --build          # the first time takes a few minutes
+```
+
+**For your company**, answer a few questions before starting it (requires Node.js 20.12+ for the questions):
+
+```bash
+npm run setup                         # company, ticket system and AI → writes .env
+docker compose up -d --build
+docker compose exec app npm run doctor
+```
+
+`npm run doctor` tests the AI and the ticket system and says what to fix. Add an email (`npm run doctor -- person@company.com`) to check that person too. It only reads: no ticket is opened or changed.
+
+No Node.js on the computer? Run the questions in Docker: `docker run --rm -it -v "${PWD}:/app" -w /app node:22-slim node scripts/setup.mjs`.
+
+> **Sign-in is still a demo and accepts any password.** That is why Docker only opens the app to the computer it runs on (`127.0.0.1` in `docker-compose.yml`). Do not expose it with real data.
+
+Good to know:
+
+- The databases live in the Docker volume `data` and survive updates. To update: `git pull` and `docker compose up -d --build`.
+- An AI or a ticket system on the same computer is `http://host.docker.internal:PORT` for the app inside Docker, not `localhost`.
+- To let colleagues on a private network try it, with made-up data, change `127.0.0.1:3000:3000` to `3000:3000` in `docker-compose.yml`.
+
+### Your company's rules
+
+All in `.env`, with no code changes: name, phone, time zone, support hours, days off and the deadline for each priority. For example:
+
+```bash
+BUSINESS_HOURS=8:30-17:30
+BUSINESS_DAYS=mon-sat
+HOLIDAYS=2026-12-25,2027-01-01
+SLA_HIGH='2 business hours'
+```
+
+To apply a change, run `docker compose up -d` again (`docker compose restart` does not read `.env`) or restart `npm run dev`. The deadlines of open tickets are calculated again with the new rules. The screens are in English only for now.
+
+## Running it for development
 
 Requirement: **Node.js 20.12+** (22 recommended, see `.nvmrc`).
 
 ```bash
 npm install
-cp .env.example .env          # Windows (PowerShell): Copy-Item .env.example .env
+npm run setup                 # or: cp .env.example .env
 npm run dev                   # starts the service desk (port 4010) and the app (port 3000)
 ```
 
@@ -29,6 +72,8 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 
 | Command | What it does |
 |---|---|
+| `npm run setup` | Asks the questions and writes `.env` |
+| `npm run doctor` | Checks the variables, the AI and the ticket system |
 | `npm run dev` | Service desk + app in development mode |
 | `npm run build` and `npm start` | Production build of the app, and running both services |
 | `npm test` | Unit and integration tests (Vitest), with no network and no AI key |
@@ -102,6 +147,7 @@ services/
   service-desk/         Simulated "legacy system" (Hono + SQLite), separate from the agent.
 integrations/
   google-workspace/     Google Forms → ticket, and the daily robot (Apps Script).
+scripts/                npm run setup: the questions that write .env.
 e2e/                    Browser tests (Playwright).
 ```
 
@@ -238,7 +284,7 @@ Headers: `x-api-key` (service key), `x-actor-id` (employee in the session), `x-a
 - **Privacy on the server, not in the prompt.** The employee's id comes from the session, never from the LLM. The service desk answers `404` (not `403`) for someone else's ticket, so it does not reveal that the number exists. The console routes require the analyst role.
 - **Sessions in the database.** The cookie is `httpOnly` and `SameSite=Lax`, and the database stores only the token's hash. Without "keep me signed in", the session ends when the browser closes (and expires in 12 h). Routes that change state also check the origin of the request (CSRF protection).
 - **Unstable legacy system on purpose.** Simulated outages of a few seconds (`CHAOS_*` in `.env`). The client retries with backoff and uses `Idempotency-Key` on writes, so a creation repeated after an outage does not duplicate the ticket. For systems without idempotency, the core keeps its own record of each write and looks for the ticket before trying again.
-- **Deadlines in business hours** (Mon–Fri, 8:00 to 18:00, UTC-3); "critical" runs 24 hours because of the on-call team. The deadline restarts on every update from support and pauses when the ticket is waiting for the employee.
+- **Deadlines in business hours** (Mon–Fri, 8:00 to 18:00, unless the company sets other hours); "critical" runs 24 hours because of the on-call team. The deadline restarts on every update from support and pauses when the ticket is waiting for the employee.
 - **Two SQLite databases (libSQL)**, one per service, as it would be with a real legacy system. SQLite is an embedded database: the database is a file, opened by the application itself, with no server to install. Each service creates the file and the tables on startup (`CREATE TABLE IF NOT EXISTS`, idempotent) and the service desk inserts the sample data if it is empty. In production, the same client talks to a remote libSQL (Turso), just by changing the URL.
 - **Fail-fast configuration.** Variables are validated with zod on startup; in production, the app refuses to run with the development key.
 
@@ -290,7 +336,7 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 - **Discarding a reply without a decision** makes the fallback more conservative: sometimes Groq had a reasonable answer in free text and the employee gets basic mode. I preferred predictability and a "why?" that is always filled in.
 - **History in our database, not in Mastra's memory.** A single source of truth for the chat, the console and the agent, with control over what goes to the model.
 - **Search and duplicates by term overlap**, not embeddings. For 9 articles it does the job, is instant and costs nothing; very different paraphrases can slip through (the agent also checks the open tickets before opening one).
-- **Holidays are not part of the business-hours calculation.** It would take a table of holidays in the calendar.
+- **Holidays are a list in `.env`** (`HOLIDAYS`), which someone has to update every year.
 - **The password is not checked.** This is a demo sign-in, not ready for real people. The login only checks whether the email exists in the directory.
 - **Per-minute limit in memory.** Enough for one process; with several instances, it would go to Redis. The daily quota is already in the database.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.

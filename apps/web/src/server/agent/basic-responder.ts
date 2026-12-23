@@ -229,7 +229,7 @@ export class BasicResponder implements AgentResponder {
         return {
           messages: [
             {
-              text: 'This is not an IT topic, so I cannot help with it here. For HR, finance or facilities, go to the employee center on the Example Corp portal.',
+              text: 'This is not an IT topic, so I cannot help with it here. For HR, finance or facilities, please contact that team directly.',
               trace: trace({
                 intent: 'out_of_scope',
                 understood: 'HR, finance or facilities topic.',

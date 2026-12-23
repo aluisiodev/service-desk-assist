@@ -34,6 +34,9 @@ TICKET_API_FEATURES=history,reopen
 TICKET_NUMBER_PREFIXES=SD-
 ```
 
+`npm run setup` asks for these values, and `npm run doctor -- person@company.com` checks your API and that person without
+writing anything.
+
 Every request carries `Authorization: Bearer <TICKET_API_TOKEN>` and, on behalf of a person, `X-Actor-Id`. The token
 gives access to everybody's tickets, so keep the API on HTTPS and out of reach of the browser.
 

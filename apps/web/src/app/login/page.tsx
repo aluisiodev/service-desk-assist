@@ -1,6 +1,9 @@
+import type { SlaRule } from '@sda/domain';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { BrandMark } from '@/components/brand-mark';
+import { company, describeHour } from '@/server/company';
+import { env } from '@/server/env';
 import { currentUser, homeFor } from '@/server/auth/session';
 import { LoginForm } from './login-form';
 
@@ -10,16 +13,24 @@ export const metadata: Metadata = { title: 'Sign in' };
 export default async function LoginPage() {
   const user = await currentUser();
   if (user) redirect(homeFor(user));
+  const { name, supportPhone } = company();
 
   return (
     <main className="flex min-h-screen bg-paper">
       <Showcase />
       <section className="flex min-h-screen flex-1 flex-col justify-between px-6 py-8 sm:px-14 sm:py-10">
         <div className="flex items-center justify-end gap-1.5 text-[13.5px]">
-          <span className="text-ink-3">Trouble signing in?</span>
-          <a href="tel:4000" className="font-semibold text-primary-text hover:underline">
-            Call extension 4000
-          </a>
+          {supportPhone && (
+            <>
+              <span className="text-ink-3">Trouble signing in?</span>
+              <a
+                href={`tel:${supportPhone.replace(/[^\d+]/g, '')}`}
+                className="font-semibold text-primary-text hover:underline"
+              >
+                Call {supportPhone}
+              </a>
+            </>
+          )}
         </div>
 
         <div className="flex justify-center py-10">
@@ -31,15 +42,17 @@ export default async function LoginPage() {
             <div className="flex flex-col gap-2">
               <h1 className="font-display text-[40px] leading-[1.1] tracking-[-0.8px] text-ink">Sign in</h1>
               <p className="text-[15.5px] leading-normal text-ink-3">
-                Use your corporate email and your Example Corp network password.
+                Use your corporate email and your {name} network password.
               </p>
             </div>
-            <LoginForm />
+            <LoginForm sampleData={env().TICKET_SYSTEM === 'builtin'} />
           </div>
         </div>
 
         <footer className="flex justify-between gap-4 text-[12.5px] text-ink-3">
-          <span>© 2026 Example Corp · IT service desk</span>
+          <span>
+            © {new Date().getFullYear()} {name} · IT service desk
+          </span>
           <span>Privacy and data use</span>
         </footer>
       </section>
@@ -47,7 +60,14 @@ export default async function LoginPage() {
   );
 }
 
+/** "4 business hours" → "4 h" */
+const short = ({ label }: SlaRule) =>
+  label.replace(/ (business )?(minute|hour|day)s?$/, (_, __, unit: string) => ` ${unit[0]}`);
+
 function Showcase() {
+  const { name, policy } = company();
+  const { critical, high } = policy.sla;
+  const hour = (h: number) => describeHour(h).replace(':00', '');
   return (
     <aside className="hidden w-[800px] max-w-[55vw] shrink-0 flex-col justify-between bg-ink px-16 pb-12 pt-10 lg:flex">
       <div className="flex items-center gap-2.5">
@@ -57,7 +77,7 @@ function Showcase() {
 
       <div className="flex flex-col gap-9">
         <div className="flex flex-col gap-[18px]">
-          <p className="text-[13.5px] font-medium text-white/55">Example Corp IT service desk</p>
+          <p className="text-[13.5px] font-medium text-white/55">{name} IT service desk</p>
           <h2 className="font-display text-[54px] leading-[1.04] tracking-[-1.2px] text-white">
             Your IT problem, solved in a conversation.
           </h2>
@@ -81,12 +101,12 @@ function Showcase() {
                 <span className="text-white/45">checked your tickets · created a ticket</span>
               </p>
               <p className="w-[380px] max-w-full rounded-[4px_12px_12px_12px] bg-white/8 px-3.5 py-2.5 text-[13.5px] leading-normal text-white">
-                Done: I opened the ticket with high priority. An analyst will talk to you within 4 business hours.
+                Done: I opened the ticket with high priority. An analyst will talk to you within {high.label}.
               </p>
               <p className="flex w-fit items-center gap-2 rounded-xl bg-paper px-3 py-[7px] text-[12.5px]">
                 <span className="size-[7px] rounded-full bg-warning" />
                 <span className="font-semibold text-ink">INC-20517</span>
-                <span className="text-ink-3">Network and VPN · High · within 4 h</span>
+                <span className="text-ink-3">Network and VPN · High · within {short(high)}</span>
               </p>
             </div>
           </div>
@@ -96,9 +116,19 @@ function Showcase() {
       {/* Facts from the service desk rules. */}
       <dl className="grid grid-cols-3 border-t border-white/10 pt-6">
         {[
-          { value: '24 h', label: 'on-call support for critical tickets', live: false },
-          { value: '4 h', label: 'business-hour deadline for high priority', live: false },
-          { value: '8–18 h', label: 'analysts on working days', live: true },
+          critical.clock === 'calendar'
+            ? { value: '24 h', label: 'on-call support for critical tickets', live: false }
+            : { value: short(critical), label: 'deadline for critical tickets', live: false },
+          {
+            value: short(high),
+            label: `${high.clock === 'business' ? 'working time ' : ''}deadline for high priority`,
+            live: false,
+          },
+          {
+            value: `${hour(policy.startHour)}–${hour(policy.endHour)} h`,
+            label: 'analysts on working days',
+            live: true,
+          },
         ].map((s, i) => (
           <div key={s.label} className={`flex flex-col gap-1.5 ${i > 0 ? 'border-l border-white/10 pl-6' : ''}`}>
             <dt className="order-2 text-[13.5px] text-white/55">{s.label}</dt>

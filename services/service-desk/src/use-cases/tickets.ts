@@ -5,7 +5,7 @@ import {
   rankSimilarTickets,
   toTicketView,
   type AddCommentInput,
-  type BusinessCalendar,
+  type SupportPolicy,
   type ChangeStatusInput,
   type CreateTicketInputSchema,
   type ReopenTicketInput,
@@ -29,7 +29,7 @@ export interface UseCaseContext {
   readonly repos: Repositories;
   readonly now: Date;
   readonly actor: Actor;
-  readonly calendar?: BusinessCalendar | undefined;
+  readonly policy?: SupportPolicy | undefined;
 }
 
 const isAnalyst = (actor: Actor) => actor.employee.role === 'analyst';
@@ -39,7 +39,7 @@ function eventActor(actor: Actor): EventActor {
   return { type: isAnalyst(actor) ? 'analyst' : 'employee', id: actor.employee.id };
 }
 
-const view = (ctx: UseCaseContext, ticket: Ticket): TicketView => toTicketView(ticket, ctx.now, ctx.calendar);
+const view = (ctx: UseCaseContext, ticket: Ticket): TicketView => toTicketView(ticket, ctx.now, ctx.policy);
 
 /**
  * Fetches a ticket respecting privacy: employees only see their own.
@@ -90,7 +90,7 @@ export async function findSimilarTickets(
 ): Promise<SimilarTicket[]> {
   const requesterId = resolveRequester(ctx, params.requesterId);
   const tickets = await ctx.repos.tickets.list({ requesterId, filter: 'all', limit: 200 });
-  return rankSimilarTickets(tickets, params, ctx.now, ctx.calendar);
+  return rankSimilarTickets(tickets, params, ctx.now, ctx.policy);
 }
 
 // ─── Commands ────────────────────────────────────────────────────────────────

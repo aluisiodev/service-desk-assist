@@ -6,6 +6,8 @@ test.describe('login', () => {
     await login(page, ANA);
     await expect(page).toHaveURL(/\/support$/);
     await expect(page.getByText('Ana Souza').first()).toBeVisible();
+    // This page is plain http, where Safari would drop a secure cookie.
+    expect((await page.context().cookies()).find((c) => c.name === 'sda_session')?.secure).toBe(false);
 
     await page.getByRole('button', { name: 'Sign out' }).last().click();
     await expect(page).toHaveURL(/\/login$/);

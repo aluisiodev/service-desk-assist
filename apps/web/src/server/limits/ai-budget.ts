@@ -1,7 +1,8 @@
 import type { Client } from '@libsql/client';
+import { companyTimeZone } from '../../lib/time-zone';
 
-const dayInSaoPaulo = (d: Date): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d); // AAAA-MM-DD
+/** The quota restarts at midnight in the company's time zone. */
+const localDay = (d: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: companyTimeZone() }).format(d); // AAAA-MM-DD
 
 /**
  * Daily quota of AI replies (for the whole app), stored in the database so it survives
@@ -22,7 +23,7 @@ export class AiBudget {
       sql: `INSERT INTO ai_usage (day, calls) VALUES (?, 1)
             ON CONFLICT(day) DO UPDATE SET calls = calls + 1 WHERE calls < ?
             RETURNING calls`,
-      args: [dayInSaoPaulo(this.clock()), this.dailyLimit],
+      args: [localDay(this.clock()), this.dailyLimit],
     });
     return rs.rows.length > 0;
   }
@@ -30,7 +31,7 @@ export class AiBudget {
   async usedToday(): Promise<number> {
     const rs = await this.db.execute({
       sql: 'SELECT calls FROM ai_usage WHERE day = ?',
-      args: [dayInSaoPaulo(this.clock())],
+      args: [localDay(this.clock())],
     });
     return Number(rs.rows[0]?.['calls'] ?? 0);
   }

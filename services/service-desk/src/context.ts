@@ -1,5 +1,5 @@
 import type { Client } from '@libsql/client';
-import type { BusinessCalendar, Employee } from '@sda/domain';
+import type { SupportPolicy, Employee } from '@sda/domain';
 import { ArticleRepository } from './repositories/articles';
 import { EmployeeRepository } from './repositories/employees';
 import { IdempotencyRepository } from './repositories/idempotency';
@@ -23,7 +23,7 @@ export interface AppDeps {
   readonly chaos: ChaosOptions;
   /** Injectable clock for deadline tests. */
   readonly clock?: () => Date;
-  readonly calendar?: BusinessCalendar;
+  readonly policy?: SupportPolicy;
 }
 
 export interface Repositories {
@@ -52,7 +52,7 @@ export type AppEnv = {
   Variables: {
     repos: Repositories;
     clock: () => Date;
-    calendar: BusinessCalendar | undefined;
+    policy: SupportPolicy | undefined;
     actor: Actor;
   };
 };

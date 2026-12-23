@@ -1,18 +1,34 @@
 import type { Priority, TicketStatus } from '@sda/domain';
 
-const TZ = 'America/Sao_Paulo';
+import { companyTimeZone } from './time-zone';
 
-const dayMonth = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: TZ });
-const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** Formatter in the company's time zone, created once. */
+function inCompanyZone(name: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const timeZone = companyTimeZone();
+  const key = `${name} ${timeZone}`;
+  let format = formatters.get(key);
+  if (!format) formatters.set(key, (format = new Intl.DateTimeFormat('en-GB', { ...options, timeZone })));
+  return format;
+}
 
 /** "16 Oct" */
-export const formatDayMonth = (iso: string): string => dayMonth.format(new Date(iso));
+export const formatDayMonth = (iso: string): string =>
+  inCompanyZone('day', { day: '2-digit', month: 'short' }).format(new Date(iso));
 
 /** "14:20" */
-export const formatTime = (iso: string): string => time.format(new Date(iso));
+export const formatTime = (iso: string): string =>
+  inCompanyZone('time', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /** "16 Oct, 14:20" */
 export const formatDateTime = (iso: string): string => `${formatDayMonth(iso)}, ${formatTime(iso)}`;
+
+/** "13:43" if it is today; "28 Oct, 08:40" if it is another day. */
+export const formatDue = (due: Date, now: Date): string =>
+  formatDayMonth(due.toISOString()) === formatDayMonth(now.toISOString())
+    ? formatTime(due.toISOString())
+    : formatDateTime(due.toISOString());
 
 /** "just now", "25 min ago", "3 h ago", "5 days ago" */
 export function formatRelative(iso: string, now: Date = new Date()): string {

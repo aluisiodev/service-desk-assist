@@ -1,6 +1,6 @@
-import type { BusinessCalendar } from './business-time';
 import { canReopen } from './reopen';
 import { textSimilarity } from './similarity';
+import type { SupportPolicy } from './sla';
 import { toTicketView } from './ticket-view';
 import { isOpenStatus, type SimilarTicket, type Ticket } from './types';
 
@@ -19,7 +19,7 @@ export function rankSimilarTickets(
   tickets: readonly Ticket[],
   problem: { readonly text: string; readonly category?: string | undefined },
   now: Date,
-  calendar?: BusinessCalendar,
+  policy?: SupportPolicy,
 ): SimilarTicket[] {
   const matches: SimilarTicket[] = [];
   for (const ticket of tickets) {
@@ -30,7 +30,7 @@ export function rankSimilarTickets(
     score = Math.min(1, Math.round(score * 100) / 100);
     if (score < SIMILAR_SUGGEST_THRESHOLD) continue;
     matches.push({
-      ticket: toTicketView(ticket, now, calendar),
+      ticket: toTicketView(ticket, now, policy),
       score,
       reason: open ? 'open_duplicate' : 'reopenable',
     });

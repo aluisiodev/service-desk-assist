@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Service-desk assist: IT support agent for the service desk of Example Corp",
+  "description": "Service-desk assist: AI support agent that connects to any company's service desk",
   "workspaces": [
     "packages/*",
     "services/*",
@@ -14,6 +14,8 @@
     "node": ">=20.12"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "doctor": "npm run doctor -s -w @sda/web --",
     "dev": "concurrently -k -n desk,web -c blue,green \"npm:dev:service-desk\" \"npm:dev:web\"",
     "build": "npm run build -w @sda/web",
     "start": "concurrently -k -n desk,web -c blue,green \"npm:start:service-desk\" \"npm:start:web\"",
@@ -26,7 +28,7 @@
     "db:reset": "npm run db:reset:service-desk && npm run db:reset:app",
     "db:reset:service-desk": "npm run db:reset -w @sda/service-desk",
     "db:reset:app": "npm run db:reset -w @sda/web",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p integrations/google-workspace",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e && tsc -p scripts && tsc -p integrations/google-workspace",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

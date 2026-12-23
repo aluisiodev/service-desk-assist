@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "agent:smoke": "tsx scripts/agent-smoke.ts",
     "agent:models": "tsx scripts/list-models.ts",
+    "doctor": "tsx --conditions=react-server scripts/doctor.ts",
     "evals": "tsx evals/run.ts",
     "benchmark:workspace": "tsx scripts/workspace-benchmark.ts"
   },

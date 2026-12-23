@@ -8,7 +8,6 @@ import {
   IMPACTS,
   isOpenStatus,
   PRIORITY_LABELS,
-  SLA_POLICY,
   TICKET_STATUS_LABELS,
   type HandoffReason,
   type SupportGroup,
@@ -16,7 +15,8 @@ import {
 } from '@sda/domain';
 import { ServiceDeskError } from '@sda/ticket-desk';
 import { z } from 'zod';
-import { formatDateTime, formatRelative } from '../../../lib/format';
+import { formatDateTime, formatDue, formatRelative } from '../../../lib/format';
+import { company } from '../../company';
 import type { FinalAnswer, TurnState } from './turn';
 
 /**
@@ -34,12 +34,10 @@ function turnOf(context: { requestContext?: { get: (key: never) => unknown } | u
 }
 
 const DUPLICATE_SCORE = 0.6;
-const tz = 'America/Sao_Paulo';
-const hhmm = (d: Date) =>
-  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(d);
-const day = (d: Date) => new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: tz }).format(d);
-const dueText = (due: Date, now: Date) =>
-  day(due) === day(now) ? `by ${hhmm(due)}` : `by ${day(due)} at ${hhmm(due)}`;
+const dueText = (due: Date, now: Date) => {
+  const text = formatDue(due, now);
+  return `by ${text.replace(', ', ' at ')}`;
+};
 
 /** Compact summary (fewer tokens) of a ticket for the model. */
 function summary(t: TicketView) {
@@ -233,8 +231,8 @@ export const draftTicket = createTool({
       label: 'classified the priority',
       detail: `${PRIORITY_LABELS[decision.priority]}: ${decision.reason}`,
     });
-    const due = computeDueAt(decision.priority, now);
-    const target = SLA_POLICY[decision.priority].label;
+    const due = computeDueAt(decision.priority, now, company().policy);
+    const target = company().policy.sla[decision.priority].label;
     turn.step({ label: 'checked the SLA', detail: `${target}: reply ${dueText(due, now)}.` });
 
     const draft = await turn.deps.drafts.create(
