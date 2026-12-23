@@ -8,10 +8,8 @@ import { SESSION_COOKIE } from '@/server/auth/session';
 import { container } from '@/server/container';
 
 const LoginSchema = z.object({
-  email: z
-    .email('Enter a valid email.')
-    .transform((e) => e.trim().toLowerCase())
-    .refine((e) => e.endsWith('@example.com'), 'Use your corporate email (@example.com).'),
+  // Who can enter is decided by the directory of the connected system, not by the domain.
+  email: z.email('Enter a valid email.').transform((e) => e.trim().toLowerCase()),
   // Demo sign-in: any password is accepted. Do not use it with real people.
   password: z.string().min(1, 'Enter your password.'),
   remember: z.boolean(),

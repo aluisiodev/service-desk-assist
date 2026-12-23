@@ -120,7 +120,8 @@ export const WORKSPACE_ACTOR_ID = 'svc-workspace';
 export const isServiceAccount = (employee: Pick<Employee, 'id'>): boolean => employee.id.startsWith('svc-');
 
 export const TicketSchema = z.object({
-  id: z.string().regex(/^(INC|REQ)-\d+$/),
+  /** The number of the connected ticket system: INC-20311, SD-42, 1234… */
+  id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:#-]{0,63}$/),
   type: TicketTypeSchema,
   category: CategorySchema,
   title: z.string().min(1),

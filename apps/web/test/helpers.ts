@@ -2,14 +2,16 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, openDatabase, seed } from '@sda/service-desk';
-import { createServiceDeskClient } from '@sda/service-desk-client';
-import type { ServiceDeskAccess } from '@/server/agent/types';
+import { createBuiltInDesk } from '@sda/service-desk-client';
+import { createTicketDesk } from '@sda/ticket-desk';
+import { agentAccess } from '@/server/agent/types';
 import type { SessionUser } from '@/server/auth/sessions';
 import type { Client } from '@libsql/client';
 import { ConversationRepository } from '@/server/conversations/repository';
 import { DraftRepository } from '@/server/drafts/repository';
 import { DraftService } from '@/server/drafts/service';
 import { openAppDatabase } from '@/server/db/open';
+import { OperationLogRepository } from '@/server/tickets/operation-log';
 
 export const NOW = new Date('2026-10-27T10:00:00-03:00');
 const API_KEY = 'test-api-key-0123456789';
@@ -74,13 +76,11 @@ export async function createServiceDesk(opts: { down?: boolean } = {}) {
     fetch: ((input, init) => Promise.resolve(app.request(String(input), init))) as typeof fetch,
     sleep: async () => {},
   };
-  const client = createServiceDeskClient(options);
-  const access: ServiceDeskAccess = {
-    forActor: (id, o) =>
-      createServiceDeskClient({ ...options, ...(o?.onRetry ? { onRetry: o.onRetry } : {}) }).forActor(id, {
-        viaAgent: true,
-      }),
-    searchArticles: (q, limit) => client.searchArticles(q, limit),
-  };
+  const client = createTicketDesk({
+    ...createBuiltInDesk(options),
+    operations: new OperationLogRepository(await openAppDatabase(tempUrl('operations.db'))),
+    clock: () => NOW,
+  });
+  const access = agentAccess(client);
   return { app, client, access };
 }

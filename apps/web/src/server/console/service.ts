@@ -1,5 +1,5 @@
 import { handoffDueAt, isOpenStatus, MAX_EMPLOYEE_MESSAGES_PER_SESSION } from '@sda/domain';
-import type { ServiceDeskClient } from '@sda/service-desk-client';
+import type { TicketDesk } from '@sda/ticket-desk';
 import type { ChatMessage } from '../../lib/chat';
 import {
   compareQueueItems,
@@ -17,8 +17,8 @@ import { ConversationError, type ConversationService } from '../conversations/se
 export interface ConsoleServiceDeps {
   readonly repo: ConversationRepository;
   readonly conversations: ConversationService;
-  /** Service desk client without "via agent": the queries are made by the analyst. */
-  readonly serviceDesk: ServiceDeskClient;
+  /** The ticket desk itself, not the assistant's access: the queries are made by the analyst. */
+  readonly serviceDesk: TicketDesk;
   readonly clock?: () => Date;
 }
 
@@ -34,7 +34,7 @@ const MAX_TICKETS = 12;
 export class ConsoleService {
   private readonly repo: ConversationRepository;
   private readonly conversations: ConversationService;
-  private readonly serviceDesk: ServiceDeskClient;
+  private readonly serviceDesk: TicketDesk;
   private readonly clock: () => Date;
 
   constructor(deps: ConsoleServiceDeps) {

@@ -1,8 +1,8 @@
 export {
   createServiceDeskClient,
   type ActorServiceDeskClient,
-  type RetryInfo,
   type ServiceDeskClient,
   type ServiceDeskClientOptions,
 } from './client';
-export { ServiceDeskError, type ServiceDeskErrorKind } from './errors';
+export { createBuiltInDesk, type BuiltInDesk } from './connector';
+export { ServiceDeskError, type RetryInfo, type ServiceDeskErrorKind } from '@sda/ticket-desk';

@@ -14,7 +14,7 @@ import {
   type SupportGroup,
   type TicketView,
 } from '@sda/domain';
-import { ServiceDeskError } from '@sda/service-desk-client';
+import { ServiceDeskError } from '@sda/ticket-desk';
 import { z } from 'zod';
 import { formatDateTime, formatRelative } from '../../../lib/format';
 import type { FinalAnswer, TurnState } from './turn';
@@ -93,9 +93,10 @@ export const listTickets = createTool({
 
 export const getTicket = createTool({
   id: 'get_ticket',
-  description:
-    "Details of one of the employee's tickets by number (e.g. INC-20311), with its deadline and recent history.",
-  inputSchema: z.object({ id: z.string().describe('Ticket number, e.g. INC-20311 or REQ-10442') }),
+  description: "Details of one of the employee's tickets by number, with its deadline and recent history.",
+  inputSchema: z.object({
+    id: z.string().describe('Ticket number, exactly as listed or as the employee wrote it, e.g. INC-20311'),
+  }),
   execute: async ({ id }, context) => {
     const turn = turnOf(context);
     try {
@@ -297,7 +298,7 @@ export const draftTicketUpdate = createTool({
         ok: false,
         error: ticket.canReopen
           ? 'The ticket is resolved. Offer to reopen it.'
-          : 'The ticket was closed more than 7 days ago. Offer to open a new one.',
+          : 'The ticket is closed and cannot be reopened. Offer to open a new one.',
       };
     }
     if (action === 'reopen' && !ticket.canReopen) {
@@ -305,7 +306,7 @@ export const draftTicketUpdate = createTool({
         ok: false,
         error: isOpenStatus(ticket.status)
           ? 'The ticket is still open. Offer to add information to it.'
-          : 'Resolved more than 7 days ago: it cannot be reopened. Offer to open a new one.',
+          : 'This ticket can no longer be reopened. Offer to open a new one.',
       };
     }
     const draft = await turn.deps.drafts.create(

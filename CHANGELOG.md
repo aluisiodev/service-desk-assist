@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Connect any ticket system: the rules (privacy, duplicates, deadlines, no double tickets) moved to a core, `packages/ticket-desk`, and each system is a connector chosen in `TICKET_SYSTEM`.
+- `TICKET_SYSTEM=http`: connects your company's own system through a small HTTP API (`docs/connectors.md`).
+- A real system only starts in production with `ALLOW_DEMO_SIGN_IN=true`, because sign-in still accepts any password. Any email domain can sign in, as long as the person is in the directory.
+- Ticket numbers of any format, not only INC-123 and REQ-123 (`TICKET_NUMBER_PREFIXES`).
+- Shared tests that every connector must pass (`@sda/ticket-desk/contract-tests`).
+- Through the assistant, an analyst now only sees their own tickets; the console still shows everyone's.
 - Your own AI through `.env`: any API in the OpenAI format (`LLM_PROVIDER=custom` and the `LLM_CUSTOM_*` variables). The evals and `agent:smoke` accept it too.
 - Fix: a second transfer of the same ticket in the same conversation (N1, back to the agent, then N2) was ignored by the service desk.
 - Fix: after emptying only the app database, a new ticket could return an old one instead of being created.

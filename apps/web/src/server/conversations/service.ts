@@ -12,7 +12,7 @@ import {
   type TicketView,
   type TransitionErrorCode,
 } from '@sda/domain';
-import { ServiceDeskError } from '@sda/service-desk-client';
+import { ServiceDeskError } from '@sda/ticket-desk';
 import type {
   AgentTrace,
   ChatActionResult,

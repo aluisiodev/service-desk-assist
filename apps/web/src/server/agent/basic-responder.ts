@@ -1,13 +1,11 @@
 import { normalizeText, PRIORITY_LABELS, TICKET_STATUS_LABELS, type SupportGroup, type TicketView } from '@sda/domain';
-import { ServiceDeskError, type RetryInfo } from '@sda/service-desk-client';
+import { ServiceDeskError, type RetryInfo } from '@sda/ticket-desk';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
 export const BASIC_ENGINE = 'service desk rules (no AI)';
 
-const TICKET_ID = /\b(INC|REQ)[\s-]?(\d{3,})\b/i;
-const COMMENT = /^\s*(INC|REQ)[\s-]?(\d{3,})\s*[:\-–]\s*(.{10,})$/is;
 const WANTS_ANALYST = /\b(analyst|human|real person|(talk|speak) (to|with) (someone|an? (person|agent)))\b/;
 const ASKS_STATUS = /\b(status|my tickets?|open tickets?|progress|any update)\b/;
 const HOW_TO_COMMENT = /\b(how (do|can) i add|add (some |more )?info(rmation)?)\b/;
@@ -38,6 +36,7 @@ export class BasicResponder implements AgentResponder {
         detail: `${info.reason} on ${info.method} ${info.path}`,
         status: 'error',
       });
+    const { numbers } = this.serviceDesk;
     const sd = this.serviceDesk.forActor(ctx.user.employeeId, { onRetry });
     const t = normalizeText(ctx.text);
 
@@ -50,10 +49,9 @@ export class BasicResponder implements AgentResponder {
 
     try {
       // 1) Add information to a ticket: "INC-20311: now Excel freezes too"
-      const comment = COMMENT.exec(ctx.text);
+      const comment = numbers.readComment(ctx.text);
       if (comment) {
-        const id = `${comment[1]!.toUpperCase()}-${comment[2]}`;
-        const info = comment[3]!.trim();
+        const { id, body: info } = comment;
         const ticket = await sd.addComment(id, { body: info }, `msg-${ctx.messageId}`);
         steps.push({ label: `updated ${id}`, detail: `Information added: "${info}"` });
         return {
@@ -104,11 +102,11 @@ export class BasicResponder implements AgentResponder {
 
       // 3) How to add information to a ticket
       if (HOW_TO_COMMENT.test(t)) {
-        const id = TICKET_ID.exec(ctx.text)?.[0]?.toUpperCase().replace(/\s/, '-') ?? 'INC-20311';
+        const id = numbers.find(ctx.text);
         return {
           messages: [
             {
-              text: `Write the information starting with the ticket number, for example: "${id}: the problem now happens in Excel too".`,
+              text: `Write the information starting with the ticket number, for example: "${id ? numbers.written(id) : numbers.example}: the problem now happens in Excel too".`,
               trace: trace({
                 intent: 'add_ticket_info',
                 understood: 'Wants to know how to add information to a ticket.',
@@ -139,9 +137,8 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 5) Mentioned a specific ticket
-      const mention = TICKET_ID.exec(ctx.text);
-      if (mention) {
-        const id = `${mention[1]!.toUpperCase()}-${mention[2]}`;
+      const id = numbers.find(ctx.text);
+      if (id) {
         try {
           const ticket = await sd.getTicket(id);
           steps.push({ label: `checked ${id}` }, { label: 'calculated the deadline', detail: this.slaDetail(ticket) });
@@ -330,7 +327,10 @@ export class BasicResponder implements AgentResponder {
         type: 'quick_replies',
         options: [
           { label: 'Talk to an analyst' },
-          { label: 'Add information', value: `How do I add information to ${ticket.id}?` },
+          {
+            label: 'Add information',
+            value: `How do I add information to ${this.serviceDesk.numbers.written(ticket.id)}?`,
+          },
           { label: 'No, thanks' },
         ],
       });
@@ -359,8 +359,7 @@ export class BasicResponder implements AgentResponder {
     for (let i = ctx.history.length - 1; i >= 0; i--) {
       const m = ctx.history[i]!;
       const card = m.blocks.find((b) => b.type === 'ticket_card');
-      const id =
-        card?.type === 'ticket_card' ? card.ticket.id : TICKET_ID.exec(m.text)?.[0]?.toUpperCase().replace(/\s/, '-');
+      const id = card?.type === 'ticket_card' ? card.ticket.id : this.serviceDesk.numbers.find(m.text);
       if (id) {
         try {
           return await sd.getTicket(id);

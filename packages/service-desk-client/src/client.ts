@@ -13,162 +13,36 @@ import {
   type TicketListFilter,
   type TransferTicketInput,
 } from '@sda/domain';
+import { createJsonHttp, ServiceDeskError, type JsonHttpOptions, type OnRetry } from '@sda/ticket-desk';
 import { z } from 'zod';
-import { isTransientStatus, kindFromStatus, ServiceDeskError } from './errors';
 
-export interface RetryInfo {
-  readonly attempt: number;
-  readonly delayMs: number;
-  readonly reason: string;
-  readonly method: string;
-  readonly path: string;
-}
-
-export interface ServiceDeskClientOptions {
-  readonly baseUrl: string;
+export interface ServiceDeskClientOptions extends Omit<JsonHttpOptions, 'headers'> {
   readonly apiKey: string;
-  /** Maximum time per attempt. */
-  readonly timeoutMs?: number;
-  /** Extra attempts after the first one, only for transient failures. */
-  readonly maxRetries?: number;
-  /** Base of the exponential backoff. */
-  readonly baseDelayMs?: number;
-  /** Maximum wait between attempts (including one coming from Retry-After). */
-  readonly maxDelayMs?: number;
-  readonly fetch?: typeof fetch;
-  readonly sleep?: (ms: number) => Promise<void>;
-  readonly random?: () => number;
-  /** Observability: called before each new attempt (the agent records it in the trace). */
-  readonly onRetry?: (info: RetryInfo) => void;
+  /** Observability: called before each new attempt. `forActor` can replace it for one reply. */
+  readonly onRetry?: OnRetry;
 }
-
-interface RequestOptions {
-  readonly actorId?: string;
-  readonly viaAgent?: boolean;
-  readonly query?: Record<string, string | number | undefined>;
-  readonly body?: unknown;
-  readonly idempotencyKey?: string;
-}
-
-const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-const ErrorBodySchema = z.object({
-  error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
-});
 
 const TicketEnvelope = z.object({ ticket: TicketViewSchema });
 
 /**
- * Client for the legacy service desk.
+ * Client for the built-in service desk (`services/service-desk`).
  *
- * - Per-attempt timeout and retry with exponential backoff + jitter on 502/503/504,
- *   timeouts and network errors, honoring Retry-After.
- * - GET can always be repeated. POST is only repeated with an Idempotency-Key, which the
- *   service uses to avoid running the same operation twice. That is why write methods require
- *   a key (e.g. the id of the confirmed draft).
- * - Every response is validated against the contract (zod) before it reaches the agent.
+ * The service honors the Idempotency-Key, so every write method requires a key (e.g. the id of the
+ * confirmed draft) and can be repeated safely. See `createJsonHttp` for timeout, retry and validation.
  */
 export function createServiceDeskClient(options: ServiceDeskClientOptions) {
-  const baseUrl = options.baseUrl.replace(/\/+$/, '');
-  const timeoutMs = options.timeoutMs ?? 5_000;
-  const maxRetries = options.maxRetries ?? 3;
-  const baseDelayMs = options.baseDelayMs ?? 300;
-  const maxDelayMs = options.maxDelayMs ?? 4_000;
-  const doFetch = options.fetch ?? fetch;
-  const sleep = options.sleep ?? defaultSleep;
-  const random = options.random ?? Math.random;
-
-  function backoff(attempt: number, retryAfterHeader: string | null): number {
-    const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;
-    const fromHeader = Number.isFinite(retryAfterSec) ? retryAfterSec * 1000 : 0;
-    const exponential = baseDelayMs * 2 ** (attempt - 1);
-    const jitter = exponential * 0.25 * random();
-    return Math.min(maxDelayMs, Math.max(fromHeader, exponential + jitter));
-  }
-
-  async function request<S extends z.ZodType>(
-    schema: S,
-    method: 'GET' | 'POST',
-    path: string,
-    opts: RequestOptions = {},
-  ): Promise<z.output<S>> {
-    const url = new URL(baseUrl + path);
-    for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined) url.searchParams.set(k, String(v));
-
-    const headers: Record<string, string> = { accept: 'application/json', 'x-api-key': options.apiKey };
-    if (opts.actorId) headers['x-actor-id'] = opts.actorId;
-    if (opts.viaAgent) headers['x-actor-via'] = 'agent';
-    if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey;
-    if (opts.body !== undefined) headers['content-type'] = 'application/json';
-
-    const canRetry = method === 'GET' || opts.idempotencyKey !== undefined;
-    const attemptsAllowed = canRetry ? maxRetries + 1 : 1;
-    let lastProblem = '';
-
-    for (let attempt = 1; attempt <= attemptsAllowed; attempt++) {
-      let response: Response;
-      try {
-        response = await doFetch(url, {
-          method,
-          headers,
-          ...(opts.body !== undefined ? { body: JSON.stringify(opts.body) } : {}),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch (err) {
-        lastProblem =
-          err instanceof Error && err.name === 'TimeoutError' ? `timed out after ${timeoutMs} ms` : 'network failure';
-        if (attempt < attemptsAllowed) {
-          const delayMs = backoff(attempt, null);
-          options.onRetry?.({ attempt, delayMs, reason: lastProblem, method, path });
-          await sleep(delayMs);
-          continue;
-        }
-        throw new ServiceDeskError('unavailable', `Ticket system unavailable (${lastProblem}).`, {
-          attempts: attempt,
-          cause: err,
-        });
-      }
-
-      if (isTransientStatus(response.status) && attempt < attemptsAllowed) {
-        lastProblem = `HTTP ${response.status}`;
-        const delayMs = backoff(attempt, response.headers.get('retry-after'));
-        options.onRetry?.({ attempt, delayMs, reason: lastProblem, method, path });
-        await response.body?.cancel();
-        await sleep(delayMs);
-        continue;
-      }
-
-      const payload: unknown = await response.json().catch(() => undefined);
-      if (!response.ok) {
-        const parsed = ErrorBodySchema.safeParse(payload);
-        const message = parsed.success ? parsed.data.error.message : `HTTP ${response.status}`;
-        throw new ServiceDeskError(kindFromStatus(response.status), message, {
-          status: response.status,
-          attempts: attempt,
-          ...(parsed.success ? { code: parsed.data.error.code, details: parsed.data.error.details } : {}),
-        });
-      }
-
-      const parsed = schema.safeParse(payload);
-      if (!parsed.success) {
-        throw new ServiceDeskError('invalid_response', `Unexpected service desk response on ${method} ${path}.`, {
-          status: response.status,
-          details: parsed.error.issues,
-        });
-      }
-      return parsed.data;
-    }
-    // Unreachable: the loop always returns or throws.
-    throw new ServiceDeskError('unavailable', 'Ticket system unavailable.');
-  }
-
+  const { apiKey, onRetry: defaultOnRetry, ...http } = options;
+  const request = createJsonHttp({ ...http, headers: { 'x-api-key': apiKey } });
   const enc = encodeURIComponent;
 
   /** Operations on behalf of an employee (the id comes from the session, never from the LLM). */
-  function forActor(actorId: string, opts: { viaAgent?: boolean } = {}) {
-    const base = { actorId, viaAgent: opts.viaAgent ?? false };
+  function forActor(actorId: string, opts: { viaAgent?: boolean; onRetry?: OnRetry | undefined } = {}) {
+    const base = {
+      headers: { 'x-actor-id': actorId, ...(opts.viaAgent ? { 'x-actor-via': 'agent' } : {}) },
+      onRetry: opts.onRetry ?? defaultOnRetry,
+    };
     return {
-      async listTickets(params: { status?: TicketListFilter; requesterId?: string } = {}) {
+      async listTickets(params: { status?: TicketListFilter; requesterId?: string | undefined } = {}) {
         const res = await request(z.object({ tickets: z.array(TicketViewSchema) }), 'GET', '/tickets', {
           ...base,
           query: { status: params.status ?? 'open', requesterId: params.requesterId },

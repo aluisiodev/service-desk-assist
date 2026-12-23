@@ -1,7 +1,8 @@
 import {
+  blockingDuplicate,
   canReopen,
   isOpenStatus,
-  textSimilarity,
+  rankSimilarTickets,
   toTicketView,
   type AddCommentInput,
   type BusinessCalendar,
@@ -30,12 +31,6 @@ export interface UseCaseContext {
   readonly actor: Actor;
   readonly calendar?: BusinessCalendar | undefined;
 }
-
-/** Above this, a new ticket is considered a duplicate of an open one. */
-export const DUPLICATE_BLOCK_THRESHOLD = 0.8;
-/** Above this, the ticket shows up as a candidate for duplicate/reopening. */
-export const SIMILAR_SUGGEST_THRESHOLD = 0.4;
-const CATEGORY_BONUS = 0.15;
 
 const isAnalyst = (actor: Actor) => actor.employee.role === 'analyst';
 
@@ -95,17 +90,7 @@ export async function findSimilarTickets(
 ): Promise<SimilarTicket[]> {
   const requesterId = resolveRequester(ctx, params.requesterId);
   const tickets = await ctx.repos.tickets.list({ requesterId, filter: 'all', limit: 200 });
-  const matches: SimilarTicket[] = [];
-  for (const ticket of tickets) {
-    const open = isOpenStatus(ticket.status);
-    if (!open && !canReopen(ticket, ctx.now)) continue;
-    let score = textSimilarity(params.text, `${ticket.title} ${ticket.description}`);
-    if (params.category !== undefined && params.category === ticket.category) score += CATEGORY_BONUS;
-    score = Math.min(1, Math.round(score * 100) / 100);
-    if (score < SIMILAR_SUGGEST_THRESHOLD) continue;
-    matches.push({ ticket: view(ctx, ticket), score, reason: open ? 'open_duplicate' : 'reopenable' });
-  }
-  return matches.sort((a, b) => b.score - a.score).slice(0, 5);
+  return rankSimilarTickets(tickets, params, ctx.now, ctx.calendar);
 }
 
 // ─── Commands ────────────────────────────────────────────────────────────────
@@ -118,14 +103,13 @@ export async function createTicket(ctx: UseCaseContext, input: CreateTicketComma
   if (!requester) throw notFound(`Employee ${requesterId} not found.`);
 
   if (!input.confirmedNotDuplicate) {
-    const duplicates = (
+    const best = blockingDuplicate(
       await findSimilarTickets(ctx, {
         text: `${input.title} ${input.description}`,
         category: input.category,
         requesterId,
-      })
-    ).filter((m) => m.reason === 'open_duplicate' && m.score >= DUPLICATE_BLOCK_THRESHOLD);
-    const best = duplicates[0];
+      }),
+    );
     if (best) {
       throw conflict(
         'possible_duplicate',

@@ -41,6 +41,15 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run format` | Formats the code (Prettier) |
 | `npm run db:reset` | Recreates the service desk database with the sample data and empties the app database |
 
+## Connecting your ticket system
+
+The assistant is not tied to the sample service desk: `TICKET_SYSTEM` in `.env` chooses the system it is connected to, and the rules (privacy, duplicates, deadlines, no double tickets) stay the same for all of them.
+
+- `builtin` (default): the sample service desk that comes with the project.
+- `http`: your company's own system, through a small HTTP API with five kinds of request.
+
+The [connection guide](docs/connectors.md) has the API, the settings and how to write a connector for another system.
+
 ## Tickets from Google Forms
 
 Besides the chat, an employee can open a ticket through a Google form. A script (Apps Script) sends the response to this app's API, which decides the priority by rule, with no AI. The number, the reason and the deadline go back to the spreadsheet, and the person gets a confirmation email. Every morning, a scheduled robot sends again whatever was left pending, updates a dashboard in the spreadsheet and emails a summary to the analysts.
@@ -49,7 +58,7 @@ Besides the chat, an employee can open a ticket through a Google form. A script 
 
 Recorded on the deployed app, with sample data and shortened waits. The email address is hidden, and Google's own buttons and labels, which follow the account's language, were translated or left out.
 
-**Measured with the ticket system failing on purpose** (5% chance of a 4 s outage per request): 100 out of 100 tickets were opened, half of them in up to 0.10 s and 95% in up to 4.15 s, because the integration waits for the outage to end and tries again. Sending all 100 again with the same keys created no duplicate. These are local numbers, with no internet latency: [method and full result](docs/benchmarks/workspace-2026-12-22.md).
+**Measured with the ticket system failing on purpose** (5% chance of a 4 s outage per request): 100 out of 100 tickets were opened, half of them in up to 0.19 s and 95% in up to 4.26 s, because the integration waits for the outage to end and tries again. Sending all 100 again with the same keys created no duplicate. These are local numbers, with no internet latency: [method and full result](docs/benchmarks/workspace-2026-12-22.md).
 
 Setup, permissions and decisions: [integrations/google-workspace](integrations/google-workspace/README.md).
 
@@ -86,7 +95,9 @@ apps/
 packages/
   domain/               Pure, tested rules: deadlines in business hours, priority,
                         duplicates, reopening and the conversation state machine.
-  service-desk-client/  Typed HTTP client: timeout, retry with backoff, idempotency.
+  ticket-desk/          The ticket core: the rules every system gets, the connector contract
+                        and its shared tests, and the HTTP API connector.
+  service-desk-client/  Client and connector for the built-in service desk.
 services/
   service-desk/         Simulated "legacy system" (Hono + SQLite), separate from the agent.
 integrations/
@@ -95,7 +106,7 @@ e2e/                    Browser tests (Playwright).
 ```
 
 ```
-Browser ──▶ apps/web (Next.js) ──▶ ConversationService ──▶ AgentResponder ──▶ client ──▶ service desk
+Browser ──▶ apps/web (Next.js) ──▶ ConversationService ──▶ AgentResponder ──▶ ticket core ──▶ connector ──▶ ticket system
   (chat and console)       │                │                (AI or basic mode)
                            │                └── ConsoleService (queue, take, reply…)
                            └── app database (sessions, conversations, messages, drafts)
@@ -226,7 +237,7 @@ Headers: `x-api-key` (service key), `x-actor-id` (employee in the session), `x-a
 
 - **Privacy on the server, not in the prompt.** The employee's id comes from the session, never from the LLM. The service desk answers `404` (not `403`) for someone else's ticket, so it does not reveal that the number exists. The console routes require the analyst role.
 - **Sessions in the database.** The cookie is `httpOnly` and `SameSite=Lax`, and the database stores only the token's hash. Without "keep me signed in", the session ends when the browser closes (and expires in 12 h). Routes that change state also check the origin of the request (CSRF protection).
-- **Unstable legacy system on purpose.** Simulated outages of a few seconds (`CHAOS_*` in `.env`). The client retries with backoff and uses `Idempotency-Key` on writes, so a creation repeated after an outage does not duplicate the ticket.
+- **Unstable legacy system on purpose.** Simulated outages of a few seconds (`CHAOS_*` in `.env`). The client retries with backoff and uses `Idempotency-Key` on writes, so a creation repeated after an outage does not duplicate the ticket. For systems without idempotency, the core keeps its own record of each write and looks for the ticket before trying again.
 - **Deadlines in business hours** (Mon–Fri, 8:00 to 18:00, UTC-3); "critical" runs 24 hours because of the on-call team. The deadline restarts on every update from support and pauses when the ticket is waiting for the employee.
 - **Two SQLite databases (libSQL)**, one per service, as it would be with a real legacy system. SQLite is an embedded database: the database is a file, opened by the application itself, with no server to install. Each service creates the file and the tables on startup (`CREATE TABLE IF NOT EXISTS`, idempotent) and the service desk inserts the sample data if it is empty. In production, the same client talks to a remote libSQL (Turso), just by changing the URL.
 - **Fail-fast configuration.** Variables are validated with zod on startup; in production, the app refuses to run with the development key.
@@ -258,6 +269,7 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | What | How |
 |---|---|
 | Service desk rules | Unit tests with a fixed clock (`packages/domain/test`) |
+| Ticket core and connectors | One set of tests that every connector must pass, plus lost answers, simultaneous confirmations and a system that ignores the filters |
 | Service desk | Tests of the real API with a temporary database: privacy, duplicates, idempotency, reopening, outages |
 | Conversations and console | States, message limit, handoff, take/reply/hand back/close, concurrency between analysts, queue (labels, filters, order) |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |

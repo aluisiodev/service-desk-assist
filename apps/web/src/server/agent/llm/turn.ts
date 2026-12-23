@@ -1,5 +1,5 @@
 import type { ArticleHit, TicketView } from '@sda/domain';
-import type { ActorServiceDeskClient } from '@sda/service-desk-client';
+import type { ActorTicketDesk } from '@sda/ticket-desk';
 import type { AgentStep, DraftView } from '../../../lib/chat';
 import type { DraftService } from '../../drafts/service';
 import type { AgentContext, AgentEmitter, HandoffRequest, ServiceDeskAccess } from '../types';
@@ -32,7 +32,7 @@ export class TurnState {
   readonly steps: AgentStep[] = [];
   readonly tickets = new Map<string, TicketView>();
   readonly articles = new Map<string, ArticleHit>();
-  readonly sd: ActorServiceDeskClient;
+  readonly sd: ActorTicketDesk;
   draft: DraftView | null = null;
   handoff: HandoffRequest | null = null;
   final: FinalAnswer | null = null;

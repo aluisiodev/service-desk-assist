@@ -31,7 +31,7 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) 
   const chain: AgentResponder[] = [new LlmResponder({ name: 'main AI', model: primary.model, deps })];
   if (scripts.backup) chain.push(new LlmResponder({ name: 'backup AI', model: backup.model, deps }));
   chain.push(basic);
-  const responder = new RoutedResponder(basic, new FallbackResponder(chain, () => {}));
+  const responder = new RoutedResponder(basic, new FallbackResponder(chain, () => {}), sd.access.numbers);
   const service = new ConversationService({
     repo,
     responder,

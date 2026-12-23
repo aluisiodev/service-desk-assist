@@ -1,5 +1,5 @@
 import type { HandoffReason, SupportGroup } from '@sda/domain';
-import type { ActorServiceDeskClient, RetryInfo, ServiceDeskClient } from '@sda/service-desk-client';
+import type { ActorTicketDesk, OnRetry, TicketDesk } from '@sda/ticket-desk';
 import type { AgentStep, AgentTrace, ChatMessage, DraftView, MessageBlock } from '../../lib/chat';
 import type { SessionUser } from '../auth/sessions';
 import type { Conversation } from '../conversations/repository';
@@ -71,6 +71,17 @@ export class ResponderUnavailableError extends Error {
 
 /** Access to the service desk for one reply, watching the retries (they go to the trace). */
 export interface ServiceDeskAccess {
-  forActor(employeeId: string, opts?: { onRetry?: (info: RetryInfo) => void }): ActorServiceDeskClient;
-  searchArticles: ServiceDeskClient['searchArticles'];
+  forActor(employeeId: string, opts?: { onRetry?: OnRetry }): ActorTicketDesk;
+  searchArticles: TicketDesk['searchArticles'];
+  /** How the connected system writes its ticket numbers. */
+  readonly numbers: TicketDesk['numbers'];
+}
+
+/** The ticket desk as the assistant sees it: always on behalf of the person in the conversation. */
+export function agentAccess(desk: TicketDesk): ServiceDeskAccess {
+  return {
+    forActor: (employeeId, opts) => desk.forActor(employeeId, { viaAgent: true, onRetry: opts?.onRetry }),
+    searchArticles: desk.searchArticles,
+    numbers: desk.numbers,
+  };
 }

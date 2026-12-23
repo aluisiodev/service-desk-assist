@@ -1,9 +1,9 @@
 import 'server-only';
-import { createServiceDeskClient, type ServiceDeskClient } from '@sda/service-desk-client';
+import { createTicketDesk, type TicketDesk } from '@sda/ticket-desk';
 import { buildResponder } from './agent/build-responder';
 import { llmSettingsFrom } from './agent/llm/providers';
 import { ConsoleService } from './console/service';
-import type { AgentResponder, ServiceDeskAccess } from './agent/types';
+import { agentAccess, type AgentResponder, type ServiceDeskAccess } from './agent/types';
 import { SessionRepository } from './auth/sessions';
 import { ConversationRepository } from './conversations/repository';
 import { ConversationService } from './conversations/service';
@@ -14,6 +14,8 @@ import { env } from './env';
 import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
+import { OperationLogRepository } from './tickets/operation-log';
+import { ticketSystemFrom } from './tickets/ticket-system';
 
 export interface Container {
   readonly sessions: SessionRepository;
@@ -21,7 +23,7 @@ export interface Container {
   /** Analyst console (queue, conversation, actions). */
   readonly console: ConsoleService;
   readonly conversationRepo: ConversationRepository;
-  readonly serviceDesk: ServiceDeskClient;
+  readonly serviceDesk: TicketDesk;
   readonly serviceDeskAccess: ServiceDeskAccess;
   readonly responder: AgentResponder;
   /** Messages per minute per employee to the assistant (protects the AI quota). */
@@ -39,18 +41,9 @@ const holder = globalThis as typeof globalThis & { __appContainer?: Promise<Cont
 async function build(): Promise<Container> {
   const e = env();
   const db = await openAppDatabase(e.APP_DATABASE_URL, e.APP_DATABASE_AUTH_TOKEN);
-  const clientOptions = { baseUrl: e.SERVICE_DESK_URL, apiKey: e.SERVICE_DESK_API_KEY } as const;
-  const serviceDesk = createServiceDeskClient(clientOptions);
-
-  const serviceDeskAccess: ServiceDeskAccess = {
-    // One client per reply, to record in the trace the extra attempts of that reply.
-    forActor: (employeeId, opts) =>
-      createServiceDeskClient({ ...clientOptions, ...(opts?.onRetry ? { onRetry: opts.onRetry } : {}) }).forActor(
-        employeeId,
-        { viaAgent: true },
-      ),
-    searchArticles: (q, limit) => serviceDesk.searchArticles(q, limit),
-  };
+  const serviceDesk = createTicketDesk({ ...ticketSystemFrom(e), operations: new OperationLogRepository(db) });
+  console.log(`[tickets] connected to: ${serviceDesk.name}`);
+  const serviceDeskAccess = agentAccess(serviceDesk);
 
   const conversationRepo = new ConversationRepository(db);
   const drafts = new DraftService(new DraftRepository(db), conversationRepo);

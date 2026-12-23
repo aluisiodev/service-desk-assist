@@ -13,11 +13,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp, openDatabase, seed } from '@sda/service-desk';
-import { createServiceDeskClient } from '@sda/service-desk-client';
+import { createBuiltInDesk } from '@sda/service-desk-client';
+import { createMemoryOperationLog, createTicketDesk } from '@sda/ticket-desk';
 import type { ChatMessage } from '../src/lib/chat';
 import { LlmResponder } from '../src/server/agent/llm/llm-responder';
 import { LLM_PROVIDERS, llmSettingsFrom, providerOptions, type LlmProvider } from '../src/server/agent/llm/providers';
-import type { ServiceDeskAccess } from '../src/server/agent/types';
+import { agentAccess } from '../src/server/agent/types';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationRepository } from '../src/server/conversations/repository';
 import { ConversationService } from '../src/server/conversations/service';
@@ -64,14 +65,9 @@ async function buildService(ai: NonNullable<ReturnType<typeof providerOptions>>)
     apiKey,
     fetch: ((input, init) => Promise.resolve(app.request(String(input), init))) as typeof fetch,
   };
-  const client = createServiceDeskClient(options);
-  const serviceDesk: ServiceDeskAccess = {
-    forActor: (id, o) =>
-      createServiceDeskClient({ ...options, ...(o?.onRetry ? { onRetry: o.onRetry } : {}) }).forActor(id, {
-        viaAgent: true,
-      }),
-    searchArticles: (q, limit) => client.searchArticles(q, limit),
-  };
+  const serviceDesk = agentAccess(
+    createTicketDesk({ ...createBuiltInDesk(options), operations: createMemoryOperationLog() }),
+  );
   const appDb = await openAppDatabase(`file:${join(dir, 'app.db')}`);
   const repo = new ConversationRepository(appDb);
   const drafts = new DraftService(new DraftRepository(appDb), repo);
