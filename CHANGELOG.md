@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
+- `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.
+- `npm run setup` asks how people sign in, and `npm run doctor` checks the provider.
 - Fix: with a draft waiting, a message with a long code and several words froze the whole server.
 - The analyst can save a reply to the ticket as an update, in their name. Only then does it restart the deadline: "one moment, please" does not make an overdue ticket look on time.
 - Fix: in basic mode, "I need the human resources portal" called an analyst, and "can I have an analyst" or "I need help from a real person" did not. With AI, a sentence about human resources no longer skips it.

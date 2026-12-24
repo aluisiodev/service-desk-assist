@@ -7,7 +7,7 @@ services:
     image: service-desk-assist
     restart: unless-stopped
     init: true
-    # Only this computer can open it: sign-in is still a demo and accepts any password.
+    # Only this computer can open it: the default sign-in is a demo and accepts any password.
     ports:
       - '127.0.0.1:3000:3000'
     env_file:

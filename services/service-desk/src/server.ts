@@ -4,12 +4,14 @@ import { Hono } from 'hono';
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { openDatabase } from './db/client';
+import { syncPeople } from './people';
 import { seedIfEmpty } from './seed/seed';
 
 async function main(): Promise<void> {
   const config = loadConfig();
   const db = await openDatabase(config.databaseUrl, config.databaseAuthToken);
   const seeded = await seedIfEmpty(db, new Date());
+  await syncPeople(db, config.people);
 
   const app = new Hono();
   app.use('*', logger());

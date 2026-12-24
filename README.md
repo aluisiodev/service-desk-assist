@@ -26,7 +26,7 @@ docker compose exec app npm run doctor
 
 No Node.js on the computer? Run the questions in Docker: `docker run --rm -it -v "${PWD}:/app" -w /app node:22-slim node scripts/setup.mjs`.
 
-> **Sign-in is still a demo and accepts any password.** That is why Docker only opens the app to the computer it runs on (`127.0.0.1` in `docker-compose.yml`). Do not expose it with real data.
+> **The default sign-in is a demo and accepts any password.** That is why Docker only opens the app to the computer it runs on (`127.0.0.1` in `docker-compose.yml`). Before using real data, turn on the [real sign-in](docs/sign-in.md), with the Google or Microsoft accounts people already have (OpenID Connect).
 
 Good to know:
 
@@ -57,7 +57,7 @@ npm run setup                 # or: cp .env.example .env
 npm run dev                   # starts the service desk (port 4010) and the app (port 3000)
 ```
 
-Open http://localhost:3000 and sign in with an email from the sample data and **any password** (demo sign-in: the password is not checked):
+Open http://localhost:3000 and sign in with an email from the sample data and **any password** (demo sign-in; for real accounts, see [docs/sign-in.md](docs/sign-in.md)):
 
 | Who | Email | What to try |
 |---|---|---|
@@ -284,6 +284,7 @@ Headers: `x-api-key` (service key), `x-actor-id` (employee in the session), `x-a
 ## Decisions
 
 - **Privacy on the server, not in the prompt.** The employee's id comes from the session, never from the LLM. The service desk answers `404` (not `403`) for someone else's ticket, so it does not reveal that the number exists. The console routes require the analyst role.
+- **Real sign-in with OpenID Connect** (`SIGN_IN=oidc`): the provider says who the person is, and the directory of the ticket system decides whether they enter and if they are an employee or an analyst. The email only counts if the provider vouches for it. [Setup and rules](docs/sign-in.md).
 - **Sessions in the database.** The cookie is `httpOnly` and `SameSite=Lax`, and the database stores only the token's hash. Without "keep me signed in", the session ends when the browser closes (and expires in 12 h). Routes that change state also check the origin of the request (CSRF protection).
 - **Unstable legacy system on purpose.** Simulated outages of a few seconds (`CHAOS_*` in `.env`). The client retries with backoff and uses `Idempotency-Key` on writes, so a creation repeated after an outage does not duplicate the ticket. For systems without idempotency, the core keeps its own record of each write and looks for the ticket before trying again.
 - **Deadlines in business hours** (Mon–Fri, 8:00 to 18:00, unless the company sets other hours); "critical" runs 24 hours because of the on-call team. The deadline restarts when an analyst updates the ticket (a comment or a new status; what is only said in the chat does not count), when it is reopened and when the employee answers a question from support. It pauses when the ticket is waiting for the employee.
@@ -320,6 +321,7 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Ticket core and connectors | One set of tests that every connector must pass, plus lost answers, simultaneous confirmations and a system that ignores the filters |
 | Service desk | Tests of the real API with a temporary database: privacy, duplicates, idempotency, reopening, outages |
 | Conversations and console | States, message limit, handoff, take/reply/hand back/close, reply saved to the ticket (also with the system down), resolving a ticket, concurrency between analysts, queue (labels, filters, order) |
+| Real sign-in | An imitation of a provider, over real HTTP: forged, expired, reused or someone else's answers, unverified emails, roles, access removed, and the demo sign-in not working as a way around it |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
 | AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
@@ -327,7 +329,7 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Evals | `npm run evals`: 10 scored cases, against every AI configured in `.env` |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
-In numbers: **418 unit and integration tests** (`npm test`) and **15 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
+In numbers: **447 unit and integration tests** (`npm test`) and **19 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
@@ -339,7 +341,8 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 - **History in our database, not in Mastra's memory.** A single source of truth for the chat, the console and the agent, with control over what goes to the model.
 - **Search and duplicates by term overlap**, not embeddings. For 9 articles it does the job, is instant and costs nothing; very different paraphrases can slip through (the agent also checks the open tickets before opening one).
 - **Holidays are a list in `.env`** (`HOLIDAYS`), which someone has to update every year.
-- **The password is not checked.** This is a demo sign-in, not ready for real people. The login only checks whether the email exists in the directory.
+- **The demo sign-in is still the default**, so that anyone can try the project without registering an app at a provider. It does not check the password; a real ticket system refuses to start with it in production.
+- **People are matched by email**, because that is what ticket systems know. Someone whose email changes needs it changed in the ticket system too.
 - **Per-minute limit in memory.** Enough for one process; with several instances, it would go to Redis. The daily quota is already in the database.
 - **The chat is not a mirror of the ticket.** Only the replies that the analyst saves as an update go to the ticket; the others, and what the employee writes to the analyst, stay in the conversation, and what is written directly in the ticket system does not appear in the chat.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.

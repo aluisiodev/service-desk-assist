@@ -1,8 +1,10 @@
 import 'server-only';
 import { z } from 'zod';
 import { HTTP_API_FEATURES, NUMBER_PREFIX_PATTERN } from '@sda/ticket-desk';
+import { GOOGLE_ISSUER, type OidcSettings } from './auth/oidc';
 import { LLM_PROVIDERS } from './agent/llm/providers';
 import { CompanySchema } from './company';
+import { appOrigin } from './origin';
 import { TICKET_SYSTEMS } from './tickets/ticket-system';
 
 const blankAsUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
@@ -20,12 +22,33 @@ const list = <T extends z.ZodType<unknown, string>>(item: T) =>
     )
     .pipe(z.array(item));
 
+/** Without https, whoever is on the network could read the session. */
+const secureOrLocal = (url: string) => /^https:|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(url);
+/** Microsoft addresses that are not of one company; the last one is the tenant of personal accounts. */
+const ANY_TENANT =
+  /^https:\/\/login\.microsoftonline\.com\/(common|organizations|consumers|9188040d-6c67-4c5b-b112-36a304b66dad)(\/|$)/i;
+
 export const EnvSchema = z
   .object({
     NODE_ENV: opt(z.enum(['development', 'production', 'test']).default('development')),
     // Which ticket system the assistant is connected to.
     TICKET_SYSTEM: opt(z.enum(TICKET_SYSTEMS).default('builtin')),
-    // Sign-in does not check the password yet, so with real people it must be a conscious choice.
+    // How people sign in (docs/sign-in.md).
+    SIGN_IN: opt(z.enum(['demo', 'oidc']).default('demo')),
+    OIDC_ISSUER: opt(
+      z
+        .url({ protocol: /^https?$/, message: 'must be an address such as https://accounts.google.com' })
+        .refine(secureOrLocal, 'must start with https://')
+        // They accept accounts of any company, which can have any email.
+        .refine((u) => !ANY_TENANT.test(u), 'use the address with the ID of your own tenant')
+        .default(GOOGLE_ISSUER),
+    ),
+    OIDC_CLIENT_ID: opt(z.string().trim().optional()),
+    OIDC_CLIENT_SECRET: opt(z.string().trim().optional()),
+    OIDC_NAME: opt(z.string().trim().max(40).optional()),
+    OIDC_TRUST_EMAIL: opt(z.enum(['true', 'false']).default('false')),
+    APP_ORIGIN: opt(z.string().optional()),
+    // The demo sign-in does not check the password, so with real people it must be a conscious choice.
     ALLOW_DEMO_SIGN_IN: opt(z.enum(['true', 'false']).default('false')),
     SERVICE_DESK_URL: opt(z.url().default('http://localhost:4010')),
     SERVICE_DESK_API_KEY: opt(z.string().min(16).default('dev-only-service-desk-key')),
@@ -71,12 +94,25 @@ export const EnvSchema = z
     if (e.TICKET_SYSTEM === 'http' && !e.TICKET_API_URL) {
       ctx.addIssue({ code: 'custom', path: ['TICKET_API_URL'], message: 'required when TICKET_SYSTEM is "http"' });
     }
-    if (e.NODE_ENV === 'production' && e.TICKET_SYSTEM !== 'builtin' && e.ALLOW_DEMO_SIGN_IN !== 'true') {
+    if (e.SIGN_IN === 'oidc') {
+      for (const name of ['OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'] as const) {
+        if (!e[name]) ctx.addIssue({ code: 'custom', path: [name], message: 'required when SIGN_IN is "oidc"' });
+      }
+      if (e.APP_ORIGIN && !(URL.canParse(e.APP_ORIGIN) && secureOrLocal(e.APP_ORIGIN))) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APP_ORIGIN'],
+          message: 'must be the https:// address of the app (http:// only on localhost)',
+        });
+      }
+    }
+    const demo = e.SIGN_IN === 'demo';
+    if (demo && e.NODE_ENV === 'production' && e.TICKET_SYSTEM !== 'builtin' && e.ALLOW_DEMO_SIGN_IN !== 'true') {
       ctx.addIssue({
         code: 'custom',
         path: ['ALLOW_DEMO_SIGN_IN'],
         message:
-          'sign-in accepts any password, so anyone who opens the app could read the tickets of a real system. Set it to "true" only for a test on a private network',
+          'the demo sign-in accepts any password, so anyone who opens the app could read the tickets of a real system. Use SIGN_IN=oidc (docs/sign-in.md), or set this to "true" only for a test on a private network',
       });
     }
     // Without this, a forgotten variable would silently leave the app in basic mode.
@@ -87,6 +123,25 @@ export const EnvSchema = z
   });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
+
+/** Settings of the real sign-in, or undefined with the demo one. */
+export function oidcSettingsFrom(
+  e: AppEnv,
+  source: Readonly<Record<string, string | undefined>>,
+): OidcSettings | undefined {
+  if (e.SIGN_IN !== 'oidc' || !e.OIDC_CLIENT_ID || !e.OIDC_CLIENT_SECRET) return undefined;
+  return {
+    issuer: e.OIDC_ISSUER,
+    clientId: e.OIDC_CLIENT_ID,
+    clientSecret: e.OIDC_CLIENT_SECRET,
+    origin: appOrigin(source),
+    trustEmail: e.OIDC_TRUST_EMAIL === 'true',
+  };
+}
+
+/** What the sign-in button calls the provider. */
+export const providerName = (e: Pick<AppEnv, 'OIDC_NAME' | 'OIDC_ISSUER'>): string =>
+  e.OIDC_NAME ?? (e.OIDC_ISSUER === GOOGLE_ISSUER ? 'Google' : 'your company account');
 
 /** Everything wrong in the variables, in one list: "NAME: what to do". */
 export function configProblems(source: NodeJS.ProcessEnv): string[] {

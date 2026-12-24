@@ -10,9 +10,9 @@ The assistant works with any ticket or service desk system through a **connector
 There are two ways to connect something else: put the HTTP API in front of it (any language, no change in this
 project) or [write a connector](#writing-a-connector) in TypeScript.
 
-> **Sign-in is still a demo and accepts any password.** Whoever opens the app can enter with a colleague's email and
-> read their tickets. Until there is a real sign-in, only connect test data or run it on a private network. In production, the
-> app refuses to start with a real system unless you set `ALLOW_DEMO_SIGN_IN=true`.
+> **Turn on the [real sign-in](sign-in.md) before connecting real data.** The default one is a demo that accepts any
+> password: whoever opens the app can enter with a colleague's email and read their tickets. In production, the app refuses to
+> start with a real system and the demo sign-in unless you set `ALLOW_DEMO_SIGN_IN=true`, for a test on a private network.
 
 ## What the core does for every system
 

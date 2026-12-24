@@ -5,13 +5,15 @@ import { llmSettingsFrom } from './agent/llm/providers';
 import { company } from './company';
 import { ConsoleService } from './console/service';
 import { agentAccess, type AgentResponder, type ServiceDeskAccess } from './agent/types';
+import { AccessCheck } from './auth/access-check';
+import { OidcSignIn } from './auth/oidc';
 import { SessionRepository } from './auth/sessions';
 import { ConversationRepository } from './conversations/repository';
 import { ConversationService } from './conversations/service';
 import { openAppDatabase } from './db/open';
 import { DraftRepository } from './drafts/repository';
 import { DraftService } from './drafts/service';
-import { env } from './env';
+import { env, oidcSettingsFrom } from './env';
 import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
@@ -20,6 +22,9 @@ import { ticketSystemFrom } from './tickets/ticket-system';
 
 export interface Container {
   readonly sessions: SessionRepository;
+  /** Only with the real sign-in (SIGN_IN=oidc). */
+  readonly oidc: OidcSignIn | undefined;
+  readonly accessCheck: AccessCheck | undefined;
   readonly conversations: ConversationService;
   /** Analyst console (queue, conversation, actions). */
   readonly console: ConsoleService;
@@ -50,6 +55,10 @@ async function build(): Promise<Container> {
   console.log(`[tickets] connected to: ${serviceDesk.name}`);
   const serviceDeskAccess = agentAccess(serviceDesk);
 
+  const oidcSettings = oidcSettingsFrom(e, process.env);
+  const findEmployeeByEmail = (email: string) => serviceDesk.findEmployeeByEmail(email);
+  console.log(`[sign-in] ${oidcSettings ? `OpenID Connect: ${oidcSettings.issuer}` : 'demo: accepts any password'}`);
+
   const conversationRepo = new ConversationRepository(db);
   const drafts = new DraftService(new DraftRepository(db), conversationRepo);
 
@@ -76,7 +85,9 @@ async function build(): Promise<Container> {
   });
 
   return {
-    sessions: new SessionRepository(db),
+    sessions: new SessionRepository(db, oidcSettings ? 'oidc:' : ''),
+    oidc: oidcSettings && new OidcSignIn(oidcSettings, findEmployeeByEmail),
+    accessCheck: oidcSettings && new AccessCheck(findEmployeeByEmail),
     conversationRepo,
     conversations,
     console: new ConsoleService({ repo: conversationRepo, conversations, serviceDesk }),

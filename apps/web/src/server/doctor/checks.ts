@@ -1,5 +1,6 @@
 import { WORKSPACE_ACTOR_ID } from '@sda/domain';
 import { createMemoryOperationLog, createTicketDesk, ServiceDeskError } from '@sda/ticket-desk';
+import { redirectUri, type OidcSettings } from '../auth/oidc';
 import type { LlmProvider, LlmSettings } from '../agent/llm/providers';
 import type { TicketSystem } from '../tickets/ticket-system';
 
@@ -137,6 +138,43 @@ export async function checkAi(
     );
   }
   return ok(`${name} answers and calls tools.`);
+}
+
+// ─── Sign-in ─────────────────────────────────────────────────────────────────
+
+/** Finds the provider and shows it a made-up code: it refuses the code, but only after checking the client. */
+export async function checkSignIn(settings: OidcSettings, doFetch: typeof fetch = fetch): Promise<Finding[]> {
+  const name = `Sign-in (${settings.issuer})`;
+  const get = { signal: AbortSignal.timeout(15_000) };
+  let endpoint: string | undefined;
+  try {
+    const url = `${settings.issuer.replace(/\/+$/, '')}/.well-known/openid-configuration`;
+    const answer = (await (await doFetch(url, get)).json()) as { token_endpoint?: string } | null;
+    endpoint = answer?.token_endpoint;
+  } catch {
+    // Same advice as an answer in another format.
+  }
+  if (!endpoint) return [problem(`${name} did not answer as an OpenID Connect provider.`, 'Check OIDC_ISSUER.')];
+
+  const redirect = redirectUri(settings.origin);
+  let error: string | undefined;
+  try {
+    const body = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: 'service-desk-assist-check',
+      redirect_uri: redirect,
+      client_id: settings.clientId,
+      client_secret: settings.clientSecret,
+    });
+    const response = await doFetch(endpoint, { method: 'POST', body, ...get });
+    error = ((await response.json()) as { error?: string } | null)?.error;
+  } catch {
+    // Not every provider answers this in the standard format; the first sign-in will tell.
+  }
+  if (error === 'invalid_client' || error === 'unauthorized_client') {
+    return [problem(`${name} refused the client.`, 'Check OIDC_CLIENT_ID and OIDC_CLIENT_SECRET.')];
+  }
+  return [ok(`${name} answers. The redirect address registered there must be exactly: ${redirect}`)];
 }
 
 // ─── Ticket system ───────────────────────────────────────────────────────────

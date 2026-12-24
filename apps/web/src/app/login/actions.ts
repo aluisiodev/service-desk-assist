@@ -6,7 +6,9 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { SESSION_COOKIE } from '@/server/auth/session';
 import { company } from '@/server/company';
+import { startSession } from '@/server/auth/session-cookie';
 import { container } from '@/server/container';
+import { env } from '@/server/env';
 import { secureCookie } from '@/server/origin';
 
 const LoginSchema = z.object({
@@ -25,6 +27,8 @@ export interface LoginState {
 
 export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const rawEmail = String(formData.get('email') ?? '');
+  // With the real sign-in, this action must not be a way around it, even called directly.
+  if (env().SIGN_IN !== 'demo') return { error: 'Sign in with your company account.' };
   const parsed = LoginSchema.safeParse({
     email: rawEmail,
     password: String(formData.get('password') ?? ''),
@@ -35,7 +39,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { email: rawEmail, fieldErrors: { email: fields.email?.[0], password: fields.password?.[0] } };
   }
 
-  const { serviceDesk, sessions } = await container();
+  const { serviceDesk } = await container();
   let employee;
   try {
     employee = await serviceDesk.findEmployeeByEmail(parsed.data.email);
@@ -51,14 +55,9 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     };
   }
 
-  const { token, expiresAt } = await sessions.create(employee, { remember: parsed.data.remember, now: new Date() });
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
+  await startSession(employee, {
+    remember: parsed.data.remember,
     secure: secureCookie((await headers()).get('origin')),
-    path: '/',
-    // Without "keep me signed in", the cookie is gone when the browser closes.
-    ...(parsed.data.remember ? { expires: expiresAt } : {}),
   });
   redirect(employee.role === 'analyst' ? '/console' : '/support');
 }
