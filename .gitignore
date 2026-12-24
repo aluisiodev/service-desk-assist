@@ -12,6 +12,7 @@ coverage/
 # Local databases and their copies
 data/
 backups/
+exports/
 *.db
 *.db-journal
 *.db-wal

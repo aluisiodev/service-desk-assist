@@ -44,6 +44,14 @@ test.describe('employee chat (basic mode)', () => {
     await expect(page.getByText('I added the information to REQ-10442')).toBeVisible();
   });
 
+  test('says who reads the messages, and a password is not kept', async ({ page, request }) => {
+    await expect(page.getByText('The support team reads what you write. Do not send passwords.')).toBeVisible();
+    await send(page, 'My password is Abc123! and the VPN fails');
+    await expect(page.getByText('My password is [password removed] and the VPN fails')).toBeVisible();
+    await expect(page.getByText('Abc123!')).toHaveCount(0);
+    expect(await (await request.get('/api/health')).json()).toEqual({ status: 'ok' });
+  });
+
   test('the conversation survives a page reload', async ({ page }) => {
     await send(page, 'What are the service desk hours?');
     await expect(page.getByText('Monday to Friday, 8:00 to 18:00').last()).toBeVisible();

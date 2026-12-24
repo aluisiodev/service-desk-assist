@@ -19,6 +19,7 @@ import { startJobs } from './jobs';
 import { logger } from './log';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
+import { PeopleData } from './privacy/people-data';
 import { OperationLogRepository } from './tickets/operation-log';
 import { ticketSystemFrom } from './tickets/ticket-system';
 
@@ -36,6 +37,8 @@ export interface Container {
   readonly serviceDesk: TicketDesk;
   readonly serviceDeskAccess: ServiceDeskAccess;
   readonly responder: AgentResponder;
+  /** AI services that receive what the employee writes. Empty in basic mode. */
+  readonly aiNames: readonly string[];
   /** Messages per minute per employee to the assistant (protects the AI quota). */
   readonly chatRateLimit: RateLimiter;
   /** Routes called by Google Apps Script (no browser session; authenticated by key). */
@@ -66,7 +69,7 @@ async function build(): Promise<Container> {
   const conversationRepo = new ConversationRepository(db);
   const drafts = new DraftService(new DraftRepository(db), conversationRepo);
 
-  const { responder, chain } = buildResponder(
+  const { responder, chain, aiNames } = buildResponder(
     {
       provider: e.LLM_PROVIDER,
       fallbackProvider: e.LLM_FALLBACK_PROVIDER,
@@ -88,7 +91,16 @@ async function build(): Promise<Container> {
     drafts,
   });
 
+  const peopleData = new PeopleData(db);
   startJobs([
+    {
+      name: 'deleting old conversations',
+      everyMs: 60 * 60_000,
+      run: async () => {
+        const deleted = await peopleData.deleteOld(e.RETENTION_DAYS, new Date());
+        if (deleted > 0) logger('privacy').info('deleted old conversations', { conversations: deleted });
+      },
+    },
     { name: 'finishing interrupted confirmations', everyMs: 60_000, run: () => conversations.resumeConfirmations() },
   ]);
 
@@ -103,6 +115,7 @@ async function build(): Promise<Container> {
     serviceDesk,
     serviceDeskAccess,
     responder,
+    aiNames,
     chatRateLimit: new RateLimiter(e.CHAT_RATE_LIMIT_PER_MINUTE),
     workspace: createWorkspaceApi({
       integrationKey: e.WORKSPACE_INTEGRATION_KEY,

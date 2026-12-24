@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "db:reset": "tsx scripts/reset-db.ts",
+    "people-data": "tsx scripts/people-data.ts",
     "db:backup": "tsx scripts/backup.ts",
     "db:restore": "tsx scripts/restore.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",

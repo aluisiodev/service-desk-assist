@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { apiError, describeError, readJson } from '../api-error';
 import type { RateLimiter } from '../limits/rate-limiter';
 import { logger, withRequestId } from '../log';
+import { withoutSecrets } from '../privacy/secrets';
 
 const log = logger('workspace');
 
@@ -184,7 +185,14 @@ export function createWorkspaceApi(deps: WorkspaceDeps): WorkspaceApi {
       let ticket: TicketView;
       try {
         ticket = await desk.createTicket(
-          { ...ticketInput, priority: decision.priority, priorityReason: decision.reason, source: 'portal' },
+          {
+            ...ticketInput,
+            title: withoutSecrets(ticketInput.title),
+            description: withoutSecrets(ticketInput.description),
+            priority: decision.priority,
+            priorityReason: decision.reason,
+            source: 'portal',
+          },
           key,
         );
       } catch (err) {

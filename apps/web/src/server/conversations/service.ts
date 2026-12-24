@@ -31,6 +31,7 @@ import { logger, withLogFields, type Logger } from '../log';
 import type { Draft } from '../drafts/repository';
 import type { DraftService } from '../drafts/service';
 import { isApproval, isCancellation } from '../drafts/text-replies';
+import { withoutSecrets } from '../privacy/secrets';
 import type { Conversation, ConversationChanges, ConversationRepository } from './repository';
 
 export type ConversationErrorCode =
@@ -161,10 +162,12 @@ export class ConversationService {
   private async receive(
     user: SessionUser,
     start: Conversation,
-    text: string,
+    rawText: string,
     onEvent?: (e: SendEvent) => void,
   ): Promise<ChatActionResult> {
     let conversation = start;
+    // Before it is stored: from here on, nobody sees a password the employee pasted.
+    const text = withoutSecrets(rawText);
     if (!employeeCanSend(conversation.status).ok) {
       throw new ConversationError('closed', 'This conversation has been closed.', 409);
     }

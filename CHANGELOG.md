@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `RETENTION_DAYS` deletes finished conversations after some days, with everything about them. `.env.example` comes with 180; without the variable nothing is deleted, as before. Sessions that ended are now always deleted.
+- `npm run people-data` exports or deletes what the app keeps about one person.
+- The chat says who reads what the employee writes, with the names of the AI services, and `PRIVACY_URL` links to the page of your company.
+- Passwords and card numbers are taken out of what the employee writes, in the chat and in the form, before it is stored or sent to the AI.
+- `npm run doctor` warns about the free plan of Gemini and about conversations kept forever when the ticket system is a real one.
+- New guide about people's data: `docs/privacy.md`.
 - The app updates its own database between versions, one recorded step at a time, and an update that fails changes nothing.
 - `npm run db:backup` and `npm run db:restore` copy the databases, local or on Turso.
 - `GET /api/health` says whether the app can serve people. Docker and `render.yaml` use it instead of the sign-in page.

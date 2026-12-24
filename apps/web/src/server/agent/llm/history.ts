@@ -1,4 +1,5 @@
 import type { ChatMessage, MessageBlock } from '../../../lib/chat';
+import { withoutSecrets } from '../../privacy/secrets';
 
 export type ModelMessage = { role: 'user'; content: string } | { role: 'assistant'; content: string };
 
@@ -45,7 +46,8 @@ export function toModelMessages(history: readonly ChatMessage[]): ModelMessage[]
       const notes = describeBlocks(m.blocks);
       out.push({ role: 'assistant', content: notes ? `${m.text}\n${notes}` : m.text });
     } else if (m.role === 'analyst') {
-      out.push({ role: 'assistant', content: `(Analyst ${m.authorName ?? ''} wrote): ${m.text}` });
+      // An analyst may send a temporary password: the employee needs it, the AI does not.
+      out.push({ role: 'assistant', content: `(Analyst ${m.authorName ?? ''} wrote): ${withoutSecrets(m.text)}` });
     } else {
       out.push({ role: 'assistant', content: `[system: ${m.text}]` });
     }

@@ -60,6 +60,24 @@ async function main(): Promise<void> {
   ]);
   for (const finding of [...ai, ...tickets, ...signIn]) show(finding);
 
+  // With made-up data, none of this matters.
+  if (e.TICKET_SYSTEM !== 'builtin') {
+    if (providers.includes('google') && keys.google) {
+      show({
+        status: 'warning',
+        text: 'On the free plan of Gemini, Google may use what people write to improve its products.',
+        fix: 'Use a paid plan, or another AI, with real people (docs/privacy.md).',
+      });
+    }
+    if (e.RETENTION_DAYS === 0) {
+      show({
+        status: 'warning',
+        text: 'Finished conversations are kept forever.',
+        fix: 'Set RETENTION_DAYS (docs/privacy.md).',
+      });
+    }
+  }
+
   if (!oidc && e.TICKET_SYSTEM !== 'builtin') {
     show({
       status: 'warning',

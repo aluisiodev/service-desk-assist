@@ -9,6 +9,7 @@ import { salvageFinalAnswer } from '@/server/agent/llm/llm-responder';
 import { isSecurityIncident } from '@/server/agent/security-incident';
 import type { AgentContext } from '@/server/agent/types';
 import { isApproval, isCancellation } from '@/server/drafts/text-replies';
+import { withoutSecrets } from '@/server/privacy/secrets';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
 
 /**
@@ -63,6 +64,10 @@ const TEXTS = [
     'typed my password a ',
     'lost my work company laptop ',
     'computer has been ',
+    'password is ',
+    'password: ',
+    'password now is now ',
+    '4 1-',
     'i checked and ',
     'I have opened the ',
     'within 1 ',
@@ -96,6 +101,7 @@ const RULES: Record<string, (text: string) => unknown> = {
   'canceling a draft': isCancellation,
   'asking for an analyst': wantsAnalyst,
   'reporting a security incident': isSecurityIncident,
+  'passwords and card numbers': withoutSecrets,
   'false claims of the model': (t) => withoutFalseClaims(t, NOTHING_DONE),
   'ticket numbers': (t) => [numbers.find(t), numbers.readComment(t), numbers.isSelection(t), numbers.normalize(t)],
   'similar problems': (t) => [normalizeText(t), textSimilarity(t, `${t} other words`)],

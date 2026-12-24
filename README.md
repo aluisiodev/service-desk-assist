@@ -27,6 +27,8 @@ docker compose exec app npm run doctor
 No Node.js on the computer? Run the questions in Docker: `docker run --rm -it -v "${PWD}:/app" -w /app node:22-slim node scripts/setup.mjs`.
 
 > **The default sign-in is a demo and accepts any password.** That is why Docker only opens the app to the computer it runs on (`127.0.0.1` in `docker-compose.yml`). Before using real data, turn on the [real sign-in](docs/sign-in.md), with the Google or Microsoft accounts people already have (OpenID Connect).
+>
+> **The free plan of Gemini is for made-up data only:** outside Europe, Google may use what is sent to it. [People's data](docs/privacy.md) says what is kept, what goes to the AI, how long it stays (`RETENTION_DAYS`) and what to do before real people use it.
 
 Good to know:
 
@@ -85,6 +87,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run typecheck` | Strict type checking in every package |
 | `npm run format` | Formats the code (Prettier) |
 | `npm run db:reset` | Recreates the service desk database with the sample data and empties the app database |
+| `npm run people-data` | Exports or deletes what the app keeps about one person: [how](docs/privacy.md#when-someone-asks-for-their-data) |
 | `npm run db:backup` and `npm run db:restore` | Copy the databases to a folder, and put a copy back: [how](docs/operations.md#backup-and-restore) |
 
 ## Connecting your ticket system

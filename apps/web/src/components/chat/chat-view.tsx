@@ -22,7 +22,15 @@ function mergeMessages(current: readonly ChatMessage[], incoming: readonly ChatM
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
 
-export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: string }) {
+interface ChatViewProps {
+  readonly initial: ChatSnapshot;
+  readonly engine: string;
+  /** AI services that receive the messages. */
+  readonly aiNames: readonly string[];
+  readonly privacyUrl: string | null;
+}
+
+export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps) {
   const [conversation, setConversation] = useState<ConversationView>(initial.conversation);
   const [messages, setMessages] = useState<ChatMessage[]>(initial.messages);
   const [pendingText, setPendingText] = useState<string | null>(null);
@@ -278,18 +286,40 @@ export function ChatView({ initial, engine }: { initial: ChatSnapshot; engine: s
             </button>
           </div>
           {!closed && (
-            <p className={`text-right text-[12.5px] ${limitReached ? 'text-warning-text' : 'text-ink-3'}`}>
-              {limitReached
-                ? 'Assistant limit reached: your next message goes to an analyst'
-                : withAgent
-                  ? `${conversation.employeeMessageCount}/${conversation.messageLimit} assistant messages in this session`
-                  : // With the team, the counter stops and resumes if the conversation goes back to the assistant.
-                    `${conversation.employeeMessageCount}/${conversation.messageLimit} with the assistant · paused while an analyst helps you`}
-            </p>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-[12.5px]">
+              <DataNotice aiNames={aiNames} privacyUrl={privacyUrl} />
+              <p className={`ml-auto ${limitReached ? 'text-warning-text' : 'text-ink-3'}`}>
+                {limitReached
+                  ? 'Assistant limit reached: your next message goes to an analyst'
+                  : withAgent
+                    ? `${conversation.employeeMessageCount}/${conversation.messageLimit} assistant messages in this session`
+                    : // With the team, the counter stops and resumes if the conversation goes back to the assistant.
+                      `${conversation.employeeMessageCount}/${conversation.messageLimit} with the assistant · paused while an analyst helps you`}
+              </p>
+            </div>
           )}
         </form>
       </div>
     </ChatActionsContext.Provider>
+  );
+}
+
+/** Who reads what the employee writes. Always visible, because it is in the chat that they decide what to write. */
+function DataNotice({ aiNames, privacyUrl }: Pick<ChatViewProps, 'aiNames' | 'privacyUrl'>) {
+  const readers =
+    aiNames.length > 0 ? `An AI (${aiNames.join(', ')}) and the support team read` : 'The support team reads';
+  return (
+    <p className="text-ink-3">
+      {readers} what you write. Do not send passwords.
+      {privacyUrl && (
+        <>
+          {' '}
+          <a href={privacyUrl} target="_blank" rel="noreferrer" className="text-primary-text hover:underline">
+            How your data is used
+          </a>
+        </>
+      )}
+    </p>
   );
 }
 
