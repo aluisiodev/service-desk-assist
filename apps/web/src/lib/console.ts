@@ -76,7 +76,7 @@ export type ConsoleAction = (typeof CONSOLE_ACTIONS)[number];
 
 export const AnalystMessageInputSchema = z.object({
   text: z.string().trim().min(1, 'Write a message.').max(2000, 'Message too long (max. 2000 characters).'),
-  /** Open ticket of the employee where the reply is saved too. Without it, only the conversation has it. */
+  /** Open ticket of the employee that the reply updates. Without it, only the conversation has the reply. */
   ticketId: z.string().min(1).max(64).optional(),
 });
 
@@ -95,11 +95,11 @@ export const ResolveTicketRequestSchema = z.object({
 });
 export type ResolveTicketRequest = z.infer<typeof ResolveTicketRequestSchema>;
 
-/** Tickets where a reply can be saved: the open ones or, while the list is not here, the ones we know of. */
+/** Tickets that a reply can update: the open ones or, while the list is not here, the ones we know of. */
 export function replyTicketOptions(
   item: QueueItem,
   tickets: readonly TicketSummary[] | null,
-  chosen: string | null | undefined,
+  chosen: string | undefined,
 ): readonly { readonly id: string; readonly title: string | null }[] {
   if (tickets) return tickets.filter((t) => isOpenStatus(t.status)).map(({ id, title }) => ({ id, title }));
   const known = [item.handoff?.ticketId, chosen].filter((id) => typeof id === 'string');
@@ -107,15 +107,15 @@ export function replyTicketOptions(
 }
 
 /**
- * Where the next reply is saved: what the analyst chose (null = only in the conversation) or, if they
- * did not choose, the ticket behind the handoff. A ticket that is no longer open does not count.
+ * The ticket offered next to the reply: the one the analyst chose or the one behind the handoff, if
+ * it is still open. It is only a suggestion: a reply updates the ticket when the analyst says so.
  */
 export function replyTicket(
   item: QueueItem,
   options: readonly { readonly id: string }[],
-  chosen: string | null | undefined,
+  chosen: string | undefined,
 ): string | null {
-  const wanted = chosen === undefined ? item.handoff?.ticketId : chosen;
+  const wanted = chosen ?? item.handoff?.ticketId;
   return options.find((o) => o.id === wanted)?.id ?? null;
 }
 

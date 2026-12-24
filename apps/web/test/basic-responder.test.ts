@@ -147,6 +147,16 @@ describe('basic mode (no AI)', () => {
     'I need a human',
     'Is there a human I can chat with',
     'My laptop does not work, I need a human',
+    'can I have an analyst',
+    'Could we please get a human analyst?',
+    'I need help from a real person',
+    "I'd like an analyst, please",
+    'I need a human being',
+    'I need a human my laptop is broken',
+    'I need an analyst to look at my laptop',
+    'Can an analyst help me?',
+    'Is there someone I can talk to?',
+    'No, call an analyst',
   ])('"%s" calls an analyst', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).handoff).toMatchObject({ reason: 'employee_request' });
@@ -156,6 +166,14 @@ describe('basic mode (no AI)', () => {
     'I am a business analyst and my laptop will not turn on',
     'The human resources site does not open',
     'I do not want to talk to an analyst',
+    "Please don't call an analyst",
+    'I need the human resources portal, it is down',
+    'I need the human resources portal it is down',
+    'Can I talk to the human resources department here?',
+    'I need the analyst role in Power BI',
+    "I need the analyst's phone number",
+    'I need a person record in SAP',
+    'I need a new agent for the antivirus',
   ])('"%s" does not', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).handoff).toBeUndefined();

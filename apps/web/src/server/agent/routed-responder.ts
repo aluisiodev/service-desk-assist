@@ -1,5 +1,6 @@
 import { normalizeText } from '@sda/domain';
 import type { TicketNumbers } from '@sda/ticket-desk';
+import { wantsAnalyst } from './analyst-request';
 import type { AgentContext, AgentEmitter, AgentReply, AgentResponder } from './types';
 
 /** "Talk to an analyst", "I want to speak to a person"… (explicit, short request). */
@@ -25,7 +26,9 @@ export class RoutedResponder implements AgentResponder {
   usesRules(text: string): boolean {
     const t = text.trim();
     return (
-      EXPLICIT_ANALYST.test(normalizeText(t)) || this.numbers.isSelection(t) || this.numbers.readComment(t) !== null
+      (EXPLICIT_ANALYST.test(normalizeText(t)) && wantsAnalyst(t)) ||
+      this.numbers.isSelection(t) ||
+      this.numbers.readComment(t) !== null
     );
   }
 
