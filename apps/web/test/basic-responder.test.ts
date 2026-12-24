@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatMessage } from '@/lib/chat';
+import type { ChatMessage, DraftView } from '@/lib/chat';
 import { BasicResponder } from '@/server/agent/basic-responder';
 import type { AgentContext } from '@/server/agent/types';
 import type { Conversation } from '@/server/conversations/repository';
@@ -80,6 +80,49 @@ describe('basic mode (no AI)', () => {
       actorType: 'agent',
       body: 'now it also freezes when I open Excel',
     });
+  });
+
+  it.each([
+    'My printer is still not fixed',
+    'the problem is not solved',
+    "It isn't fixed",
+    'It worked yesterday but stopped again',
+    'Can you get my printer fixed?',
+    'Someone is working on my printer',
+    'Thanks in advance, my printer is broken',
+  ])('"%s" is not taken as solved', async (text) => {
+    const { r } = await responder();
+    const m = (await r.respond(ctx(text))).messages[0]!;
+    expect(m.trace.intent).not.toBe('wrap_up');
+    expect(JSON.stringify(m.blocks)).toContain('Talk to an analyst');
+  });
+
+  it.each([
+    'That solved it, thanks',
+    'It works now',
+    'It is working again, thanks',
+    'My printer is fixed, thank you',
+    'Thanks!',
+    'No, thanks',
+  ])('"%s" wraps up', async (text) => {
+    const { r } = await responder();
+    expect((await r.respond(ctx(text))).messages[0]!.trace.intent).toBe('wrap_up');
+  });
+
+  it('thanks with a draft waiting: says that it was not sent yet', async () => {
+    const { r } = await responder();
+    const pendingDraft = { id: 'D-381', status: 'pending' } as DraftView;
+    const m = (await r.respond({ ...ctx('great, thanks'), pendingDraft })).messages[0]!;
+    expect(m.text).toMatch(/D-381 is still waiting/);
+  });
+
+  it('a question about a numbered ticket shows its status instead of saving a comment', async () => {
+    const { r, sd } = await responder();
+    const events = () => sd.client.forActor('emp-ana').getTicketEvents('INC-20311');
+    const before = await events();
+    const m = (await r.respond(ctx('INC-20311: is there any news about this?'))).messages[0]!;
+    expect(m.trace.intent).toBe('check_ticket');
+    expect(await events()).toHaveLength(before.length);
   });
 
   it('redirects non-IT topics', async () => {

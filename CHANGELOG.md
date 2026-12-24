@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fix: with a draft waiting, thanks or a goodbye ("great, thanks", "ok, that's all") created the ticket. Only an explicit yes confirms by text now; in basic mode, thanks reminds the employee that the draft was not sent.
+- Fix: a question after a ticket number ("INC-20311: any news?") was saved as a comment on the ticket. It is now answered instead.
+- Fix: basic mode took "still not fixed" as solved.
+- Fix: confirming a critical draft with an analyst already in the conversation returned an error and left the ticket in N1. The ticket now goes to N2 and the analyst keeps the conversation; a conversation waiting in the queue moves to N2 as critical.
+- Fix: a reply the assistant was still generating appeared after an analyst took over. It is now dropped, with any draft it had prepared.
 - Easy install: `npm run setup` asks the questions and writes `.env`, `npm run doctor` checks the AI and the ticket system, and `docker compose up` starts everything.
 - Company name, support phone, time zone, support hours, days off and deadlines are now variables (`COMPANY_NAME`, `TIME_ZONE`, `BUSINESS_HOURS`, `SLA_*`…), with daylight saving time. Without them nothing changes, except that the sample phone extension is no longer shown.
 - Signing in works on pages opened over plain http in production: on a local network and, in Safari, on `http://localhost`. Over HTTPS the session cookie is still secure.

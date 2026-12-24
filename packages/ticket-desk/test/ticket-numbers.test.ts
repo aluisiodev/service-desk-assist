@@ -16,6 +16,25 @@ describe('ticket numbers of each system', () => {
     expect(n.isSelection('VPN · error 809')).toBe(false);
   });
 
+  it('a question about the ticket is not information for it', () => {
+    const n = createTicketNumbers(['INC-']);
+    for (const body of [
+      'is there any news about this?',
+      'any update on this',
+      "what's the status of it",
+      'when will this be fixed',
+      'Good morning. Can someone look at it today?',
+    ])
+      expect(n.readComment(`INC-20311: ${body}`)).toBeNull();
+    for (const body of [
+      'now it also freezes when I open Excel',
+      'is still freezing after the restart',
+      'when I open Excel it freezes',
+      'the page http://intranet/?id=3 fails too',
+    ])
+      expect(n.readComment(`INC-20311: ${body}`)).toEqual({ id: 'INC-20311', body });
+  });
+
   it('project keys (SD-42) and numbers without a hyphen (INC0012345)', () => {
     expect(createTicketNumbers(['SD-']).find('what about sd-42?')).toBe('SD-42');
     expect(createTicketNumbers(['INC']).find('what about inc0012345?')).toBe('INC0012345');

@@ -1,3 +1,5 @@
+import { normalizeText } from '@sda/domain';
+
 /** Prefix of systems whose ticket number is only digits: written "#1234" in the chat. */
 const DIGITS_ONLY = '#';
 
@@ -6,13 +8,20 @@ export const NUMBER_PREFIX_PATTERN = /^(#|[A-Za-z][A-Za-z0-9_]*-?)$/;
 /** Ids accepted in a request to the ticket system ("." and "/" at the start could change the address). */
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:#-]{0,63}$/;
 
+/** How a question starts when it has no question mark: "any news", "when will…", "is there…". */
+const QUESTION_START =
+  /^(?:(?:hi|hello|hey|please) )*(?:any (?:news|updates?|progress|eta)|(?:what|when|where|who|why|how)(?: long| much| soon)? (?:is|are|was|will|would|can|could|do|does|did|has|have|should|s)|(?:is|are|was|has|have|did|does|do|will|would|could|can|should) (?:it|this|that|there|you|i|we|they|someone|somebody|anyone|anybody))\b/;
+
+/** Asks something, so it is not information to save in the ticket. */
+const isQuestion = (text: string): boolean => /\?(?=\s|["')]|$)/.test(text) || QUESTION_START.test(normalizeText(text));
+
 /** Recognizes the ticket numbers of the connected system in what the employee writes. */
 export interface TicketNumbers {
   /** A number in the format of this system, for examples shown to the employee. */
   readonly example: string;
   /** First ticket number mentioned in the text, already normalized. */
   find(text: string): string | null;
-  /** "INC-20311: new information". */
+  /** "INC-20311: new information". Null for a question ("INC-20311: any news?"): it must not be saved. */
   readComment(text: string): { readonly id: string; readonly body: string } | null;
   /** Choice made in the ticket list: "INC-20311 · Laptop slow…". */
   isSelection(text: string): boolean;
@@ -70,7 +79,7 @@ export function createTicketNumbers(prefixes: readonly string[]): TicketNumbers 
       const match = comment.exec(text);
       const id = match?.[1] ? toId(match[1]) : null;
       const body = match?.at(-1)?.trim();
-      return id && body ? { id, body } : null;
+      return id && body && !isQuestion(body) ? { id, body } : null;
     },
     isSelection(text) {
       const id = selection.exec(text)?.[1];
