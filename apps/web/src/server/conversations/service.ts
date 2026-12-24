@@ -24,7 +24,7 @@ import type {
 import { formatDue, formatTime } from '../../lib/format';
 import { company } from '../company';
 import { toTicketSummary } from '../agent/ticket-summary';
-import type { AgentEmitter, AgentResponder, HandoffRequest, ServiceDeskAccess } from '../agent/types';
+import type { AgentEmitter, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from '../agent/types';
 import type { SessionUser } from '../auth/sessions';
 import type { Draft } from '../drafts/repository';
 import type { DraftService } from '../drafts/service';
@@ -66,54 +66,37 @@ export type SendEvent = { readonly type: 'message'; readonly message: ChatMessag
 const AGENT_NAME = 'Service-desk assist';
 const RULES_ENGINE = 'service desk rules (no AI)';
 const HISTORY_LIMIT = 16;
+const MAX_ESCALATION_ATTEMPTS = 3;
 
 /**
- * Short, unambiguous replies to a pending draft ("yes, go ahead", "cancel").
- * Only sentences made of these words count; anything else goes to the AI.
+ * "Yes" to a pending draft. The whole sentence must be an approval: a yes ("yes, please") or
+ * a request to go on ("perfect, go ahead"). Thanks, praise and goodbyes ("great, thanks",
+ * "ok, that's all") are not, and neither is a question: those go to the AI, and the draft waits.
  */
-const AFFIRM_START = new Set([
-  'yes',
-  'y',
-  'yep',
-  'yeah',
-  'sure',
-  'ok',
-  'okay',
-  'confirm',
-  'confirmed',
-  'correct',
-  'perfect',
-  'right',
-  'great',
-  'exactly',
-  'go',
-  'please',
-]);
-const AFFIRM_WORDS = new Set([
-  ...AFFIRM_START,
-  'open',
-  'create',
-  'send',
-  'submit',
-  'do',
-  'it',
-  'that',
-  'thats',
-  's',
-  'is',
-  'the',
-  'ticket',
-  'ahead',
-  'all',
-  'good',
-  'looks',
-  'you',
-  'can',
-  'thanks',
-  'thank',
-  'for',
-  'me',
-]);
+const YES = '(?:yes|y|yep|yeah|sure|ok|okay|confirm|confirmed|correct)';
+const PRAISE = '(?:great|perfect|right|exactly|(?:it |that )?looks good)';
+const AGREE = '(?:(?:that s|that is|it s|it is|looks) (?:right|correct|good|perfect))';
+const GO_ON =
+  '(?:go ahead|do it|please do|(?:you can |please )*(?:open|create|send|submit|confirm)(?: (?:it|that|the ticket))?(?: for me)?)';
+const POLITE = '(?: please| thanks| thank you)*';
+const APPROVALS = [
+  // "yes", "yes, that is correct", "ok, you can send it", "sure, thanks"
+  new RegExp(`^${YES}(?: ${YES})*(?: ${PRAISE})?(?: ${AGREE})?(?: (?:and )?${GO_ON})*${POLITE}$`),
+  // "go ahead", "please open it", "perfect, go ahead"
+  new RegExp(`^(?:${PRAISE} ${GO_ON}|go ahead|please ${GO_ON})(?: (?:and )?${GO_ON})*${POLITE}$`),
+];
+/** "ok, thanks" and "ok, great" are how people say goodbye. */
+const GOODBYE = /^(?:ok|okay)(?: (?:ok|okay))*(?: (?:great|perfect|right|exactly))?(?: (?:thanks|thank you).*)?$/;
+
+function isAffirmative(text: string): boolean {
+  if (text.includes('?')) return false;
+  const normalized = normalizeText(text);
+  return (
+    (/^(?:ok|okay)$/.test(normalized) || !GOODBYE.test(normalized)) &&
+    APPROVALS.some((approval) => approval.test(normalized))
+  );
+}
+
 const CANCEL_START = new Set(['cancel', 'nevermind', 'never', 'forget', 'discard', 'drop']);
 
 function shortReply(normalized: string, start: Set<string>, words: Set<string>): boolean {
@@ -122,7 +105,6 @@ function shortReply(normalized: string, start: Set<string>, words: Set<string>):
     parts.length > 0 && parts.length <= 6 && start.has(parts[0]!) && parts.every((w) => words.has(w) || start.has(w))
   );
 }
-const isAffirmative = (n: string) => shortReply(n, AFFIRM_START, AFFIRM_WORDS);
 const isCancel = (n: string) =>
   shortReply(
     n,
@@ -249,12 +231,11 @@ export class ConversationService {
 
     if (route === 'agent') {
       const pending = await this.drafts.drafts.findPending(conversation.id);
-      const normalized = normalizeText(text);
 
-      if (pending && isAffirmative(normalized)) {
+      if (pending && isAffirmative(text)) {
         // Confirmation by text ("yes, go ahead"): no AI, the rule is unambiguous.
         out.push(...(await this.settleDraft(user, conversation, pending, 'confirm')));
-      } else if (pending && isCancel(normalized)) {
+      } else if (pending && isCancel(normalizeText(text))) {
         out.push(...(await this.settleDraft(user, conversation, pending, 'cancel')));
       } else {
         const history = await this.repo.listRecentMessages(conversation.id, HISTORY_LIMIT);
@@ -270,16 +251,7 @@ export class ConversationService {
           },
           onEvent,
         );
-        for (const m of reply.messages) {
-          const saved = await this.appendAgent(conversation.id, m.text, m.blocks ?? [], m.trace);
-          for (const b of saved.blocks)
-            if (b.type === 'ticket_draft') await this.drafts.drafts.attachMessage(b.draft.id, saved.id);
-          out.push(saved);
-        }
-        if (reply.handoff) {
-          const result = await this.handoff(await this.mustFind(conversation.id), reply.handoff);
-          out.push(...result.messages);
-        }
+        out.push(...(await this.publishReply(conversation.id, reply, pending)));
       }
     }
 
@@ -298,6 +270,43 @@ export class ConversationService {
       );
     }
     return { conversation: this.toView(conversation), messages: out };
+  }
+
+  /**
+   * Publishes what the assistant generated. Generating takes seconds, and meanwhile an analyst
+   * may have taken (or closed) the conversation: from then on the assistant stays silent. Its
+   * reply is dropped, together with a draft the employee never saw.
+   */
+  private async publishReply(
+    conversationId: string,
+    reply: AgentReply,
+    previousDraft: Draft | null,
+  ): Promise<ChatMessage[]> {
+    const out: ChatMessage[] = [];
+    for (const m of reply.messages) {
+      const saved = await this.repo.appendAgentReply(
+        conversationId,
+        { role: 'agent', authorId: null, authorName: AGENT_NAME, text: m.text, blocks: m.blocks ?? [], trace: m.trace },
+        this.clock(),
+      );
+      const draftIds = (m.blocks ?? []).flatMap((b) => (b.type === 'ticket_draft' ? [b.draft.id] : []));
+      if (!saved) {
+        this.log(`conversation ${conversationId} left the assistant while it was replying; reply dropped`);
+        for (const id of draftIds) await this.drafts.discard(id, previousDraft?.view ?? null, this.clock());
+        return out;
+      }
+      for (const id of draftIds) await this.drafts.drafts.attachMessage(id, saved.id);
+      out.push(saved);
+    }
+    if (reply.handoff) {
+      try {
+        out.push(...(await this.handoff(await this.mustFind(conversationId), reply.handoff)).messages);
+      } catch (err) {
+        // An analyst arrived between the reply and the handoff: there is nobody left to call.
+        if (!(err instanceof ConversationError) || (await this.mustFind(conversationId)).status === 'agent') throw err;
+      }
+    }
+    return out;
   }
 
   /** "Confirm" button of the draft card. */
@@ -531,16 +540,69 @@ export class ConversationService {
 
     // Rule: a critical case goes straight to an analyst.
     if (draft.view.kind === 'create' && ticket.priority === 'critical') {
-      const result = await this.handoff(await this.mustFind(conversation.id), {
-        reason: 'critical',
-        group: 'N2',
-        ticketId: ticket.id,
-        confidence: 1,
-        summary: `Critical ticket ${ticket.id}: ${ticket.title}. ${ticket.description}`,
-      });
-      out.push(...result.messages);
+      out.push(...(await this.escalateCritical(conversation.id, ticket)));
     }
     return out;
+  }
+
+  /**
+   * Sends a critical ticket that was just created to N2, whoever has the conversation:
+   * - the assistant: the usual handoff;
+   * - the queue: the conversation moves to N2 as critical, keeping the first summary;
+   * - an analyst: they keep the conversation and only the ticket goes to N2.
+   * The ticket already exists, so a change made by an analyst meanwhile is never an error for
+   * the employee: the state is read again.
+   */
+  private async escalateCritical(conversationId: string, ticket: TicketView): Promise<ChatMessage[]> {
+    const request = {
+      reason: 'critical',
+      group: 'N2',
+      ticketId: ticket.id,
+      confidence: 1,
+      summary: `Critical ticket ${ticket.id}: ${ticket.title}. ${ticket.description}`,
+    } as const;
+
+    for (let attempt = 1; attempt <= MAX_ESCALATION_ATTEMPTS; attempt++) {
+      const current = await this.mustFind(conversationId);
+      if (current.status === 'agent') {
+        try {
+          return (await this.handoff(current, request)).messages;
+        } catch (err) {
+          if (err instanceof ConversationError) continue;
+          throw err;
+        }
+      }
+      if (current.status !== 'waiting_analyst') break;
+      const now = this.clock();
+      const moved = await this.repo.update(
+        current,
+        {
+          handoffReason: request.reason,
+          handoffSummary: [request.summary, current.handoffSummary].filter(Boolean).join('\n\nBefore that: '),
+          handoffGroup: request.group,
+          handoffConfidence: request.confidence,
+          handoffTicketId: ticket.id,
+          handoffAt: now.toISOString(),
+        },
+        now,
+      );
+      if (moved) break;
+    }
+
+    let text = `${ticket.id} is critical, so I sent it to N2 support.`;
+    try {
+      await this.serviceDesk
+        .forActor((await this.mustFind(conversationId)).employeeId)
+        .transferTicket(
+          ticket.id,
+          { group: request.group, summary: request.summary },
+          `critical-${conversationId}-${ticket.id}`,
+        );
+    } catch (err) {
+      this.log(`could not transfer ticket ${ticket.id}`, err);
+      text = `${ticket.id} is critical, but I could not send it to N2 support. The analyst needs to transfer it.`;
+    }
+    return [await this.appendSystem(conversationId, text)];
   }
 
   private rulesTrace(intent: string, understood: string, steps: AgentTrace['steps']): AgentTrace {

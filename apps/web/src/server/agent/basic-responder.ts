@@ -10,7 +10,18 @@ const WANTS_ANALYST = /\b(analyst|human|real person|(talk|speak) (to|with) (some
 const ASKS_STATUS = /\b(status|my tickets?|open tickets?|progress|any update)\b/;
 const HOW_TO_COMMENT = /\b(how (do|can) i add|add (some |more )?info(rmation)?)\b/;
 const WANTS_NEW_TICKET = /\b(open|create|register|log|submit|new)\b.{0,12}\bticket\b/;
-const THANKS = /\b(thanks|thank you|that solved it|solved|it worked|it works|fixed)\b/;
+/** Only thanks: "great, thank you so much". Anything else in the sentence may be a new problem. */
+const THANKS =
+  /^((ok|okay|great|perfect|awesome|no|yes|all good|all set|that s all|that is all) )*(many )?(thanks|thank you)( (so much|very much|a lot|again|for (the|your) help|bye))*$/;
+const SOLVED =
+  /\b(solved it|fixed it|it (worked|works)|working (now|again)|(it|everything) (is|s) working|(is|are|was|were|s|got|been|now|already|all) (solved|fixed|resolved)|^(solved|fixed|resolved))\b/;
+/** "It is still not fixed", "it worked yesterday but…", "can you get it fixed?" */
+const NOT_SOLVED =
+  /\b(not|never|no longer|still|until|unless|before|yesterday|but|however|except|stopped|(?<!working )again|(can|won|isn|wasn|aren|weren|hasn|haven|didn|doesn|don|couldn|wouldn) t|cannot|when|if|need|needs|want|can you|could you|how|hardly|nothing|none|nobody)\b/;
+const wrapsUp = (text: string, normalized: string): boolean =>
+  DECLINE.test(normalized) ||
+  THANKS.test(normalized) ||
+  (SOLVED.test(normalized) && !NOT_SOLVED.test(normalized) && !text.includes('?'));
 const DECLINE = /^(no|no thanks|no thank you|all good|all set)$/;
 const OUT_OF_SCOPE =
   /\b(vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking)\b/;
@@ -209,7 +220,23 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 7) Thanks / decline
-      if (THANKS.test(t) || DECLINE.test(t)) {
+      if (wrapsUp(ctx.text, t)) {
+        if (ctx.pendingDraft) {
+          const { id: draftId } = ctx.pendingDraft;
+          return {
+            messages: [
+              {
+                text: `Draft ${draftId} is still waiting for you: nothing was sent yet. Press Confirm on the card to send it, or Cancel to discard it.`,
+                trace: trace({
+                  intent: 'draft_waiting',
+                  understood: `Said thanks with draft ${draftId} still pending.`,
+                  confidence: 0.8,
+                  reasoning: 'Thanks is not a confirmation: only an explicit yes sends a draft.',
+                }),
+              },
+            ],
+          };
+        }
         return {
           messages: [
             {

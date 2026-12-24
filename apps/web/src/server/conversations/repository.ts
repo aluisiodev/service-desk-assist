@@ -195,6 +195,26 @@ export class ConversationRepository {
 
   /** Stores a message and updates the conversation summary, atomically. */
   async appendMessage(conversationId: string, message: NewMessage, now: Date): Promise<ChatMessage> {
+    const stored = await this.insertMessage(conversationId, message, now, false);
+    if (!stored) throw new Error('Stored message not found');
+    return stored;
+  }
+
+  /**
+   * Stores a reply of the assistant only if the conversation is still with it, checked in the
+   * same transaction. Returns null if an analyst took the conversation, or it was closed.
+   */
+  async appendAgentReply(conversationId: string, message: NewMessage, now: Date): Promise<ChatMessage | null> {
+    return this.insertMessage(conversationId, message, now, true);
+  }
+
+  private async insertMessage(
+    conversationId: string,
+    message: NewMessage,
+    now: Date,
+    onlyWithAgent: boolean,
+  ): Promise<ChatMessage | null> {
+    const condition = onlyWithAgent ? `AND status = 'agent'` : '';
     const id = randomUUID();
     const at = now.toISOString();
     const countIncrement = message.role === 'employee' && message.countsTowardLimit ? 1 : 0;
@@ -202,10 +222,9 @@ export class ConversationRepository {
       [
         {
           sql: `INSERT INTO messages (id, conversation_id, role, author_id, author_name, text, blocks, trace, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM conversations WHERE id = ? ${condition}`,
           args: [
             id,
-            conversationId,
             message.role,
             message.authorId,
             message.authorName,
@@ -213,6 +232,7 @@ export class ConversationRepository {
             JSON.stringify(message.blocks ?? []),
             message.trace ? JSON.stringify(message.trace) : null,
             at,
+            conversationId,
           ],
         },
         {
@@ -221,16 +241,13 @@ export class ConversationRepository {
                 SET last_message_at = ?, updated_at = ?,
                     last_message_preview = CASE WHEN ? = 'system' THEN last_message_preview ELSE ? END,
                     employee_message_count = employee_message_count + ?
-                WHERE id = ?`,
+                WHERE id = ? ${condition}`,
           args: [at, at, message.role, preview(message.text), countIncrement, conversationId],
         },
       ],
       'write',
     );
-    const rs = await this.db.execute({ sql: 'SELECT * FROM messages WHERE id = ?', args: [id] });
-    const row = rs.rows[0];
-    if (!row) throw new Error('Stored message not found');
-    return toMessage(row);
+    return this.findMessage(id);
   }
 
   async listMessages(conversationId: string, afterSeq = 0, limit = 500): Promise<ChatMessage[]> {

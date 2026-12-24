@@ -169,7 +169,7 @@ agent ──transfer──▶ waiting for an analyst ──take──▶ with an
 any open state ──close──▶ closed
 ```
 
-- While the conversation is **waiting** or **with an analyst**, the agent does not reply. The employee's messages are saved for the support team.
+- While the conversation is **waiting** or **with an analyst**, the agent does not reply, not even with an answer it was already preparing. The employee's messages are saved for the support team.
 - Only the analyst who took the conversation can reply, hand it back or close it. Two analysts cannot take the same conversation: state changes use **optimistic concurrency control** (`version`), and the second one is told that another analyst already took it.
 - **Limit of 30 messages with the assistant** per session (the ones that spend AI). Messages to the analyst do not count: with the team, the counter is paused on screen ("12/30 with the assistant · paused while an analyst helps you") and resumes if the conversation goes back to the assistant. Nobody has to start over in the middle of a support conversation. At 30, the chat warns; the next message goes to an analyst (reason "session message limit"), without blocking. "New conversation" resets the counter.
 - Coming back another day, the employee continues the conversation that was open. If the analyst closes it while the chat is open, the employee sees the notice and the button to start another one.
@@ -199,13 +199,13 @@ message ─▶ shortcut without AI? ──yes──▶ rules (asking for an anal
    tools (service desk rules) ─▶ reply ─▶ post-reply rules ─▶ chat
 ```
 
-**The agent never creates or changes a ticket.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it"), using the conversation and the draft number as the idempotency key: a double click or a retry after an outage never duplicates it.
+**The AI never creates a ticket or writes in one.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it", or writes "INC-123: new information", which is saved right away), using the conversation and the draft number as the idempotency key: a double click or a retry after an outage never duplicates it.
 
 Rules applied after the reply, even if the model forgets:
 
 - a ticket shown as **overdue** → offers "Talk to an analyst";
 - **confidence below 35%** with no other action → transfers to an analyst (reason "agent not confident enough");
-- a confirmed **critical** ticket → transfers straight to N2.
+- a confirmed **critical** ticket → transfers straight to N2. If an analyst already has the conversation, they keep it and only the ticket goes to N2.
 
 ### Visibility of the decisions
 
@@ -241,7 +241,7 @@ The conversations go to the provider you choose, with names and descriptions of 
 
 ### Cost per conversation
 
-- **Shortcuts without AI** for what is unambiguous: asking for an analyst, confirming/cancelling a draft, choosing a ticket from the list and adding information in the "INC-123: text" format.
+- **Shortcuts without AI** for what is unambiguous: asking for an analyst, confirming/cancelling a draft, choosing a ticket from the list and adding information in the "INC-123: text" format. Thanks and goodbyes do not confirm a draft, and a question after the number ("INC-123: any news?") goes to the AI instead of being saved.
 - **Short context:** lean instructions (the rules are in the code), the last 14 messages and compact tool responses.
 - **Limits:** up to 8 steps per reply, low temperature, a token cap and a maximum time per reply.
 - **Tokens recorded** on every reply (under "why?" and in the evals), to keep track of the cost.
@@ -325,7 +325,7 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Evals | `npm run evals`: 10 scored cases, against every AI configured in `.env` |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
-In numbers: **212 unit and integration tests** (`npm test`) and **13 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
+In numbers: **344 unit and integration tests** (`npm test`) and **13 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
