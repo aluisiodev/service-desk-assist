@@ -31,9 +31,16 @@ export function isApproval(text: string): boolean {
   );
 }
 
-/** "cancel", "never mind", "forget about it": short and made only of these words. */
+const CANCELLATION =
+  /^(?:cancel|nevermind|never|forget|discard|drop)(?: (?:cancel|nevermind|never|forget|discard|drop|it|the|draft|that|this|mind|about|please|ticket|thanks))*$/;
+const MAX_CANCELLATION_WORDS = 6;
+
+/**
+ * "cancel", "never mind", "forget about it": short and made only of these words. The words are
+ * counted outside the regular expression: counting inside it (`(?:\S+ ?){1,6}$`) tried every way
+ * of splitting a long word and froze the server.
+ */
 export function isCancellation(text: string): boolean {
-  return /^(?=(?:\S+ ?){1,6}$)(?:cancel|nevermind|never|forget|discard|drop)(?: (?:cancel|nevermind|never|forget|discard|drop|it|the|draft|that|this|mind|about|please|ticket|thanks))*$/.test(
-    normalizeText(text),
-  );
+  const normalized = normalizeText(text);
+  return normalized.split(' ').length <= MAX_CANCELLATION_WORDS && CANCELLATION.test(normalized);
 }
