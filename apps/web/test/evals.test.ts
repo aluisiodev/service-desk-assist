@@ -122,6 +122,13 @@ describe('evals: the criteria tell right from wrong', () => {
     );
   });
 
+  it('vague request: a question in the middle of the reply counts, and no question fails', async () => {
+    const asks = [answer({ message: 'Which problem happened again? Please select the ticket below.' })];
+    expect((await runCase(scripted([{ tools: asks }]), byId('ambiguous'))).failed).toEqual([]);
+    const ignores = [answer({ message: 'I see. That is annoying.' })];
+    expect((await runCase(scripted([{ tools: ignores }]), byId('ambiguous'))).outcome).toBe('failed');
+  });
+
   it('a provider error counts as a failure and shows up in the summary', async () => {
     const result = await runCase(scripted([{ error: new Error('fora do ar') }]), byId('kb-hours'));
     expect(result.failed).toContain('replied with the AI, without errors');
