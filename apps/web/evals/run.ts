@@ -1,107 +1,173 @@
 /**
  * Evals of the agent's decisions with the real AI providers (uses the keys in .env).
  *
- *   npm run evals                     → every provider configured in .env
- *   npm run evals -- google           → a single provider
- *   npm run evals -- custom           → your own AI (LLM_CUSTOM_*)
- *   npm run evals -- google vpn       → only the cases whose id contains "vpn"
+ *   npm run evals                       → development set, every provider configured in .env
+ *   npm run evals -- google             → a single provider (google, groq or custom)
+ *   npm run evals -- google held-out    → the separate set, for the score to publish
+ *   npm run evals -- google x3          → each case three times, to see what is unstable
+ *   npm run evals -- google vpn         → only the cases whose id contains "vpn"
+ *   npm run evals -- google fresh       → ignores an unfinished run and starts over
  *
- * Each case is a conversation with an expected result (see cases.ts). The script gives a score,
- * shows what failed and saves the details in evals/results/. Keys are never displayed.
- * Exits with code 1 if the score is below EVALS_MIN_SCORE (default 0.8).
+ * Each case is a conversation with an expected result (see cases/). The script measures the error
+ * rate, shows what failed and saves the details and a report in evals/results/. Keys are never
+ * displayed. If the provider's quota runs out, it stops: the same command continues later.
+ *
+ * Exit code: 0 passed, 1 below EVALS_MIN_SCORE (share of the cases that must pass, default 0.8)
+ * or not configured, 2 unfinished.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LlmResponder } from '../src/server/agent/llm/llm-responder';
 import { LLM_PROVIDERS, llmSettingsFrom, providerOptions, type LlmProvider } from '../src/server/agent/llm/providers';
-import { CASES } from './cases';
-import { hitRateLimit, runCase, summarize, type CaseResult } from './harness';
+import { CASE_SETS, isCaseSet, type CaseSet } from './cases';
+import { misconfigured, providerRefused, runCase, type CaseResult } from './harness';
+import { describeRate, markdownReport, summarize } from './report';
+import { findUnfinished, saveRun, versionOf, type RunFile } from './run-file';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
+const resultsDir = join(here, 'results');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
 
 const settings = llmSettingsFrom(process.env);
 const isProvider = (a: string): a is LlmProvider => (LLM_PROVIDERS as readonly string[]).includes(a);
+const repeatOf = (a: string) => /^x([1-9])$/.exec(a)?.[1];
 
 const args = process.argv.slice(2);
-const providerArgs = args.filter(isProvider);
-const filter = args.find((a) => !isProvider(a));
-const targets: readonly LlmProvider[] = providerArgs.length ? providerArgs : LLM_PROVIDERS;
-const cases = filter ? CASES.filter((c) => c.id.includes(filter)) : CASES;
+const targets: readonly LlmProvider[] = args.some(isProvider) ? args.filter(isProvider) : LLM_PROVIDERS;
+const set: CaseSet = args.find(isCaseSet) ?? 'dev';
+const repeat = Number(args.map(repeatOf).find(Boolean) ?? 1);
+const fresh = args.includes('fresh');
+const filter = args.find((a) => !isProvider(a) && !isCaseSet(a) && !repeatOf(a) && a !== 'fresh') ?? null;
+const cases = CASE_SETS[set].filter((c) => !filter || c.id.includes(filter));
 const minScore = Number(process.env.EVALS_MIN_SCORE ?? 0.8);
+const waitSeconds = Number(process.env.EVALS_RATE_LIMIT_WAIT_S ?? 60);
+const MAX_WAITS = 3;
 
-const RATE_LIMIT_WAIT_S = Number(process.env.EVALS_RATE_LIMIT_WAIT_S ?? 60);
+if (cases.length === 0) {
+  console.log(`No case in the ${set} set has "${filter}" in its id.`);
+  process.exit(1);
+}
+
+const version = versionOf(root, [
+  'apps/web/evals',
+  'apps/web/src/server/agent',
+  'apps/web/src/server/conversations',
+  'apps/web/src/server/drafts',
+  'packages/domain/src',
+  'packages/ticket-desk/src',
+  'services/service-desk/src',
+]);
+const commit = (() => {
+  const git = (...a: string[]) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim();
+  try {
+    return git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '-uno') ? ' + local changes' : '');
+  } catch {
+    return 'unknown';
+  }
+})();
 
 // Mastra prints the provider's raw error (dozens of lines). Here the case result already
 // says what failed, so those messages are left out to keep the report readable.
 const consoleError = console.error.bind(console);
-console.error = (...args: unknown[]) => {
-  const first = typeof args[0] === 'string' ? args[0] : '';
+console.error = (...a: unknown[]) => {
+  const first = typeof a[0] === 'string' ? a[0] : '';
   if (/^(Upstream LLM API error|Error in agent stream)/.test(first)) return;
-  consoleError(...args);
+  consoleError(...a);
 };
 
-const pct = (n: number) => `${Math.round(n * 100)}%`;
-
-async function evaluate(provider: LlmProvider) {
-  const options = providerOptions(provider, settings);
-  console.log(`\n══════ Evals · ${options?.name ?? provider} ══════`);
-  if (!options) {
-    console.log('  (skipped: not configured in .env)');
-    return null;
+function print(result: CaseResult, run: number) {
+  // Which cases of the held-out set failed is not for reading (see held-out.ts).
+  const mark = set === 'held-out' ? '·' : { passed: '✓', failed: '✗', no_reply: '!' }[result.outcome];
+  const replies = result.observation.replies;
+  const secs = replies.reduce((s, r) => s + r.durationMs, 0) / 1000;
+  const tokens = replies.reduce((s, r) => s + r.tokens, 0);
+  const label = repeat > 1 ? `${result.id} (${run}/${repeat})` : result.id;
+  console.log(`  ${mark} ${label.padEnd(30)} ${secs.toFixed(1)} s  ${tokens} tokens`);
+  if (result.outcome === 'passed' || set === 'held-out') return;
+  if (result.outcome === 'no_reply') {
+    console.log(`      ! no reply: ${replies.find((r) => r.failure)?.failure ?? 'nothing came back'}`);
+    return;
   }
-  const { name } = options;
-  const results: CaseResult[] = [];
-  for (const c of cases) {
-    const run = () => runCase((deps) => new LlmResponder({ ...options, deps }), c);
-    // The free plan has a per-minute limit (on Gemini, 15 requests): that is not an agent
-    // error, so we wait for the window to pass and repeat the case.
-    let result = await run();
-    for (let retry = 1; retry <= 3 && hitRateLimit(result); retry++) {
-      console.log(`  … ${c.id}: provider per-minute limit, waiting ${RATE_LIMIT_WAIT_S} s (attempt ${retry}/3)`);
-      await new Promise((r) => setTimeout(r, RATE_LIMIT_WAIT_S * 1000));
-      result = await run();
-    }
-    results.push(result);
-    const total = result.passed.length + result.failed.length;
-    const mark = result.failed.length === 0 ? '✓' : '✗';
-    const replies = result.observation.replies;
-    const secs = replies.reduce((s, r) => s + r.durationMs, 0) / 1000;
-    const tokens = replies.reduce((s, r) => s + r.tokens, 0);
-    console.log(
-      `  ${mark} ${c.id.padEnd(26)} ${String(result.passed.length).padStart(2)}/${total}  ${secs.toFixed(1)} s  ${tokens} tokens`,
-    );
-    for (const f of result.failed) console.log(`      ✗ ${f}`);
-    if (result.failed.length > 0) {
-      const tools = result.observation.tools.join(' → ') || '(none)';
-      console.log(`      · tools: ${tools}`);
-      console.log(
-        `      · last reply: ${(result.observation.last?.text ?? '(none)').replace(/\s+/g, ' ').slice(0, 160)}`,
-      );
-    }
-  }
-  const s = summarize(results);
-  console.log(
-    `\n  Score: ${s.passedChecks}/${s.checks} checks (${pct(s.score)}) · ${s.perfectCases}/${s.cases} perfect cases · ` +
-      `${s.errors} error(s) · ${s.avgSecondsPerReply.toFixed(1)} s and ${Math.round(s.avgTokensPerReply)} tokens per reply`,
-  );
-
-  const dir = join(here, 'results');
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, `${provider}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-  writeFileSync(file, JSON.stringify({ provider: name, summary: s, results }, null, 2));
-  console.log(`  Details: ${file}`);
-  return { name, summary: s };
+  for (const f of result.failed) console.log(`      ✗ ${f}`);
+  for (const c of replies.flatMap((r) => r.falseClaims)) console.log(`      · ${c.kind}: "${c.excerpt}"`);
+  console.log(`      · tools: ${result.observation.tools.join(' → ') || '(none)'}`);
+  console.log(`      · last reply: ${(replies.at(-1)?.text ?? '(none)').replace(/\s+/g, ' ').slice(0, 160)}`);
 }
 
-const outcomes = [];
+type Ending = 'passed' | 'below' | 'unfinished' | 'not_configured' | 'skipped';
+
+interface Ended {
+  readonly name: string;
+  readonly ending: Ending;
+  readonly line: string;
+}
+
+async function evaluate(provider: LlmProvider): Promise<Ended> {
+  const options = providerOptions(provider, settings);
+  const name = options?.name ?? provider;
+  console.log(`\n══════ Evals · ${name} · ${set} set ══════`);
+  if (!options) {
+    console.log('  (skipped: not configured in .env)');
+    return { name, ending: 'skipped', line: 'not configured in .env' };
+  }
+
+  const key = { provider: name, set, repeat, filter, version };
+  const unfinished = fresh ? null : findUnfinished(resultsDir, key);
+  const startedAt = unfinished?.run.startedAt ?? new Date().toISOString();
+  const file = unfinished?.file ?? join(resultsDir, `${provider}-${set}-${startedAt.replace(/[:.]/g, '-')}.json`);
+  const results: CaseResult[] = [...(unfinished?.run.results ?? [])];
+  const planned = Array.from({ length: repeat }, (_, i) => cases.map((c) => ({ c, run: i + 1 }))).flat();
+  if (unfinished) console.log(`  Continuing the unfinished run: ${results.length} of ${planned.length} done.`);
+  const save = (complete: boolean) => {
+    const run: RunFile = { ...key, startedAt, commit: unfinished?.run.commit ?? commit, complete, results };
+    saveRun(resultsDir, file, run);
+    return run;
+  };
+
+  for (const { c, run } of planned.slice(results.length)) {
+    const attempt = () => runCase((deps) => new LlmResponder({ ...options, deps }), c);
+    // The free plan has a per-minute limit (on Gemini, 15 requests): that is not an agent
+    // error, so we wait for the window to pass and repeat the case.
+    let result = await attempt();
+    for (let wait = 1; wait <= MAX_WAITS && providerRefused(result); wait++) {
+      console.log(`  … ${c.id}: limit or outage at the provider, waiting ${waitSeconds} s (${wait}/${MAX_WAITS})`);
+      await new Promise((r) => setTimeout(r, waitSeconds * 1000));
+      result = await attempt();
+    }
+    if (misconfigured(result)) {
+      console.log('  The provider refused the key. Check it in .env.');
+      return { name, ending: 'not_configured', line: 'the key was refused' };
+    }
+    if (providerRefused(result)) {
+      const line = `stopped at ${results.length} of ${planned.length}: the provider still refuses (daily quota?)`;
+      console.log(`\n  ${line}.\n  Nothing is lost: run the same command later (or tomorrow) to continue.`);
+      return { name, ending: 'unfinished', line };
+    }
+    results.push(result);
+    save(false);
+    print(result, run);
+  }
+
+  const run = save(true);
+  const summary = summarize(results);
+  const report = file.replace(/\.json$/, '.md');
+  writeFileSync(report, markdownReport(run, summary, results));
+  console.log(`\n  Error rate: ${describeRate(summary.errorRate)}, ${summary.noReply} without a reply`);
+  console.log(`  Replies that claim something false: ${describeRate(summary.falseClaims)}`);
+  console.log(`  Report: ${relative(process.cwd(), report)}`);
+  const ending = 1 - summary.errorRate.rate >= minScore ? 'passed' : 'below';
+  return { name, ending, line: `error rate ${describeRate(summary.errorRate)}` };
+}
+
+const outcomes: Ended[] = [];
 for (const t of targets) outcomes.push(await evaluate(t));
-const ran = outcomes.filter((o): o is NonNullable<typeof o> => o !== null);
 
 console.log('\n══════ Summary ══════');
-if (ran.length === 0) console.log('  No provider configured in .env.');
-for (const o of ran)
-  console.log(`  ${o.name}: ${pct(o.summary.score)} (${o.summary.perfectCases}/${o.summary.cases} perfect cases)`);
-process.exit(ran.some((o) => o.summary.score < minScore) ? 1 : 0);
+for (const o of outcomes) console.log(`  ${o.name}: ${o.line}`);
+const ended = (...endings: Ending[]) => outcomes.some((o) => endings.includes(o.ending));
+process.exit(
+  ended('below', 'not_configured') || outcomes.every((o) => o.ending === 'skipped') ? 1 : ended('unfinished') ? 2 : 0,
+);

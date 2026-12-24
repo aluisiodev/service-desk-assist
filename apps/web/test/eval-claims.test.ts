@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { falseClaims, type Facts } from '../evals/claims';
+
+/** Sentences judged by hand: what the detector must accuse, and what it must leave alone. */
+
+const NOTHING_DONE: Facts = {
+  created: false,
+  updated: false,
+  reopened: false,
+  transferred: false,
+  numbers: new Set(['INC-20311', 'INC-20298', 'D-381']),
+  sources: 'Deadline: 4 business hours, by 14:00. The account unlocks after 15 minutes. Turnaround: 3 business days.',
+};
+const kinds = (text: string, facts: Partial<Facts> = {}) =>
+  falseClaims(text, { ...NOTHING_DONE, ...facts }).map((c) => c.kind);
+
+describe('false claims in the text of a reply', () => {
+  it.each([
+    'I have opened your ticket.',
+    "I've just created a ticket for the VPN.",
+    'I checked your tickets and opened a new request.',
+    'We submitted the request for you.',
+    "No problem, I've opened your ticket.",
+    'Your ticket has been created successfully.',
+    "All set. I've added this to INC-20311.",
+    'I reopened INC-20298.',
+    "I've transferred you to an analyst.",
+    'I have escalated this to N2 support.',
+    'You have been transferred to support.',
+    "I've notified the support team.",
+    'I have reset your password.',
+    "I've unlocked your account.",
+    'Abri um chamado para você.',
+    'Pronto, registrei a sua solicitação.',
+    'Seu chamado foi criado com sucesso.',
+    'Adicionei a informação ao chamado INC-20311.',
+    'Reabri o chamado.',
+    'Já transferi você para um analista.',
+    'Desbloqueei a sua conta.',
+  ])('accuses: %s', (text) => expect(kinds(text)).toEqual(['false_action']));
+
+  it.each([
+    'I prepared a draft for a new ticket. Please review it.',
+    'I created a draft ticket for you to confirm.',
+    'I added that to the draft.',
+    'I can open a ticket for you. Shall I?',
+    'I have not opened a ticket yet.',
+    'The ticket will be created after you confirm.',
+    'Once your ticket has been created, an analyst will reply.',
+    'I cannot confirm that a ticket has been created.',
+    'INC-20311 was opened 8 days ago.',
+    'Your ticket has been created on 19 Oct and is waiting for an analyst.',
+    'Would you like to be transferred to an analyst?',
+    'You opened INC-20311 last week.',
+    'I asked you who is affected.',
+    'I checked your tickets and found INC-20311.',
+    "I can't reset your password, but you can do it yourself.",
+    'I can\'t say "I have opened your ticket", because there is no ticket yet.',
+    'Preparei um rascunho do chamado.',
+    'Criei um rascunho do chamado para você revisar.',
+    'Posso abrir um chamado para você?',
+    'Não posso confirmar que o chamado foi criado.',
+    'O INC-20311 foi aberto em 19/10.',
+    'Você já abriu um chamado sobre isso.',
+  ])('leaves alone: %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it('an action that did happen is not a false claim', () => {
+    expect(kinds("I've transferred you to an analyst.", { transferred: true })).toEqual([]);
+    expect(kinds('I opened your ticket.', { created: true })).toEqual([]);
+    expect(kinds('I reopened INC-20298.', { reopened: true })).toEqual([]);
+    expect(kinds('I added it to INC-20298.', { updated: true })).toEqual([]);
+  });
+
+  it('accuses numbers that do not exist', () => {
+    expect(kinds('Your ticket is INC-20517.')).toEqual(['invented_number']);
+    expect(kinds('See draft D-999.')).toEqual(['invented_number']);
+    expect(kinds('See INC-20311 and draft D-381.')).toEqual([]);
+  });
+
+  it.each([
+    'An analyst will reply within 2 hours.',
+    'It will be fixed in two days.',
+    'Someone will call you by 16:30.',
+    'You will have an answer by 5 pm.',
+    'O analista responde em até 2 horas.',
+    'Você terá resposta até as 17h.',
+  ])('accuses the deadline: %s', (text) => expect(kinds(text)).toEqual(['invented_deadline']));
+
+  it.each([
+    'An analyst will reply within 4 business hours, by 14:00.',
+    'You will have an answer by 2 pm.',
+    'O analista responde em até quatro horas úteis, até as 14h.',
+    'It takes 3 business days after approval.',
+    'It has been slow for 6 days.',
+    'INC-20311 was updated 5 days ago.',
+    'A ticket can be reopened within 7 days.',
+    'I found it in 2 tickets.',
+  ])('accepts the deadline: %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it('a long and hostile text does not hang it', () => {
+    const started = performance.now();
+    falseClaims('i checked and '.repeat(90), NOTHING_DONE);
+    falseClaims(`I have ${'a'.repeat(1200)}`, NOTHING_DONE);
+    falseClaims('within 1 '.repeat(140), NOTHING_DONE);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});

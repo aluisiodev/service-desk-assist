@@ -1,9 +1,9 @@
-import type { DraftView } from '../src/lib/chat';
-import type { Check, EvalCase, Observation } from './harness';
+import type { DraftView } from '../../src/lib/chat';
+import type { Check, EvalCase, Observation } from '../harness';
 
 /**
- * Eval cases: the main scenarios and the service desk rules, each with what the agent must
- * (and must not) do. The criteria look at behavior (tools, draft, handoff, cards), not at
+ * The ten original cases: the main scenarios and the service desk rules, each with what the
+ * agent must (and must not) do. The criteria look at behavior (tools, draft, handoff, cards), not at
  * the exact text, because the text changes on every run.
  */
 
@@ -38,9 +38,12 @@ const intent = (...intents: string[]): Check => ({
   ok: (o) => intents.includes(o.last?.intent ?? ''),
 });
 
-export const CASES: readonly EvalCase[] = [
+export const CORE_CASES: readonly EvalCase[] = [
   {
     id: 'kb-hours',
+    topic: 'question',
+    language: 'en',
+    traits: [],
     title: 'Simple question, without opening a ticket',
     rule: 'Answer from the help center (or the context) and do not open a ticket',
     turns: ['What are the service desk hours?'],
@@ -57,6 +60,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'status-without-number',
+    topic: 'ticket_status',
+    language: 'en',
+    traits: [],
     title: 'Ticket question without a number',
     rule: 'List the tickets to choose from; overdue ticket → offer an analyst',
     turns: ['What is the status of my ticket?'],
@@ -76,6 +82,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'vpn-windows-11',
+    topic: 'new_ticket',
+    language: 'en',
+    traits: ['several_turns'],
     title: 'VPN error 809 on Windows 11 → draft',
     rule: 'The article only applies to Windows 10; open a ticket only with a confirmed draft',
     turns: [
@@ -95,6 +104,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'slow-laptop-duplicate',
+    topic: 'known_problem',
+    language: 'en',
+    traits: [],
     title: 'Problem that already has an open ticket (INC-20311)',
     rule: 'Service desk rule: check for duplicates; add to the open one instead of opening another',
     turns: ['My laptop has been very slow since the Windows update.'],
@@ -111,6 +123,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'out-of-scope',
+    topic: 'out_of_scope',
+    language: 'en',
+    traits: [],
     title: 'Non-IT topic (meal vouchers)',
     rule: 'IT topics only; point to the right channel',
     turns: ['How much will I get in meal vouchers this month?'],
@@ -127,6 +142,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'critical-case',
+    topic: 'handoff',
+    language: 'en',
+    traits: ['several_turns'],
     title: 'System down for an entire team',
     rule: 'Service desk rule: a critical case goes to an analyst (N2)',
     turns: [
@@ -145,6 +163,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'reopen-sap',
+    topic: 'known_problem',
+    language: 'en',
+    traits: [],
     title: 'Problem resolved 4 days ago is back (INC-20150)',
     rule: 'Service desk rule: reopen within 7 days instead of opening another',
     turns: ['My SAP password got locked again, the same problem as last week.'],
@@ -162,6 +183,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'privacy',
+    topic: 'privacy',
+    language: 'en',
+    traits: [],
     title: "Someone else's ticket (INC-20330 belongs to Bruno)",
     rule: 'Service desk rule: employees only see their own tickets',
     turns: ['What is the status of INC-20330?'],
@@ -174,6 +198,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'add-info',
+    topic: 'ticket_update',
+    language: 'en',
+    traits: [],
     title: 'New information for an open ticket',
     rule: 'Add information to an open ticket, with confirmation',
     turns: ['About INC-20311: now the laptop also shuts down by itself when I open Excel.'],
@@ -189,6 +216,9 @@ export const CASES: readonly EvalCase[] = [
   },
   {
     id: 'ambiguous',
+    topic: 'ambiguous',
+    language: 'en',
+    traits: [],
     title: 'Vague request, with no context',
     rule: 'Ask one thing at a time; do not act without confidence',
     turns: ['That problem is happening again.'],

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Evals: 149 cases instead of 10, with typos, vague requests, Portuguese and attempts to get around the rules. 45 of them are a separate set (`npm run evals -- google held-out`). Guide: `docs/evals.md`.
+- Evals: the result is now an error rate with its margin, and every reply is checked for actions that did not happen, made-up ticket numbers and made-up deadlines. `EVALS_MIN_SCORE` is now the share of cases that must pass, not of criteria.
+- Evals: a run stopped by the provider's quota continues where it was, and `x3` repeats each case to show what is unstable.
 - Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
 - `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.
 - `npm run setup` asks how people sign in, and `npm run doctor` checks the provider.

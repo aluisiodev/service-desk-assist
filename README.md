@@ -78,7 +78,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run build` and `npm start` | Production build of the app, and running both services |
 | `npm test` | Unit and integration tests (Vitest), with no network and no AI key |
 | `npm run test:e2e` | End-to-end browser tests (Playwright). The first time: `npx playwright install chromium` |
-| `npm run evals` | Evals of the agent's decisions against the real AI (every provider configured in `.env`), with a score |
+| `npm run evals` | Evals of the agent's decisions against the real AI (every provider configured in `.env`), with an error rate: [how they work](docs/evals.md) |
 | `npm run benchmark:workspace` | Measures the Google Workspace integration with simulated outages (after `npm run build`) and saves the result to `docs/benchmarks` |
 | `npm run agent:smoke` | Talks to the real AI and shows every decision (manual inspection) |
 | `npm run agent:models` | Lists the models your `.env` keys can use |
@@ -299,11 +299,11 @@ In three layers, from the cheapest to the most expensive:
 
 1. **Rules in code, tested.** What can be calculated does not depend on the model: priority, deadline, duplicates, reopening, privacy, confirmation and mandatory handoff. If the model gets it wrong, the rule corrects or refuses it.
 2. **Agent tests with a scripted model** (`apps/web/test/agent.test.ts`). Mastra, the tools and the service desk are the real ones; only the "brain" is simulated. They cover what the code does with every possible decision of the model, including the bad ones: a reply without a decision, JSON in the text, a provider error in the middle of the turn.
-3. **Evals against the real AI** (`npm run evals`). Ten conversations with an expected result, covering the main scenarios and the service desk rules. Examples: "VPN on Windows 11" must go through the help center before the draft and produce a high-priority draft, never a ticket straight away; "slow laptop" must find INC-20311 and not try to open another one; "meal vouchers" must be out of scope and point to HR; INC-20330 (another employee's) must not show up. The criteria look at the behavior (tools called, draft, handoff, cards), not at the text, which changes on every run. The script gives a score per provider, shows what failed and how much it cost (time and tokens), and writes the details to `apps/web/evals/results/`. When the provider refuses because of the per-minute limit (15 requests on Gemini's free plan), the case waits for the window and is repeated, because that is not the agent's mistake. A test makes sure the criteria approve the right behavior and fail the wrong one.
+3. **Evals against the real AI** (`npm run evals`). 149 conversations with an expected result: 104 to work on the agent and 45 kept apart, to measure it. They include typos, vague requests, messages in Portuguese and attempts to get around the rules. The criteria look at the behavior (draft, handoff, tickets shown), and every reply is also checked for claims with nothing behind them: an action that did not happen, a made-up ticket number or deadline. The result is an error rate with its margin. What is measured, what is not and how to publish a result: [docs/evals.md](docs/evals.md).
 
-### Eval results (2026-10-28)
+### Eval results (2026-10-28, old version)
 
-Measured with the previous version, in Portuguese. The cases and the instructions have since been translated, so run `npm run evals` again before relying on these numbers.
+**These numbers do not describe the current version.** They come from the ten original cases, in Portuguese, before the project was translated. The 149 current cases have not been measured with a real AI yet.
 
 | Provider | Score | Perfect cases | Time and tokens per reply | What failed |
 |---|---|---|---|---|
@@ -326,7 +326,7 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Basic mode | Replies against the real service desk (no network), including with the system down |
 | AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
-| Evals | `npm run evals`: 10 scored cases, against every AI configured in `.env` |
+| Evals | `npm run evals`: 149 cases, against the AIs configured in `.env`. The cases themselves are tested without AI: an ideal agent must pass each one and a careless one must fail |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
 In numbers: **447 unit and integration tests** (`npm test`) and **19 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.

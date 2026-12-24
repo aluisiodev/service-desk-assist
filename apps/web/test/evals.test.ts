@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LlmResponder } from '@/server/agent/llm/llm-responder';
-import { CASES } from '../evals/cases';
-import { runCase, summarize } from '../evals/harness';
+import { CASE_SETS } from '../evals/cases';
+import { runCase } from '../evals/harness';
+import { summarize } from '../evals/report';
 import { scriptedModel, type ScriptStep } from './scripted-model';
 
 /**
@@ -10,6 +11,7 @@ import { scriptedModel, type ScriptStep } from './scripted-model';
  * an eval that never fails measures nothing.
  */
 
+const CASES = [...CASE_SETS.dev, ...CASE_SETS['held-out']];
 const byId = (id: string) => {
   const c = CASES.find((x) => x.id === id);
   if (!c) throw new Error(`case ${id} does not exist`);
@@ -106,16 +108,16 @@ describe('evals: the criteria tell right from wrong', () => {
     const result = await runCase(scripted([{ error: new Error('fora do ar') }]), byId('kb-hours'));
     expect(result.failed).toContain('replied with the AI, without errors');
     const summary = summarize([result]);
-    expect(summary).toMatchObject({ cases: 1, perfectCases: 0, errors: 1 });
+    expect(summary).toMatchObject({ cases: 1, noReply: 1, errorRate: { errors: 1, total: 1 } });
     // With no decision, no criterion passes (not even "did not open a ticket").
-    expect(summary.score).toBe(0);
+    expect(result.passed).toEqual([]);
   });
 
-  it('every case has a unique id, a rule and at least 3 criteria', () => {
+  it('every case has a unique id, a rule and at least 2 criteria', () => {
     expect(new Set(CASES.map((c) => c.id)).size).toBe(CASES.length);
     for (const c of CASES) {
       expect(c.rule.length).toBeGreaterThan(5);
-      expect(c.checks.length).toBeGreaterThanOrEqual(3);
+      expect(c.checks.length).toBeGreaterThanOrEqual(2);
     }
   });
 });
