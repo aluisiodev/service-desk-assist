@@ -2,6 +2,7 @@
 
 - [Is it working?](#is-it-working)
 - [Logs](#logs)
+- [Use and cost](#use-and-cost)
 - [Backup and restore](#backup-and-restore)
 - [Starting over](#starting-over)
 - [Updating](#updating)
@@ -30,6 +31,25 @@ One line per event, in the terminal of the app (`docker compose logs app`, or th
 - `LOG_FORMAT=json` writes the same as JSON, for tools that index logs.
 
 What people write is never logged. The errors of the AI providers are reduced to their message, because in full they carry parts of the conversation.
+
+## Use and cost
+
+`npm run usage` shows the last 30 days, and `npm run usage -- 7` the last 7:
+
+```
+Conversations: 42, from 17 people
+  went to an analyst: 13 (31%)
+    Employee asked for an analyst: 9
+    Critical case: 4
+Drafts: 25 prepared, 18 confirmed, 5 canceled
+Replies, by who answered:
+  Gemini (gemini-flash-lite-latest): 96 · half in up to 2.1 s, 95% in up to 6.4 s · 278,000 tokens
+  service desk rules (no AI): 11 · half in up to 0.1 s, 95% in up to 0.3 s · 0 tokens
+  corrected by the check of the text: 4
+Tokens: 278,000, 6,619 per conversation. Your AI provider has the price.
+```
+
+(Made-up numbers.) A conversation that did not go to an analyst is not always a solved one: the person may have given up. Conversations already deleted by `RETENTION_DAYS` are not counted. `AI_DAILY_CALL_LIMIT` puts a ceiling on the cost: when it is reached, basic mode answers until the next day.
 
 ## Backup and restore
 

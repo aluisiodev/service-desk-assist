@@ -14,7 +14,7 @@ cd service-desk-assist
 docker compose up -d --build          # the first time takes a few minutes
 ```
 
-**For your company**, answer a few questions before starting it (requires Node.js 20.12+ for the questions):
+**For your company**, answer a few questions before starting it (requires Node.js 22.13+ for the questions):
 
 ```bash
 npm run setup                         # company, ticket system and AI → writes .env
@@ -51,7 +51,7 @@ To apply a change, run `docker compose up -d` again (`docker compose restart` do
 
 ## Running it for development
 
-Requirement: **Node.js 20.12+** (22 recommended, see `.nvmrc`).
+Requirement: **Node.js 22.13+**.
 
 ```bash
 npm install
@@ -87,6 +87,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run typecheck` | Strict type checking in every package |
 | `npm run format` | Formats the code (Prettier) |
 | `npm run db:reset` | Recreates the service desk database with the sample data and empties the app database |
+| `npm run usage` | How much the assistant is used, how fast it answers and the tokens it spends: [example](docs/operations.md#use-and-cost) |
 | `npm run people-data` | Exports or deletes what the app keeps about one person: [how](docs/privacy.md#when-someone-asks-for-their-data) |
 | `npm run db:backup` and `npm run db:restore` | Copy the databases to a folder, and put a copy back: [how](docs/operations.md#backup-and-restore) |
 
@@ -116,7 +117,7 @@ Setup, permissions and decisions: [integrations/google-workspace](integrations/g
 
 `render.yaml` describes the deployment on Render (one web service runs both processes), and both databases live on Turso (libSQL).
 
-The [operations guide](docs/operations.md) has the health check (`/api/health`), what the logs say and how to follow one conversation in them, backup and restore, and how the database is updated between versions.
+The [operations guide](docs/operations.md) has the use and cost report, the health check (`/api/health`), what the logs say and how to follow one conversation in them, backup and restore, and how the database is updated between versions.
 
 ## Architecture
 
@@ -344,6 +345,10 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 - **The chat is not a mirror of the ticket.** Only the replies that the analyst saves as an update go to the ticket; the others, and what the employee writes to the analyst, stay in the conversation, and what is written directly in the ticket system does not appear in the chat.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.
 - **Evals with criteria for behavior, not text.** They do not measure the tone or clarity of the message; that would take human evaluation or an LLM judge.
+
+## Contributing
+
+Issues and pull requests are welcome: [how to set up, where things are and where to start](CONTRIBUTING.md).
 
 ## License
 
