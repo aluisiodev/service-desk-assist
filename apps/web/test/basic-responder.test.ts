@@ -3,7 +3,7 @@ import type { ChatMessage, DraftView } from '@/lib/chat';
 import { BasicResponder } from '@/server/agent/basic-responder';
 import type { AgentContext } from '@/server/agent/types';
 import type { Conversation } from '@/server/conversations/repository';
-import { ANA, createServiceDesk, NOW } from './helpers';
+import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
 
 const conversation = { id: 'c_test', employeeId: ANA.employeeId, status: 'agent' } as Conversation;
 
@@ -24,7 +24,10 @@ function ctx(text: string, history: Partial<ChatMessage>[] = []): AgentContext {
 
 async function responder(opts?: { down?: boolean }) {
   const sd = await createServiceDesk(opts);
-  return { r: new BasicResponder(sd.access), sd };
+  const repo = await createConversationRepo();
+  const conversation = await repo.createIfNoneActive({ id: ANA.employeeId, ...ANA }, NOW);
+  const basic = new BasicResponder(sd.access, draftsFor(repo));
+  return { r: { respond: (c: AgentContext) => basic.respond({ ...c, conversation }) }, sd };
 }
 
 describe('basic mode (no AI)', () => {
@@ -70,16 +73,30 @@ describe('basic mode (no AI)', () => {
     expect(m.blocks?.[0]).toMatchObject({ type: 'article', id: 'kb-vpn-809' });
   });
 
-  it('adds information to a ticket in the "number: information" format', async () => {
+  it('prepares the information written in the "number: information" format, without saving it', async () => {
     const { r, sd } = await responder();
+    const events = () => sd.client.forActor('emp-ana').getTicketEvents('INC-20311');
+    const before = await events();
     const m = (await r.respond(ctx('INC-20311: now it also freezes when I open Excel'))).messages[0]!;
-    expect(m.text).toMatch(/added the information/);
-    const events = await sd.client.forActor('emp-ana').getTicketEvents('INC-20311');
-    expect(events.at(-1)).toMatchObject({
-      kind: 'comment',
-      actorType: 'agent',
-      body: 'now it also freezes when I open Excel',
+    expect(m.blocks?.[0]).toMatchObject({
+      type: 'ticket_draft',
+      draft: {
+        kind: 'comment',
+        status: 'pending',
+        data: { ticketId: 'INC-20311', text: 'now it also freezes when I open Excel' },
+      },
     });
+    expect(await events()).toHaveLength(before.length);
+  });
+
+  it('does not prepare information for a closed ticket or for one of someone else', async () => {
+    const { r, sd } = await responder();
+    const closed = (await sd.client.forActor('emp-ana').listTickets({ status: 'closed' }))[0]!;
+    const m = (await r.respond(ctx(`${closed.id}: it stopped working once more`))).messages[0]!;
+    expect(m.text).toMatch(/cannot add information/);
+    const other = (await r.respond(ctx('INC-20330: it stopped working once more'))).messages[0]!;
+    expect(other.text).toMatch(/could not find/);
+    expect(JSON.stringify([m.blocks, other.blocks])).not.toContain('ticket_draft');
   });
 
   it.each([
@@ -101,12 +118,47 @@ describe('basic mode (no AI)', () => {
     'That solved it, thanks',
     'It works now',
     'It is working again, thanks',
-    'My printer is fixed, thank you',
+    'Solved!',
     'Thanks!',
     'No, thanks',
   ])('"%s" wraps up', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).messages[0]!.trace.intent).toBe('wrap_up');
+  });
+
+  it.each([
+    'My printer is fixed, thank you',
+    'The printer I got fixed last week is jamming',
+    'My colleague laptop is working now, mine is dead',
+    'I thought it was fixed',
+    'It was solved on Monday and today it broke',
+  ])('"%s" asks whether it is solved instead of guessing', async (text) => {
+    const { r } = await responder();
+    const m = (await r.respond(ctx(text))).messages[0]!;
+    expect(m.trace.intent).toBe('confirm_solved');
+    expect(m.blocks?.[0]).toMatchObject({ type: 'quick_replies' });
+  });
+
+  it.each([
+    'Talk to an analyst',
+    'I want to speak to a real person',
+    'analyst please',
+    'Can you call an analyst?',
+    'I need a human',
+    'Is there a human I can chat with',
+    'My laptop does not work, I need a human',
+  ])('"%s" calls an analyst', async (text) => {
+    const { r } = await responder();
+    expect((await r.respond(ctx(text))).handoff).toMatchObject({ reason: 'employee_request' });
+  });
+
+  it.each([
+    'I am a business analyst and my laptop will not turn on',
+    'The human resources site does not open',
+    'I do not want to talk to an analyst',
+  ])('"%s" does not', async (text) => {
+    const { r } = await responder();
+    expect((await r.respond(ctx(text))).handoff).toBeUndefined();
   });
 
   it('thanks with a draft waiting: says that it was not sent yet', async () => {

@@ -63,6 +63,8 @@ export const NewTicketDraftSchema = z.object({
   /** Deadline for the first reply if the ticket is created now. */
   dueAt: z.string(),
   slaTarget: z.string(),
+  /** The employee saw the similar open ticket and said that this problem is a different one. */
+  notDuplicate: z.boolean().optional(),
 });
 export type NewTicketDraft = z.infer<typeof NewTicketDraftSchema>;
 

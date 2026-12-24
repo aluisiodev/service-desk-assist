@@ -111,6 +111,10 @@ export class DraftRepository {
     await this.db.execute({ sql: 'UPDATE ticket_drafts SET ticket_id = ? WHERE id = ?', args: [ticketId, id] });
   }
 
+  async updateData(id: string, data: NewDraft['data']): Promise<void> {
+    await this.db.execute({ sql: 'UPDATE ticket_drafts SET data = ? WHERE id = ?', args: [JSON.stringify(data), id] });
+  }
+
   /** Returns the draft to pending (when the creation in the service desk fails). */
   async reopen(id: string, now: Date): Promise<void> {
     await this.db.execute({

@@ -85,12 +85,13 @@ describe('chat connected to the system of another company', () => {
     const desk = createTicketDesk({ ...createHttpApi(api.options), operations: await newLog(), clock: () => NOW });
     const access = agentAccess(desk);
     const repo = await createConversationRepo();
-    const basic = new BasicResponder(access);
+    const drafts = draftsFor(repo);
+    const basic = new BasicResponder(access, drafts);
     const chat = new ConversationService({
       repo,
       responder: new RoutedResponder(basic, basic, desk.numbers),
       serviceDesk: access,
-      drafts: draftsFor(repo),
+      drafts,
       clock: () => NOW,
       log: () => {},
     });
@@ -124,6 +125,8 @@ describe('chat connected to the system of another company', () => {
     expect(howTo?.text).toContain('"#1000: ');
 
     await say('#1000: it also happens in color');
+    expect(api.events.get('1000') ?? []).toEqual([]);
+    await say('yes');
     expect(api.events.get('1000')).toMatchObject([{ body: 'it also happens in color' }]);
 
     // The system has no transfer: the summary goes to the ticket as information for the analyst.

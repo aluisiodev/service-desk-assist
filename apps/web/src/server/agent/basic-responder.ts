@@ -1,30 +1,55 @@
-import { normalizeText, PRIORITY_LABELS, TICKET_STATUS_LABELS, type SupportGroup, type TicketView } from '@sda/domain';
-import { ServiceDeskError, type RetryInfo } from '@sda/ticket-desk';
+import {
+  isOpenStatus,
+  normalizeText,
+  PRIORITY_LABELS,
+  TICKET_STATUS_LABELS,
+  type SupportGroup,
+  type TicketView,
+} from '@sda/domain';
+import { ServiceDeskError, type ActorTicketDesk, type RetryInfo } from '@sda/ticket-desk';
+import type { DraftService } from '../drafts/service';
+import { isApproval } from '../drafts/text-replies';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
 export const BASIC_ENGINE = 'service desk rules (no AI)';
 
-const WANTS_ANALYST = /\b(analyst|human|real person|(talk|speak) (to|with) (someone|an? (person|agent)))\b/;
+/**
+ * Asks for a person: "talk to an analyst", "I need a human", "analyst please". The word alone
+ * inside a sentence is not a request ("I am a business analyst and…").
+ */
+const PERSON = '(?:(?:it|support|human|real|live|another) )*(?:analyst|agent|human|person|someone|somebody)';
+const WANTS_ANALYST = [
+  new RegExp(`^(?:(?:an?|the) )?${PERSON}(?: please)?$`),
+  new RegExp(
+    `\\b(?:talk|speak|chat|connect me|transfer me|put me through) (?:to|with) (?:(?:an?|the|your) )?${PERSON}\\b`,
+  ),
+  new RegExp(
+    `\\b(?:call|get me|want|need|prefer|ask for|is there|can|could|let) (?:an?|the|your) (?:(?:it|support|real|live) )*(?:analyst|human|real person)\\b`,
+  ),
+];
+const REFUSES_ANALYST =
+  /\b(?:do not|don t|never|no) (?:(?:want|need|have|like|to|talk|speak|chat|with|call|an?|the) )*(?:analyst|human|person|someone)\b/;
+const wantsAnalyst = (t: string) => WANTS_ANALYST.some((request) => request.test(t)) && !REFUSES_ANALYST.test(t);
 const ASKS_STATUS = /\b(status|my tickets?|open tickets?|progress|any update)\b/;
 const HOW_TO_COMMENT = /\b(how (do|can) i add|add (some |more )?info(rmation)?)\b/;
 const WANTS_NEW_TICKET = /\b(open|create|register|log|submit|new)\b.{0,12}\bticket\b/;
 /** Only thanks: "great, thank you so much". Anything else in the sentence may be a new problem. */
 const THANKS =
   /^((ok|okay|great|perfect|awesome|no|yes|all good|all set|that s all|that is all) )*(many )?(thanks|thank you)( (so much|very much|a lot|again|for (the|your) help|bye))*$/;
+/** The whole message says that it is solved: "that solved it, thanks", "it works now". */
 const SOLVED =
-  /\b(solved it|fixed it|it (worked|works)|working (now|again)|(it|everything) (is|s) working|(is|are|was|were|s|got|been|now|already|all) (solved|fixed|resolved)|^(solved|fixed|resolved))\b/;
-/** "It is still not fixed", "it worked yesterday but…", "can you get it fixed?" */
-const NOT_SOLVED =
-  /\b(not|never|no longer|still|until|unless|before|yesterday|but|however|except|stopped|(?<!working )again|(can|won|isn|wasn|aren|weren|hasn|haven|didn|doesn|don|couldn|wouldn) t|cannot|when|if|need|needs|want|can you|could you|how|hardly|nothing|none|nobody)\b/;
-const wrapsUp = (text: string, normalized: string): boolean =>
-  DECLINE.test(normalized) ||
-  THANKS.test(normalized) ||
-  (SOLVED.test(normalized) && !NOT_SOLVED.test(normalized) && !text.includes('?'));
+  /^((ok|okay|great|perfect|yes|thanks|thank you) )*((that|it|this) (solved|fixed) it|it (worked|works|is working|s working)( now| again)?|((it|that|this|everything|the problem|the issue)( is| s| has been)? )?(now |already )?(solved|fixed|resolved)( now)?)( (thanks|thank you)( (so much|very much|a lot))?)*$/;
+/** Something was solved, but maybe not this problem ("the printer I got fixed last week…"): worth asking. */
+const MENTIONS_SOLVED = /\b(solved|fixed|resolved|it (worked|works)|working (now|again))\b/;
+const NOT_SOLVED = /\b(not|never|no longer|still|cannot|(can|won|isn|wasn|aren|hasn|haven|didn|doesn|don) t)\b/;
 const DECLINE = /^(no|no thanks|no thank you|all good|all set)$/;
 const OUT_OF_SCOPE =
   /\b(vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking)\b/;
+
+/** Fills in what every decision record has in common. */
+type MakeTrace = (fields: Omit<AgentTrace, 'engine' | 'steps' | 'durationMs'>) => AgentTrace;
 
 const ANALYST_OPTIONS: QuickReply[] = [{ label: 'Talk to an analyst' }];
 
@@ -36,7 +61,10 @@ const ANALYST_OPTIONS: QuickReply[] = [{ label: 'Talk to an analyst' }];
 export class BasicResponder implements AgentResponder {
   readonly name = BASIC_ENGINE;
 
-  constructor(private readonly serviceDesk: ServiceDeskAccess) {}
+  constructor(
+    private readonly serviceDesk: ServiceDeskAccess,
+    private readonly drafts: DraftService,
+  ) {}
 
   async respond(ctx: AgentContext): Promise<AgentReply> {
     const started = Date.now();
@@ -51,7 +79,7 @@ export class BasicResponder implements AgentResponder {
     const sd = this.serviceDesk.forActor(ctx.user.employeeId, { onRetry });
     const t = normalizeText(ctx.text);
 
-    const trace = (fields: Omit<AgentTrace, 'engine' | 'steps' | 'durationMs'>): AgentTrace => ({
+    const trace: MakeTrace = (fields) => ({
       engine: BASIC_ENGINE,
       steps,
       durationMs: Date.now() - started,
@@ -62,19 +90,45 @@ export class BasicResponder implements AgentResponder {
       // 1) Add information to a ticket: "INC-20311: now Excel freezes too"
       const comment = numbers.readComment(ctx.text);
       if (comment) {
-        const { id, body: info } = comment;
-        const ticket = await sd.addComment(id, { body: info }, `msg-${ctx.messageId}`);
-        steps.push({ label: `updated ${id}`, detail: `Information added: "${info}"` });
+        const ticket = await this.findTicket(sd, comment.id);
+        if (!ticket) return { messages: [this.ticketNotFound(comment.id, steps, trace)] };
+        if (!isOpenStatus(ticket.status)) {
+          return {
+            messages: [
+              {
+                text: `${ticket.id} is ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, so I cannot add information to it. An analyst can help you from here.`,
+                blocks: [
+                  { type: 'ticket_card', ticket: toTicketSummary(ticket) },
+                  { type: 'quick_replies', options: ANALYST_OPTIONS },
+                ],
+                trace: trace({
+                  intent: 'add_ticket_info',
+                  understood: `Wants to add information to ${ticket.id}.`,
+                  confidence: 0.95,
+                  reasoning: 'Information can only be added to an open ticket.',
+                }),
+              },
+            ],
+          };
+        }
+        const draft = await this.drafts.create(
+          ctx.conversation.id,
+          ctx.user.employeeId,
+          { kind: 'comment', data: { ticketId: ticket.id, ticketTitle: ticket.title, text: comment.body } },
+          ctx.now,
+        );
+        steps.push({ label: 'prepared the update', detail: `${draft.view.id} → ${ticket.id}` });
         return {
           messages: [
             {
-              text: `Done, I added the information to ${id}. The analyst will see it in the ticket history.`,
-              blocks: [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }],
+              text: `I will add this to ${ticket.id} as soon as you confirm.`,
+              blocks: [{ type: 'ticket_draft', draft: draft.view }],
               trace: trace({
                 intent: 'add_ticket_info',
-                understood: `Wants to add information to ${id}.`,
+                understood: `Wants to add information to ${ticket.id}.`,
                 confidence: 0.95,
-                reasoning: 'The message follows the format "ticket number: information".',
+                reasoning:
+                  'The message follows the format "ticket number: information". Nothing is saved before Confirm.',
               }),
             },
           ],
@@ -82,7 +136,7 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 2) Asked for an analyst
-      if (WANTS_ANALYST.test(t)) {
+      if (wantsAnalyst(t)) {
         const ticket = await this.lastTicketInContext(ctx, sd);
         const group: SupportGroup = ticket?.sla.overdue ? 'N2' : 'N1';
         const handoff: HandoffRequest = {
@@ -150,33 +204,10 @@ export class BasicResponder implements AgentResponder {
       // 5) Mentioned a specific ticket
       const id = numbers.find(ctx.text);
       if (id) {
-        try {
-          const ticket = await sd.getTicket(id);
-          steps.push({ label: `checked ${id}` }, { label: 'calculated the deadline', detail: this.slaDetail(ticket) });
-          return { messages: [this.ticketStatusMessage(ticket, trace)] };
-        } catch (err) {
-          if (err instanceof ServiceDeskError && err.kind === 'not_found') {
-            steps.push({
-              label: `looked for ${id}`,
-              detail: "It is not among this employee's tickets.",
-              status: 'error',
-            });
-            return {
-              messages: [
-                {
-                  text: `I could not find ${id} among your tickets. For privacy, I can only show tickets opened by you.`,
-                  trace: trace({
-                    intent: 'check_ticket',
-                    understood: `Wants to know about ${id}.`,
-                    confidence: 0.9,
-                    reasoning: 'The service desk answered "not found" for this employee.',
-                  }),
-                },
-              ],
-            };
-          }
-          throw err;
-        }
+        const ticket = await this.findTicket(sd, id);
+        if (!ticket) return { messages: [this.ticketNotFound(id, steps, trace)] };
+        steps.push({ label: `checked ${id}` }, { label: 'calculated the deadline', detail: this.slaDetail(ticket) });
+        return { messages: [this.ticketStatusMessage(ticket, trace)] };
       }
 
       // 6) Wants to know about their own tickets
@@ -220,23 +251,25 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 7) Thanks / decline
-      if (wrapsUp(ctx.text, t)) {
-        if (ctx.pendingDraft) {
-          const { id: draftId } = ctx.pendingDraft;
-          return {
-            messages: [
-              {
-                text: `Draft ${draftId} is still waiting for you: nothing was sent yet. Press Confirm on the card to send it, or Cancel to discard it.`,
-                trace: trace({
-                  intent: 'draft_waiting',
-                  understood: `Said thanks with draft ${draftId} still pending.`,
-                  confidence: 0.8,
-                  reasoning: 'Thanks is not a confirmation: only an explicit yes sends a draft.',
-                }),
-              },
-            ],
-          };
-        }
+      const asks = ctx.text.includes('?');
+      const wrapsUp = DECLINE.test(t) || THANKS.test(t) || (SOLVED.test(t) && !asks);
+      if (ctx.pendingDraft && (wrapsUp || isApproval(ctx.text))) {
+        const { id: draftId } = ctx.pendingDraft;
+        return {
+          messages: [
+            {
+              text: `Draft ${draftId} is still waiting for you: nothing was sent yet. Press Confirm on the card to send it, or Cancel to discard it.`,
+              trace: trace({
+                intent: 'draft_waiting',
+                understood: `Answered something else with draft ${draftId} still pending.`,
+                confidence: 0.8,
+                reasoning: 'Only an explicit yes right after the draft, or the Confirm button, sends it.',
+              }),
+            },
+          ],
+        };
+      }
+      if (wrapsUp) {
         return {
           messages: [
             {
@@ -245,6 +278,28 @@ export class BasicResponder implements AgentResponder {
                 intent: 'wrap_up',
                 understood: 'The matter is solved or nothing else is needed.',
                 confidence: 0.8,
+              }),
+            },
+          ],
+        };
+      }
+
+      if (MENTIONS_SOLVED.test(t) && !NOT_SOLVED.test(t) && !asks) {
+        return {
+          messages: [
+            {
+              text: 'Is the problem solved?',
+              blocks: [
+                {
+                  type: 'quick_replies',
+                  options: [{ label: 'Yes, it is solved', value: 'That solved it, thanks' }, ...ANALYST_OPTIONS],
+                },
+              ],
+              trace: trace({
+                intent: 'confirm_solved',
+                understood: 'Mentions something that was solved, maybe not this problem.',
+                confidence: 0.4,
+                reasoning: 'Without AI, I ask instead of guessing.',
               }),
             },
           ],
@@ -337,15 +392,39 @@ export class BasicResponder implements AgentResponder {
     }
   }
 
+  /** The ticket, or null if it is not among this employee's. */
+  private async findTicket(sd: ActorTicketDesk, id: string): Promise<TicketView | null> {
+    try {
+      return await sd.getTicket(id);
+    } catch (err) {
+      if (err instanceof ServiceDeskError && err.kind === 'not_found') return null;
+      throw err;
+    }
+  }
+
+  private ticketNotFound(id: string, steps: AgentStep[], trace: MakeTrace) {
+    steps.push({
+      label: `looked for ${id}`,
+      detail: "It is not among this employee's tickets.",
+      status: 'error',
+    });
+    return {
+      text: `I could not find ${id} among your tickets. For privacy, I can only show tickets opened by you.`,
+      trace: trace({
+        intent: 'check_ticket',
+        understood: `Wants to know about ${id}.`,
+        confidence: 0.9,
+        reasoning: 'The service desk answered "not found" for this employee.',
+      }),
+    };
+  }
+
   private slaDetail(t: TicketView): string {
     if (t.sla.paused) return `Clock paused (${TICKET_STATUS_LABELS[t.status].toLowerCase()}).`;
     return `${PRIORITY_LABELS[t.priority]}: ${t.sla.target}. ${t.sla.overdue ? 'Overdue.' : 'On time.'}`;
   }
 
-  private ticketStatusMessage(
-    ticket: TicketView,
-    trace: (f: Omit<AgentTrace, 'engine' | 'steps' | 'durationMs'>) => AgentTrace,
-  ) {
+  private ticketStatusMessage(ticket: TicketView, trace: MakeTrace) {
     const blocks: MessageBlock[] = [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }];
     let text: string;
     if (ticket.sla.overdue) {
@@ -379,10 +458,7 @@ export class BasicResponder implements AgentResponder {
   }
 
   /** Last ticket shown or mentioned in the conversation, to give the handoff some context. */
-  private async lastTicketInContext(
-    ctx: AgentContext,
-    sd: ReturnType<ServiceDeskAccess['forActor']>,
-  ): Promise<TicketView | null> {
+  private async lastTicketInContext(ctx: AgentContext, sd: ActorTicketDesk): Promise<TicketView | null> {
     for (let i = ctx.history.length - 1; i >= 0; i--) {
       const m = ctx.history[i]!;
       const card = m.blocks.find((b) => b.type === 'ticket_card');

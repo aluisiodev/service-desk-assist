@@ -5,20 +5,21 @@ import {
   handoffTargetLabel,
   MAX_EMPLOYEE_MESSAGES_PER_SESSION,
   nextRoute,
-  normalizeText,
   PRIORITY_LABELS,
   transition,
   type ConversationAction,
   type TicketView,
   type TransitionErrorCode,
 } from '@sda/domain';
-import { ServiceDeskError } from '@sda/ticket-desk';
+import { ServiceDeskError, type ActorTicketDesk } from '@sda/ticket-desk';
+import { z } from 'zod';
 import type {
   AgentTrace,
   ChatActionResult,
   ChatMessage,
   ChatSnapshot,
   ConversationView,
+  DraftView,
   MessageBlock,
 } from '../../lib/chat';
 import { formatDue, formatTime } from '../../lib/format';
@@ -28,6 +29,7 @@ import type { AgentEmitter, AgentReply, AgentResponder, HandoffRequest, ServiceD
 import type { SessionUser } from '../auth/sessions';
 import type { Draft } from '../drafts/repository';
 import type { DraftService } from '../drafts/service';
+import { isApproval, isCancellation } from '../drafts/text-replies';
 import type { Conversation, ConversationChanges, ConversationRepository } from './repository';
 
 export type ConversationErrorCode =
@@ -67,50 +69,6 @@ const AGENT_NAME = 'Service-desk assist';
 const RULES_ENGINE = 'service desk rules (no AI)';
 const HISTORY_LIMIT = 16;
 const MAX_ESCALATION_ATTEMPTS = 3;
-
-/**
- * "Yes" to a pending draft. The whole sentence must be an approval: a yes ("yes, please") or
- * a request to go on ("perfect, go ahead"). Thanks, praise and goodbyes ("great, thanks",
- * "ok, that's all") are not, and neither is a question: those go to the AI, and the draft waits.
- */
-const YES = '(?:yes|y|yep|yeah|sure|ok|okay|confirm|confirmed|correct)';
-const PRAISE = '(?:great|perfect|right|exactly|(?:it |that )?looks good)';
-const AGREE = '(?:(?:that s|that is|it s|it is|looks) (?:right|correct|good|perfect))';
-const GO_ON =
-  '(?:go ahead|do it|please do|(?:you can |please )*(?:open|create|send|submit|confirm)(?: (?:it|that|the ticket))?(?: for me)?)';
-const POLITE = '(?: please| thanks| thank you)*';
-const APPROVALS = [
-  // "yes", "yes, that is correct", "ok, you can send it", "sure, thanks"
-  new RegExp(`^${YES}(?: ${YES})*(?: ${PRAISE})?(?: ${AGREE})?(?: (?:and )?${GO_ON})*${POLITE}$`),
-  // "go ahead", "please open it", "perfect, go ahead"
-  new RegExp(`^(?:${PRAISE} ${GO_ON}|go ahead|please ${GO_ON})(?: (?:and )?${GO_ON})*${POLITE}$`),
-];
-/** "ok, thanks" and "ok, great" are how people say goodbye. */
-const GOODBYE = /^(?:ok|okay)(?: (?:ok|okay))*(?: (?:great|perfect|right|exactly))?(?: (?:thanks|thank you).*)?$/;
-
-function isAffirmative(text: string): boolean {
-  if (text.includes('?')) return false;
-  const normalized = normalizeText(text);
-  return (
-    (/^(?:ok|okay)$/.test(normalized) || !GOODBYE.test(normalized)) &&
-    APPROVALS.some((approval) => approval.test(normalized))
-  );
-}
-
-const CANCEL_START = new Set(['cancel', 'nevermind', 'never', 'forget', 'discard', 'drop']);
-
-function shortReply(normalized: string, start: Set<string>, words: Set<string>): boolean {
-  const parts = normalized.split(' ').filter(Boolean);
-  return (
-    parts.length > 0 && parts.length <= 6 && start.has(parts[0]!) && parts.every((w) => words.has(w) || start.has(w))
-  );
-}
-const isCancel = (n: string) =>
-  shortReply(
-    n,
-    CANCEL_START,
-    new Set(['it', 'the', 'draft', 'that', 'this', 'mind', 'about', 'please', 'ticket', 'thanks']),
-  );
 
 /**
  * Orchestrates the chat: stores messages, respects the conversation state (the agent stays
@@ -153,7 +111,7 @@ export class ConversationService {
   async getOrStart(user: SessionUser): Promise<Conversation> {
     const active = await this.repo.findActiveByEmployee(user.employeeId);
     if (active) return active;
-    return this.repo.create(
+    return this.repo.createIfNoneActive(
       { id: user.employeeId, name: user.name, email: user.email, department: user.department },
       this.clock(),
     );
@@ -232,10 +190,10 @@ export class ConversationService {
     if (route === 'agent') {
       const pending = await this.drafts.drafts.findPending(conversation.id);
 
-      if (pending && isAffirmative(text)) {
+      if (pending && isApproval(text) && (await this.isLastReply(conversation.id, pending))) {
         // Confirmation by text ("yes, go ahead"): no AI, the rule is unambiguous.
         out.push(...(await this.settleDraft(user, conversation, pending, 'confirm')));
-      } else if (pending && isCancel(normalizeText(text))) {
+      } else if (pending && isCancellation(text)) {
         out.push(...(await this.settleDraft(user, conversation, pending, 'cancel')));
       } else {
         const history = await this.repo.listRecentMessages(conversation.id, HISTORY_LIMIT);
@@ -490,8 +448,8 @@ export class ConversationService {
             priorityReason: d.priorityReason,
             impact: d.impact,
             source: 'agent',
-            // Duplicates were already checked when the draft was prepared.
-            confirmedNotDuplicate: true,
+            // Checked again: a similar ticket may have been opened since the draft was prepared.
+            confirmedNotDuplicate: d.notDuplicate ?? false,
           },
           key,
         );
@@ -502,6 +460,9 @@ export class ConversationService {
       }
     } catch (err) {
       await this.drafts.drafts.reopen(draft.view.id, now);
+      if (err instanceof ServiceDeskError && err.code === 'possible_duplicate' && draft.view.kind === 'create') {
+        return [await this.askAboutDuplicate(conversation.id, sd, draft.view, err)];
+      }
       if (err instanceof ServiceDeskError && err.kind === 'unavailable') {
         throw new ConversationError(
           'service_desk_unavailable',
@@ -543,6 +504,43 @@ export class ConversationService {
       out.push(...(await this.escalateCritical(conversation.id, ticket)));
     }
     return out;
+  }
+
+  /**
+   * A "yes" only answers the draft if the draft was the last thing said to the employee.
+   * After any other reply, it answers that reply.
+   */
+  private async isLastReply(conversationId: string, draft: Draft): Promise<boolean> {
+    return draft.messageId !== null && draft.messageId === (await this.repo.lastReplyId(conversationId));
+  }
+
+  /**
+   * A similar ticket is already open: shows it and leaves the draft waiting. Pressing Confirm
+   * again, now knowing about that ticket, means that the problem is a different one.
+   */
+  private async askAboutDuplicate(
+    conversationId: string,
+    sd: ActorTicketDesk,
+    draft: Extract<DraftView, { kind: 'create' }>,
+    err: ServiceDeskError,
+  ): Promise<ChatMessage> {
+    await this.drafts.drafts.updateData(draft.id, { ...draft.data, notDuplicate: true });
+    const { ticketId } = z.object({ ticketId: z.string() }).partial().catch({}).parse(err.details);
+    const existing = ticketId ? await sd.getTicket(ticketId).catch(() => null) : null;
+    return this.appendAgent(
+      conversationId,
+      `I did not create it yet: ${ticketId ?? 'another ticket'} is already open and looks like the same problem. If yours is different, press Confirm on draft ${draft.id} again. If it is the same, cancel the draft.`,
+      [
+        ...(existing ? [{ type: 'ticket_card' as const, ticket: toTicketSummary(existing) }] : []),
+        { type: 'quick_replies', options: [{ label: 'Cancel the draft' }] },
+      ],
+      {
+        ...this.rulesTrace('possible_duplicate', `The employee confirmed draft ${draft.id}.`, [
+          { label: 'found a similar ticket', ...(ticketId ? { detail: ticketId } : {}) },
+        ]),
+        reasoning: 'No duplicates: a similar ticket was opened after the draft was prepared.',
+      },
+    );
   }
 
   /**

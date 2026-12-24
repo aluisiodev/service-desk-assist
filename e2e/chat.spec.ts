@@ -35,6 +35,15 @@ test.describe('employee chat (basic mode)', () => {
     await expect(page.getByText('I could not find INC-20330 among your tickets')).toBeVisible();
   });
 
+  test('information for a ticket is only saved after Confirm', async ({ page }) => {
+    await send(page, 'REQ-10442: the manager approved it yesterday');
+    const draft = page.getByRole('article', { name: /^Draft D-/ });
+    await expect(draft.getByText('Waiting for confirmation')).toBeVisible();
+    await draft.getByRole('button', { name: 'Confirm' }).click();
+    await expect(draft.getByText('Confirmed')).toBeVisible();
+    await expect(page.getByText('I added the information to REQ-10442')).toBeVisible();
+  });
+
   test('the conversation survives a page reload', async ({ page }) => {
     await send(page, 'What are the service desk hours?');
     await expect(page.getByText('Monday to Friday, 8:00 to 18:00').last()).toBeVisible();

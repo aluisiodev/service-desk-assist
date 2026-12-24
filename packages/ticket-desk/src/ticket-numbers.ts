@@ -12,8 +12,11 @@ const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:#-]{0,63}$/;
 const QUESTION_START =
   /^(?:(?:hi|hello|hey|please) )*(?:any (?:news|updates?|progress|eta)|(?:what|when|where|who|why|how)(?: long| much| soon)? (?:is|are|was|will|would|can|could|do|does|did|has|have|should|s)|(?:is|are|was|has|have|did|does|do|will|would|could|can|should) (?:it|this|that|there|you|i|we|they|someone|somebody|anyone|anybody))\b/;
 
-/** Asks something, so it is not information to save in the ticket. */
-const isQuestion = (text: string): boolean => /\?(?=\s|["')]|$)/.test(text) || QUESTION_START.test(normalizeText(text));
+/** Only asks, so there is no information to save in the ticket. */
+const isQuestion = (text: string): boolean =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .every((sentence) => sentence.endsWith('?') || QUESTION_START.test(normalizeText(sentence)));
 
 /** Recognizes the ticket numbers of the connected system in what the employee writes. */
 export interface TicketNumbers {
@@ -21,7 +24,7 @@ export interface TicketNumbers {
   readonly example: string;
   /** First ticket number mentioned in the text, already normalized. */
   find(text: string): string | null;
-  /** "INC-20311: new information". Null for a question ("INC-20311: any news?"): it must not be saved. */
+  /** "INC-20311: new information". Null if it only asks ("INC-20311: any news?"). */
   readComment(text: string): { readonly id: string; readonly body: string } | null;
   /** Choice made in the ticket list: "INC-20311 · Laptop slow…". */
   isSelection(text: string): boolean;
