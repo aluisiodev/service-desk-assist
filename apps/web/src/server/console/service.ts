@@ -16,12 +16,14 @@ import {
   type Queue,
   type QueueItem,
   type ResolveTicketRequest,
+  type SavedReply,
 } from '../../lib/console';
+import type { ChatMessage } from '../../lib/chat';
 import { formatTime } from '../../lib/format';
 import { toTicketSummary } from '../agent/ticket-summary';
 import { company } from '../company';
 import type { SessionUser } from '../auth/sessions';
-import type { Conversation, ConversationRepository } from '../conversations/repository';
+import { replyOperation, type Conversation, type ConversationRepository } from '../conversations/repository';
 import { ConversationError, type ConversationService } from '../conversations/service';
 
 export interface ConsoleServiceDeps {
@@ -65,10 +67,11 @@ export class ConsoleService {
 
   async snapshot(conversationId: string, afterSeq = 0): Promise<ConsoleSnapshot> {
     const conversation = await this.mustFind(conversationId);
-    return {
-      conversation: toQueueItem(conversation),
-      messages: await this.repo.listMessages(conversation.id, afterSeq),
-    };
+    const [messages, savedReplies] = await Promise.all([
+      this.repo.listMessages(conversation.id, afterSeq),
+      this.repo.savedReplies(conversation.id),
+    ]);
+    return { conversation: toQueueItem(conversation), messages, savedReplies };
   }
 
   /** Tickets of the employee in the conversation (open first), as seen by the analyst. */
@@ -100,21 +103,49 @@ export class ConsoleService {
    */
   async reply(analyst: SessionUser, conversationId: string, text: string, ticketId?: string): Promise<AnalystReply> {
     const message = await this.conversations.sendAnalystMessage(analyst, conversationId, text);
-    if (!ticketId) return { message, ticketWarning: null };
+    if (!ticketId) return { message, savedTo: null, ticketWarning: null };
     const { employeeId } = await this.mustFind(conversationId);
-    const desk = this.serviceDesk.forActor(analyst.employeeId);
     try {
-      const ticket = await ticketOf(employeeId, desk, ticketId);
-      await desk.addComment(ticket.id, { body: message.text }, `reply-${message.id}`);
-      return { message, ticketWarning: null };
+      return { message, savedTo: await this.saveToTicket(analyst, employeeId, message, ticketId), ticketWarning: null };
     } catch (err) {
       this.log(`could not save reply ${message.id} to ticket ${ticketId}`, err);
       const refused = err instanceof ServiceDeskError && (err.kind === 'conflict' || err.kind === 'not_found');
       const why = refused
         ? `it was not saved to ${ticketId}. ${err.message}`
         : `it may not be in ${ticketId}, because the ticket system did not answer. Check the ticket.`;
-      return { message, ticketWarning: `The employee got your reply, but ${why}` };
+      return { message, savedTo: null, ticketWarning: `The employee got your reply, but ${why}` };
     }
+  }
+
+  /**
+   * Saves to a ticket a reply that is only in the chat. It is the analyst's own text, so it does
+   * not depend on still having the conversation: forgetting is often noticed after closing it.
+   * The ticket gets it now, so the deadline counts from now and not from when the reply was sent.
+   */
+  async saveReply(
+    analyst: SessionUser,
+    conversationId: string,
+    messageId: string,
+    ticketId: string,
+  ): Promise<SavedReply> {
+    const { employeeId } = await this.mustFind(conversationId);
+    const message = await this.repo.findOwnReply(conversationId, messageId, analyst.employeeId);
+    if (!message) throw new ConversationError('not_found', 'You can only save your own replies to a ticket.', 404);
+    const savedTo = (await this.repo.savedReplies(conversationId))[messageId];
+    if (savedTo) return { ticketId: savedTo };
+    try {
+      return { ticketId: await this.saveToTicket(analyst, employeeId, message, ticketId) };
+    } catch (err) {
+      throw asConversationError(err);
+    }
+  }
+
+  private async saveToTicket(analyst: SessionUser, employeeId: string, message: ChatMessage, ticketId: string) {
+    const desk = this.serviceDesk.forActor(analyst.employeeId);
+    const { id } = await ticketOf(employeeId, desk, ticketId);
+    // One operation per reply and ticket: trying again after a failure never saves it twice.
+    await desk.addComment(id, { body: message.text }, `${replyOperation(message.id)}-${id}`);
+    return id;
   }
 
   /**
@@ -137,13 +168,7 @@ export class ConsoleService {
       const { id } = await ticketOf(conversation.employeeId, desk, ticketId);
       ticket = await desk.resolveTicket(id, { note }, `resolve-${conversationId}-${id}-${requestId}`);
     } catch (err) {
-      if (err instanceof ServiceDeskError && err.kind === 'conflict') {
-        throw new ConversationError('conflict', err.message, 409);
-      }
-      if (err instanceof ServiceDeskError && err.kind === 'not_found') {
-        throw new ConversationError('not_found', err.message, 404);
-      }
-      throw err;
+      throw asConversationError(err);
     }
 
     const now = this.clock();
@@ -181,6 +206,17 @@ async function ticketOf(employeeId: string, desk: ActorTicketDesk, ticketId: str
   throw new ServiceDeskError('not_found', `Ticket ${ticketId} does not belong to this employee.`, {
     code: 'not_found',
   });
+}
+
+/** What the ticket system refused is said to the analyst in its own words. */
+function asConversationError(err: unknown): unknown {
+  if (err instanceof ServiceDeskError && err.kind === 'conflict') {
+    return new ConversationError('conflict', err.message, 409);
+  }
+  if (err instanceof ServiceDeskError && err.kind === 'not_found') {
+    return new ConversationError('not_found', err.message, 404);
+  }
+  return err;
 }
 
 export function toQueueItem(c: Conversation): QueueItem {

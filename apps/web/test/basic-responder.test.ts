@@ -157,6 +157,13 @@ describe('basic mode (no AI)', () => {
     'Can an analyst help me?',
     'Is there someone I can talk to?',
     'No, call an analyst',
+    'please have an analyst call me',
+    'Can someone contact me, please?',
+    'Could you get an analyst to look at it?',
+    'escalate this please',
+    'My VPN fails and I want to escalate this',
+    'I want my ticket escalated to N2',
+    'This needs to be escalated',
   ])('"%s" calls an analyst', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).handoff).toMatchObject({ reason: 'employee_request' });
@@ -174,9 +181,23 @@ describe('basic mode (no AI)', () => {
     "I need the analyst's phone number",
     'I need a person record in SAP',
     'I need a new agent for the antivirus',
+    "Please don't have an analyst call me",
+    'Someone called me asking for my password',
+    'I have an analyst meeting at 3',
+    "Don't escalate this",
+    'There is no need to escalate this',
+    'My manager escalated this yesterday',
+    'Please escalate my privileges on the server',
+    'The escalator is stuck',
   ])('"%s" does not', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).handoff).toBeUndefined();
+  });
+
+  it('escalating a numbered ticket takes that ticket to the analyst', async () => {
+    const { r } = await responder();
+    const { handoff } = await r.respond(ctx('Can you escalate INC-20311?'));
+    expect(handoff).toMatchObject({ reason: 'overdue', group: 'N2', ticketId: 'INC-20311' });
   });
 
   it('thanks with a draft waiting: says that it was not sent yet', async () => {

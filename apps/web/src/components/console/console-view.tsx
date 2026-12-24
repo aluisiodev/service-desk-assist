@@ -20,6 +20,7 @@ import {
   fetchQueue,
   resolveTicket,
   runConsoleAction,
+  saveReply,
   sendAnalystMessage,
 } from '@/lib/console-api';
 import { ConversationPane } from './conversation-pane';
@@ -57,6 +58,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
   const [selectedId, setSelectedId] = useState<string | null>(initialSnapshot?.conversation.id ?? null);
   const [conversation, setConversation] = useState<QueueItem | null>(initialSnapshot?.conversation ?? null);
   const [messages, setMessages] = useState<ChatMessage[]>(initialSnapshot?.messages ?? []);
+  const [savedReplies, setSavedReplies] = useState(initialSnapshot?.savedReplies ?? {});
   const [tickets, setTickets] = useState<TicketsState>({ status: 'loading' });
   const [busy, setBusy] = useState<ConsoleAction | 'reply' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +111,8 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
         if (selectedRef.current !== selectedId) return;
         setConversation(snap.conversation);
         if (snap.messages.length) setMessages((cur) => mergeMessages(cur, snap.messages));
+        // Merged, because this answer may be older than a reply that was just saved.
+        setSavedReplies((cur) => ({ ...cur, ...snap.savedReplies }));
       } catch {
         // silent
       }
@@ -150,11 +154,13 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       const fromQueue = items.find((i) => i.id === id);
       if (fromQueue) setConversation(fromQueue);
       setMessages([]);
+      setSavedReplies({});
       try {
         const snap = await fetchConversation(id);
         if (selectedRef.current !== id) return;
         setConversation(snap.conversation);
         setMessages(snap.messages);
+        setSavedReplies(snap.savedReplies);
       } catch (err) {
         setError(messageOf(err, 'Could not open the conversation.'));
       }
@@ -198,8 +204,9 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     setError(null);
     setBusy('reply');
     try {
-      const { message, ticketWarning } = await sendAnalystMessage(selectedId, text, ticketId);
+      const { message, savedTo, ticketWarning } = await sendAnalystMessage(selectedId, text, ticketId);
       setMessages((cur) => mergeMessages(cur, [message]));
+      if (savedTo) setSavedReplies((cur) => ({ ...cur, [message.id]: savedTo }));
       setError(ticketWarning);
       if (ticketId) void loadTickets(selectedId, true);
       void refreshQueue();
@@ -209,6 +216,20 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       return false;
     } finally {
       setBusy(null);
+    }
+  };
+
+  /** Returns what went wrong, for the form under the reply, or null. */
+  const save = async (messageId: string, ticketId: string): Promise<string | null> => {
+    if (!selectedId) return null;
+    try {
+      const saved = await saveReply(selectedId, messageId, ticketId);
+      if (selectedRef.current === selectedId) setSavedReplies((cur) => ({ ...cur, [messageId]: saved.ticketId }));
+      return null;
+    } catch (err) {
+      return messageOf(err, 'Could not save the reply to the ticket.');
+    } finally {
+      void loadTickets(selectedId, true);
     }
   };
 
@@ -254,6 +275,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
           <ConversationPane
             conversation={current}
             messages={messages}
+            savedReplies={savedReplies}
             tickets={tickets.status === 'ok' ? tickets.tickets : null}
             viewer={viewer}
             now={now}
@@ -261,6 +283,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
             error={error}
             onAction={(a) => void act(a)}
             onReply={reply}
+            onSaveReply={save}
             onBack={back}
             onTogglePanel={() => setPanelOpen((v) => !v)}
           />

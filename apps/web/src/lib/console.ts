@@ -8,7 +8,7 @@ import {
   type SupportGroup,
 } from '@sda/domain';
 import { z } from 'zod';
-import { ChatMessageSchema, TicketSummarySchema, type TicketSummary } from './chat';
+import { ChatMessageSchema, TicketSummarySchema, type ChatMessage, type TicketSummary } from './chat';
 
 /**
  * Contract of the analyst console, shared between server and
@@ -61,6 +61,8 @@ export type Queue = z.infer<typeof QueueSchema>;
 export const ConsoleSnapshotSchema = z.object({
   conversation: QueueItemSchema,
   messages: z.array(ChatMessageSchema),
+  /** Analyst replies that are in a ticket: message → ticket. The others are only in the chat. */
+  savedReplies: z.record(z.string(), z.string()),
 });
 export type ConsoleSnapshot = z.infer<typeof ConsoleSnapshotSchema>;
 
@@ -82,10 +84,17 @@ export const AnalystMessageInputSchema = z.object({
 
 export const AnalystReplySchema = z.object({
   message: ChatMessageSchema,
+  /** Ticket that has the reply now; null if it is only in the chat. */
+  savedTo: z.string().nullable(),
   /** The employee always gets the reply; this says why it may not be in the ticket. */
   ticketWarning: z.string().nullable(),
 });
 export type AnalystReply = z.infer<typeof AnalystReplySchema>;
+
+/** Saves a reply that was already sent: the analyst forgot to, or the ticket system was down. */
+export const SaveReplyRequestSchema = z.object({ ticketId: z.string().min(1).max(64) });
+export const SavedReplySchema = z.object({ ticketId: z.string() });
+export type SavedReply = z.infer<typeof SavedReplySchema>;
 
 export const ResolveTicketRequestSchema = z.object({
   /** How it was solved: goes to the ticket history and to the employee. */
@@ -118,6 +127,20 @@ export function replyTicket(
   const wanted = chosen ?? item.handoff?.ticketId;
   return options.find((o) => o.id === wanted)?.id ?? null;
 }
+
+/**
+ * Did this analyst answer without saving anything to a ticket, with one still open? Worth saying
+ * when they finish, because the ticket stays without a record and may show as overdue.
+ */
+export const leftNothingInTicket = (
+  messages: readonly Pick<ChatMessage, 'id' | 'role' | 'authorName'>[],
+  savedReplies: Readonly<Record<string, string>>,
+  analystName: string,
+  openTickets: number,
+): boolean => {
+  const own = messages.filter((m) => m.role === 'analyst' && m.authorName === analystName);
+  return openTickets > 0 && own.length > 0 && own.every((m) => savedReplies[m.id] === undefined);
+};
 
 /** Who is looking at the queue (the "For you" and "Mine" filters depend on it). */
 export interface Viewer {

@@ -4,12 +4,14 @@ import {
   ConsoleSnapshotSchema,
   EmployeeTicketsSchema,
   QueueSchema,
+  SavedReplySchema,
   type AnalystReply,
   type ConsoleAction,
   type ConsoleSnapshot,
   type EmployeeTickets,
   type Queue,
   type ResolveTicketRequest,
+  type SavedReply,
 } from './console';
 
 /** Browser calls to the /api/console routes, with response validation. */
@@ -38,4 +40,11 @@ export const sendAnalystMessage = (id: string, text: string, ticketId: string | 
   call(AnalystReplySchema, `${base(id)}/messages`, {
     method: 'POST',
     body: JSON.stringify({ text, ...(ticketId ? { ticketId } : {}) }),
+  });
+
+/** Saves a reply that is only in the chat to a ticket. */
+export const saveReply = (id: string, messageId: string, ticketId: string): Promise<SavedReply> =>
+  call(SavedReplySchema, `${base(id)}/messages/${encodeURIComponent(messageId)}/ticket`, {
+    method: 'POST',
+    body: JSON.stringify({ ticketId }),
   });

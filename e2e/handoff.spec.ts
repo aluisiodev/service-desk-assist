@@ -117,6 +117,17 @@ test('the analyst updates the ticket with a reply, resolves it and the employee 
   await juliana.getByRole('button', { name: 'Send' }).click();
   await expect(diego.getByText('I am changing the cable now.')).toBeVisible();
   await expect(isUpdate).not.toBeChecked();
+  await expect(juliana.getByText(`Saved to ${id}`)).toBeVisible();
+
+  // She forgets to mark the next one: the console says so and she saves it afterwards.
+  await juliana.getByLabel('Reply to Diego Ramos').fill('The new cable is in place.');
+  await juliana.getByRole('button', { name: 'Send' }).click();
+  await expect(juliana.getByText('Only in the chat')).toBeVisible();
+  await juliana.getByRole('button', { name: 'Save to a ticket' }).click();
+  await juliana.getByLabel('Ticket for this reply').selectOption(id);
+  await juliana.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(juliana.getByText(`Saved to ${id}`)).toHaveCount(2);
+  await expect(juliana.getByText('Only in the chat')).toHaveCount(0);
 
   await resolve.click();
   await panel.getByLabel(/How was it solved/).fill('New network cable.');

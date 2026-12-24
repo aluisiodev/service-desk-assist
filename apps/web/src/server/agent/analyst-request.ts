@@ -2,8 +2,8 @@ import { normalizeText } from '@sda/domain';
 
 /**
  * Does the employee ask for a person? It takes a request ("talk to an analyst", "can I have an
- * analyst", "I need help from a real person"): the word alone in a sentence is not one ("I am a
- * business analyst and…"), and neither is a word that only starts another name ("the human
+ * analyst", "have someone call me", "escalate this"): the word alone in a sentence is not one ("I am
+ * a business analyst and…"), and neither is a word that only starts another name ("the human
  * resources portal").
  */
 const KIND = '(?:(?:it|support|real|live|actual|human|another) )*';
@@ -17,6 +17,10 @@ const END = `(?= (?:${[
   'help|look|check|call|take|handle|fix|i|you|my|it|this|the|we|our',
 ].join('|')})\\b|$)`;
 
+/** What an employee escalates: "escalate my privileges" is something else. */
+const CASE = `(?:(?:this|that|the|my|our) )?(?:ticket|issue|problem|case|request|incident|matter|conversation|(?:inc|req) \\d+)`;
+const ESCALATED = `(?:it|this|that|${CASE})`;
+
 const WHOLE_MESSAGE = new RegExp(`^(?:(?:an?|the) )?${ANYONE}(?: please)?$`);
 const REQUESTS = [
   new RegExp(
@@ -29,13 +33,27 @@ const REQUESTS = [
       '(?:help|support|assistance|answer|reply) (?:from|by)',
     ].join('|')}) (?:an?|the|your) ${ANALYST}${END}`,
   ),
+  // "please have an analyst call me", "can someone contact me"
+  new RegExp(
+    `\\b(?:have|ask|get|want|need|can|could|(?:would|d) like) (?:(?:an?|the) )?${ANYONE} (?:to )?(?:call|phone|ring|contact|reach|email|message) (?:me|us)\\b`,
+  ),
+  new RegExp(
+    `\\b(?:have|ask|get) (?:an?|the|your) ${ANALYST} (?:to )?(?:look|check|help|take|handle|fix|see|review|join|come)\\b`,
+  ),
+  // "escalate this please", "I want this escalated"
+  new RegExp(
+    `(?:^|\\b(?:please|just|and|to|(?:can|could|would|will) you) )escalate(?: ${ESCALATED})?(?: (?:to|please|now|today|asap|urgently|immediately|because|as|since|for|it|and)\\b|$)`,
+  ),
+  new RegExp(
+    `\\b${ESCALATED} (?:to be |(?:needs|has|must|should) (?:to )?be )?escalated(?: (?:to|please|now|today|asap)\\b|$)`,
+  ),
   // "is there someone I can talk to", "I need a person to speak with"
   new RegExp(
     `\\b${ANYONE} (?:(?:that|who) )?(?:to|(?:i|we) (?:can|could)) (?:talk|speak|chat) (?:to|with)(?: please| about\\b.*)?$`,
   ),
 ];
 const REFUSES =
-  /\b(?:do not|don t|never|no) (?:(?:want|need|have|like|to|talk|speak|chat|with|call|an?|the) )*(?:analyst|human|person|someone)\b/;
+  /\b(?:do not|don t|never|no) (?:(?:want|need|have|get|ask|like|to|be|talk|speak|chat|with|call|an?|the|it|this|that) )*(?:analyst|human|person|someone|escalated?)\b/;
 
 /** Normalizing removes the punctuation, so the sentence is split first: "I need a human, Excel froze". */
 const clausesOf = (text: string): string[] => text.split(/[.,;:!?\n]+/).map(normalizeText);

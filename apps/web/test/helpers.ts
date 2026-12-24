@@ -58,8 +58,11 @@ export function draftsFor(repo: ConversationRepository): DraftService {
   return new DraftService(new DraftRepository(databaseOf(repo)), repo);
 }
 
-/** Real service desk (in process memory, no network) with the sample data. */
-export async function createServiceDesk(opts: { down?: boolean } = {}) {
+/**
+ * Real service desk (in process memory, no network) with the sample data. `appDb` is where the
+ * writes are logged: the app keeps them next to the conversations.
+ */
+export async function createServiceDesk(opts: { down?: boolean; appDb?: Client } = {}) {
   const db = await openDatabase(tempUrl('sd.db'));
   await seed(db, NOW);
   const app = createApp({
@@ -78,7 +81,7 @@ export async function createServiceDesk(opts: { down?: boolean } = {}) {
   };
   const client = createTicketDesk({
     ...createBuiltInDesk(options),
-    operations: new OperationLogRepository(await openAppDatabase(tempUrl('operations.db'))),
+    operations: new OperationLogRepository(opts.appDb ?? (await openAppDatabase(tempUrl('operations.db')))),
     clock: () => NOW,
   });
   const access = agentAccess(client);
