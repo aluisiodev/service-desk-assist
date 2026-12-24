@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The analyst's reply is also saved to the ticket behind the handoff, in the analyst's name. In the console, "Also save to" changes the ticket or turns it off.
+- The analyst resolves a ticket from the console, saying how it was solved. The employee is told in the chat.
+- New optional connector operation, `resolveTicket` (`resolve` in `TICKET_API_FEATURES`). Without it, the console has no Resolve button.
 - Information written as "INC-123: text" is now a draft to confirm, instead of being saved right away.
 - Fix: a "yes" confirmed a waiting draft even when it answered something else. By text, it only counts right after the draft; the Confirm button always works.
 - Fix: a ticket similar to one opened after the draft was prepared was created anyway. The employee now sees the open ticket and decides.

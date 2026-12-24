@@ -1,9 +1,10 @@
 'use client';
 
-import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
-import { LoaderCircle, Mail, RefreshCw, X } from 'lucide-react';
+import { isOpenStatus, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
+import { CircleCheck, LoaderCircle, Mail, RefreshCw, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import type { TicketSummary } from '@/lib/chat';
-import type { QueueItem } from '@/lib/console';
+import type { QueueItem, ResolveTicketRequest } from '@/lib/console';
 import {
   formatDayMonth,
   formatTime,
@@ -15,20 +16,25 @@ import {
 
 export type TicketsState =
   | { readonly status: 'loading' }
-  | { readonly status: 'ok'; readonly tickets: readonly TicketSummary[] }
+  | { readonly status: 'ok'; readonly tickets: readonly TicketSummary[]; readonly canResolve: boolean }
   | { readonly status: 'error'; readonly message: string };
+
+/** Resolves a ticket and returns what went wrong, or null. */
+type OnResolve = (ticketId: string, input: ResolveTicketRequest) => Promise<string | null>;
 
 interface Props {
   readonly conversation: QueueItem;
   readonly tickets: TicketsState;
   readonly onRetry: () => void;
+  /** Only when the analyst has the conversation and the ticket system can do it. */
+  readonly onResolve?: OnResolve | undefined;
   /** On smaller screens the panel opens over the conversation and has a close button. */
   readonly onClose?: () => void;
   readonly className?: string;
 }
 
 /** Side panel: who the employee is and their tickets in the service desk. */
-export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, className = '' }: Props) {
+export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, onClose, className = '' }: Props) {
   const related = c.handoff?.ticketId ?? null;
   return (
     <aside
@@ -99,7 +105,13 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, clas
         {tickets.status === 'ok' && (
           <ul className="flex flex-col gap-2">
             {tickets.tickets.map((t) => (
-              <TicketRow key={t.id} ticket={t} related={t.id === related} />
+              <TicketRow
+                key={t.id}
+                ticket={t}
+                related={t.id === related}
+                employeeName={c.employee.name}
+                onResolve={isOpenStatus(t.status) ? onResolve : undefined}
+              />
             ))}
           </ul>
         )}
@@ -108,7 +120,18 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onClose, clas
   );
 }
 
-function TicketRow({ ticket: t, related }: { ticket: TicketSummary; related: boolean }) {
+function TicketRow({
+  ticket: t,
+  related,
+  employeeName,
+  onResolve,
+}: {
+  ticket: TicketSummary;
+  related: boolean;
+  employeeName: string;
+  onResolve: OnResolve | undefined;
+}) {
+  const [resolving, setResolving] = useState(false);
   return (
     <li
       className={`flex flex-col gap-1 rounded-xl border px-3 py-2.5 ${
@@ -138,6 +161,94 @@ function TicketRow({ ticket: t, related }: { ticket: TicketSummary; related: boo
         ) : null}
       </div>
       {related && <p className="text-[11.5px] font-medium text-violet-text">Related to the handoff</p>}
+      {onResolve &&
+        (resolving ? (
+          <ResolveForm
+            ticketId={t.id}
+            employeeName={employeeName}
+            onResolve={onResolve}
+            onClose={() => setResolving(false)}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setResolving(true)}
+            aria-label={`Resolve ${t.id}`}
+            className="mt-1 flex h-7 items-center gap-1.5 self-start rounded-md border border-ink/12 bg-paper px-2.5 text-[12px] font-semibold text-ink-2 shadow-field hover:bg-desk"
+          >
+            <CircleCheck className="size-3.5" aria-hidden="true" />
+            Resolve
+          </button>
+        ))}
     </li>
+  );
+}
+
+/** Asks how it was solved before resolving: it is also the confirmation. */
+function ResolveForm({
+  ticketId,
+  employeeName,
+  onResolve,
+  onClose,
+}: {
+  ticketId: string;
+  employeeName: string;
+  onResolve: OnResolve;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // One per form: trying again after a failure is the same request, not a second one.
+  const [requestId] = useState(() => String(Date.now()));
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const problem = await onResolve(ticketId, { requestId, ...(note.trim() ? { note: note.trim() } : {}) });
+    setBusy(false);
+    if (problem) setError(problem);
+    else onClose();
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="mt-1 flex flex-col gap-2">
+      <label className="flex flex-col gap-1 text-[12px] text-ink-2">
+        <span>How was it solved? {employeeName.split(' ')[0]} sees this too.</span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={3}
+          maxLength={1000}
+          autoFocus
+          placeholder="Optional"
+          className="resize-none rounded-md border border-ink/12 bg-paper px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-cta"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="rounded-md bg-danger-soft px-2.5 py-1.5 text-[12px] text-danger-text">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center gap-1.5">
+        <button
+          type="submit"
+          disabled={busy}
+          className="flex h-7 items-center gap-1.5 rounded-md bg-cta px-2.5 text-[12px] font-semibold text-white hover:bg-cta-hover disabled:opacity-60"
+        >
+          {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+          Mark as resolved
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          className="h-7 rounded-md px-2.5 text-[12px] font-medium text-ink-3 hover:bg-desk disabled:opacity-60"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

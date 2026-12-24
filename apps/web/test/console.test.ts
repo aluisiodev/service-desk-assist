@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { allowedActions, compareQueueItems, matchesFilter, queueBadge, type QueueItem } from '@/lib/console';
+import type { TicketSummary } from '@/lib/chat';
+import {
+  allowedActions,
+  compareQueueItems,
+  matchesFilter,
+  queueBadge,
+  replyTicket,
+  replyTicketOptions,
+  type QueueItem,
+} from '@/lib/console';
 import type { AgentReply, AgentResponder } from '@/server/agent/types';
 import { ConsoleService } from '@/server/console/service';
 import { ConversationService } from '@/server/conversations/service';
+import type { TicketDesk } from '@sda/ticket-desk';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
 
 /**
@@ -112,6 +122,32 @@ describe('queue: filters, order and allowed actions', () => {
   });
 });
 
+describe('where a reply is saved', () => {
+  const open = { id: 'INC-1', title: 'Slow laptop', status: 'in_progress' } as TicketSummary;
+  const other = { id: 'INC-2', title: 'No VPN', status: 'awaiting_user' } as TicketSummary;
+  const resolved = { id: 'INC-3', title: 'Old one', status: 'resolved' } as TicketSummary;
+  const related = item({ status: 'with_analyst', handoff: handoff({ ticketId: 'INC-1' }) });
+  const target = (c: QueueItem, tickets: TicketSummary[] | null, chosen?: string | null) =>
+    replyTicket(c, replyTicketOptions(c, tickets, chosen), chosen);
+
+  it('the ticket behind the handoff, unless the analyst chooses another one or none', () => {
+    expect(target(related, [other, open])).toBe('INC-1');
+    expect(target(related, [other, open], 'INC-2')).toBe('INC-2');
+    expect(target(related, [other, open], null)).toBeNull();
+  });
+
+  it('with no related ticket it never guesses, and a ticket that is not open does not count', () => {
+    expect(target(item({ status: 'with_analyst', handoff: handoff() }), [open])).toBeNull();
+    expect(replyTicketOptions(related, [open, resolved], undefined).map((o) => o.id)).toEqual(['INC-1']);
+    expect(target(related, [resolved], 'INC-3')).toBeNull();
+  });
+
+  it('keeps the choice while the list is loading', () => {
+    expect(target(related, null)).toBe('INC-1');
+    expect(target(related, null, 'INC-2')).toBe('INC-2');
+  });
+});
+
 describe('ConsoleService', () => {
   class Responder implements AgentResponder {
     readonly name = 'fake';
@@ -124,10 +160,13 @@ describe('ConsoleService', () => {
   let responder: Responder;
   let consoleService: ConsoleService;
   let conversations: ConversationService;
+  let repo: Awaited<ReturnType<typeof createConversationRepo>>;
+  let desk: TicketDesk;
 
   beforeEach(async () => {
-    const repo = await createConversationRepo();
+    repo = await createConversationRepo();
     const sd = await createServiceDesk();
+    desk = sd.client;
     responder = new Responder();
     conversations = new ConversationService({
       repo,
@@ -137,8 +176,11 @@ describe('ConsoleService', () => {
       clock: () => NOW,
       log: () => {},
     });
-    consoleService = new ConsoleService({ repo, conversations, serviceDesk: sd.client, clock: () => NOW });
+    consoleService = consoleWith(desk);
   });
+
+  const consoleWith = (serviceDesk: TicketDesk) =>
+    new ConsoleService({ repo, conversations, serviceDesk, clock: () => NOW, log: () => {} });
 
   const transferAna = async () => {
     responder.next = {
@@ -179,8 +221,8 @@ describe('ConsoleService', () => {
     expect(assumed.messages.at(-1)?.text).toMatch(/Juliana Costa took over · agent paused/);
 
     await expect(consoleService.reply(RAFAEL, id, 'Hi')).rejects.toMatchObject({ code: 'not_assigned' });
-    const reply = await consoleService.reply(JULIANA, id, 'Hi, Ana! I will look into INC-20311.');
-    expect(reply).toMatchObject({ role: 'analyst', authorName: 'Juliana Costa' });
+    const { message } = await consoleService.reply(JULIANA, id, 'Hi, Ana! I will look into INC-20311.');
+    expect(message).toMatchObject({ role: 'analyst', authorName: 'Juliana Costa' });
 
     const returned = await consoleService.act(JULIANA, id, 'return');
     expect(returned.conversation.status).toBe('agent');
@@ -212,6 +254,102 @@ describe('ConsoleService', () => {
     if (firstClosed >= 0) {
       expect(tickets.slice(firstClosed).every((t) => t.status === 'resolved' || t.status === 'closed')).toBe(true);
     }
+  });
+
+  const ticketEvents = (ticketId: string) => desk.forActor(RAFAEL.employeeId).getTicketEvents(ticketId);
+
+  it('the reply is saved to the chosen ticket, as the analyst, and restarts its deadline', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const before = await desk.forActor(ANA.employeeId).getTicket('INC-20311');
+    expect(before.sla.overdue).toBe(true);
+
+    const { ticketWarning } = await consoleService.reply(JULIANA, id, 'I will replace the battery today.', 'INC-20311');
+    expect(ticketWarning).toBeNull();
+    expect((await ticketEvents('INC-20311')).at(-1)).toMatchObject({
+      kind: 'comment',
+      body: 'I will replace the battery today.',
+      actorType: 'analyst',
+      actorId: JULIANA.employeeId,
+    });
+    expect((await desk.forActor(ANA.employeeId).getTicket('INC-20311')).sla.overdue).toBe(false);
+
+    const saved = (await ticketEvents('INC-20311')).length;
+    await consoleService.reply(JULIANA, id, 'Just between us.');
+    expect(await ticketEvents('INC-20311')).toHaveLength(saved);
+  });
+
+  it('a reply that cannot be saved to the ticket still reaches the employee, with a warning', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const texts = async () => (await repo.listMessages(id)).filter((m) => m.role === 'analyst').map((m) => m.text);
+
+    const down = consoleWith((await createServiceDesk({ down: true })).client);
+    const offline = await down.reply(JULIANA, id, 'First answer.', 'INC-20311');
+    expect(offline.ticketWarning).toMatch(/may not be in INC-20311, because the ticket system did not answer/);
+
+    // INC-20330 is Bruno's: the analyst could open it, but it has nothing to do with this conversation.
+    const wrong = await consoleService.reply(JULIANA, id, 'Second answer.', 'INC-20330');
+    expect(wrong.ticketWarning).toMatch(/was not saved to INC-20330/);
+    expect((await ticketEvents('INC-20330')).map((e) => e.body)).not.toContain('Second answer.');
+    expect(await texts()).toEqual(['First answer.', 'Second answer.']);
+  });
+
+  it('resolves a ticket once, with the note in the history and a notice to the employee', async () => {
+    const id = await transferAna();
+    const input = { note: 'Replaced the battery', requestId: '1' };
+    await expect(consoleService.resolveTicket(JULIANA, id, 'INC-20311', input)).rejects.toMatchObject({
+      code: 'not_assigned',
+    });
+    await consoleService.act(JULIANA, id, 'assume');
+    await expect(consoleService.resolveTicket(RAFAEL, id, 'INC-20311', input)).rejects.toMatchObject({
+      code: 'not_assigned',
+    });
+
+    const { conversation, messages } = await consoleService.resolveTicket(JULIANA, id, 'INC-20311', input);
+    expect(conversation.status).toBe('with_analyst');
+    expect(messages.at(-1)).toMatchObject({
+      role: 'system',
+      text: 'Juliana Costa marked INC-20311 as resolved · 10:00. How it was solved: Replaced the battery. If the problem comes back, tell us within 7 days to reopen it.',
+    });
+    expect((await ticketEvents('INC-20311')).at(-1)).toMatchObject({
+      kind: 'status_changed',
+      body: 'Replaced the battery',
+      actorId: JULIANA.employeeId,
+    });
+    const { tickets, canResolve } = await consoleService.tickets(JULIANA, id);
+    expect(canResolve).toBe(true);
+    expect(tickets.find((t) => t.id === 'INC-20311')?.status).toBe('resolved');
+
+    await expect(consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '2' })).rejects.toMatchObject({
+      code: 'conflict',
+      status: 409,
+      message: 'Ticket INC-20311 is already resolved.',
+    });
+    await expect(consoleService.resolveTicket(JULIANA, id, 'INC-20330', { requestId: '3' })).rejects.toMatchObject({
+      code: 'not_found',
+      status: 404,
+    });
+  });
+
+  it('a ticket reopened in the same conversation can be resolved again', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    await consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '1' });
+    await desk.forActor(ANA.employeeId).reopenTicket('INC-20311', { reason: 'It is slow again.' }, 'reopen');
+    await consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '2' });
+    expect((await desk.forActor(ANA.employeeId).getTicket('INC-20311')).status).toBe('resolved');
+  });
+
+  it('when the ticket system is down, nothing is announced', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const before = await repo.listMessages(id);
+    const down = consoleWith((await createServiceDesk({ down: true })).client);
+    await expect(down.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '1' })).rejects.toMatchObject({
+      kind: 'unavailable',
+    });
+    expect(await repo.listMessages(id)).toHaveLength(before.length);
   });
 
   it('nonexistent conversation: 404', async () => {

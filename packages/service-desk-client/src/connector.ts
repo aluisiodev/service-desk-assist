@@ -38,6 +38,8 @@ export function createBuiltInDesk(options: ServiceDeskClientOptions): BuiltInDes
       addComment: (call, id, body, key) => as(call).addComment(id, { body }, key),
       reopenTicket: (call, id, reason, key) => as(call).reopenTicket(id, { reason }, key),
       transferTicket: (call, id, to, key) => as(call).transferTicket(id, to, key),
+      resolveTicket: (call, id, note, key) =>
+        as(call).changeStatus(id, { status: 'resolved', ...(note ? { note } : {}) }, key),
       getHistory: (call, id) => as(call).getTicketEvents(id),
     },
     people: {

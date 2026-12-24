@@ -1,14 +1,23 @@
-import { handoffDueAt, isOpenStatus, MAX_EMPLOYEE_MESSAGES_PER_SESSION } from '@sda/domain';
-import type { TicketDesk } from '@sda/ticket-desk';
-import type { ChatMessage } from '../../lib/chat';
+import {
+  analystCanWrite,
+  handoffDueAt,
+  isOpenStatus,
+  MAX_EMPLOYEE_MESSAGES_PER_SESSION,
+  REOPEN_WINDOW_DAYS,
+  type TicketView,
+} from '@sda/domain';
+import { ServiceDeskError, type ActorTicketDesk, type TicketDesk } from '@sda/ticket-desk';
 import {
   compareQueueItems,
+  type AnalystReply,
   type ConsoleAction,
   type ConsoleSnapshot,
   type EmployeeTickets,
   type Queue,
   type QueueItem,
+  type ResolveTicketRequest,
 } from '../../lib/console';
+import { formatTime } from '../../lib/format';
 import { toTicketSummary } from '../agent/ticket-summary';
 import { company } from '../company';
 import type { SessionUser } from '../auth/sessions';
@@ -21,6 +30,7 @@ export interface ConsoleServiceDeps {
   /** The ticket desk itself, not the assistant's access: the queries are made by the analyst. */
   readonly serviceDesk: TicketDesk;
   readonly clock?: () => Date;
+  readonly log?: (message: string, extra?: unknown) => void;
 }
 
 /** Conversations closed up to 24 h ago stay in the queue ("All"), for reference. */
@@ -29,7 +39,7 @@ const MAX_TICKETS = 12;
 
 /**
  * Analyst console: queue, conversation with the record of the agent's decisions, the
- * employee's tickets and the actions (take, reply, hand back, close). The state rules
+ * employee's tickets and the actions (take, reply, resolve a ticket, hand back, close). The state rules
  * stay in ConversationService and in the domain state machine.
  */
 export class ConsoleService {
@@ -37,12 +47,14 @@ export class ConsoleService {
   private readonly conversations: ConversationService;
   private readonly serviceDesk: TicketDesk;
   private readonly clock: () => Date;
+  private readonly log: (message: string, extra?: unknown) => void;
 
   constructor(deps: ConsoleServiceDeps) {
     this.repo = deps.repo;
     this.conversations = deps.conversations;
     this.serviceDesk = deps.serviceDesk;
     this.clock = deps.clock ?? (() => new Date());
+    this.log = deps.log ?? ((m, e) => console.warn(`[console] ${m}`, e ?? ''));
   }
 
   async queue(): Promise<Queue> {
@@ -69,7 +81,7 @@ export class ConsoleService {
       (a, b) =>
         Number(isOpenStatus(b.status)) - Number(isOpenStatus(a.status)) || b.updatedAt.localeCompare(a.updatedAt),
     );
-    return { tickets: sorted.slice(0, MAX_TICKETS).map(toTicketSummary) };
+    return { tickets: sorted.slice(0, MAX_TICKETS).map(toTicketSummary), canResolve: this.serviceDesk.canResolve };
   }
 
   async act(analyst: SessionUser, conversationId: string, action: ConsoleAction): Promise<ConsoleSnapshot> {
@@ -79,8 +91,71 @@ export class ConsoleService {
     return this.snapshot(conversationId);
   }
 
-  async reply(analyst: SessionUser, conversationId: string, text: string): Promise<ChatMessage> {
-    return this.conversations.sendAnalystMessage(analyst, conversationId, text);
+  /**
+   * Sends the reply to the employee and, with `ticketId`, saves it to that ticket as the analyst.
+   * The employee comes first: if the ticket system fails, the reply was sent anyway and the
+   * analyst is told that it may be missing from the ticket.
+   */
+  async reply(analyst: SessionUser, conversationId: string, text: string, ticketId?: string): Promise<AnalystReply> {
+    const message = await this.conversations.sendAnalystMessage(analyst, conversationId, text);
+    if (!ticketId) return { message, ticketWarning: null };
+    const { employeeId } = await this.mustFind(conversationId);
+    const desk = this.serviceDesk.forActor(analyst.employeeId);
+    try {
+      const ticket = await ticketOf(employeeId, desk, ticketId);
+      await desk.addComment(ticket.id, { body: message.text }, `reply-${message.id}`);
+      return { message, ticketWarning: null };
+    } catch (err) {
+      this.log(`could not save reply ${message.id} to ticket ${ticketId}`, err);
+      const refused = err instanceof ServiceDeskError && (err.kind === 'conflict' || err.kind === 'not_found');
+      const why = refused
+        ? `it was not saved to ${ticketId}. ${err.message}`
+        : `it may not be in ${ticketId}, because the ticket system did not answer. Check the ticket.`;
+      return { message, ticketWarning: `The employee got your reply, but ${why}` };
+    }
+  }
+
+  /**
+   * Marks a ticket of the employee as resolved and tells them in the conversation. As with the
+   * reply, only the analyst who has the conversation can do it.
+   */
+  async resolveTicket(
+    analyst: SessionUser,
+    conversationId: string,
+    ticketId: string,
+    { note, requestId }: ResolveTicketRequest,
+  ): Promise<ConsoleSnapshot> {
+    const conversation = await this.mustFind(conversationId);
+    if (!analystCanWrite(conversation, analyst.employeeId)) {
+      throw new ConversationError('not_assigned', 'Take the conversation to resolve a ticket.', 409);
+    }
+    const desk = this.serviceDesk.forActor(analyst.employeeId);
+    let ticket: TicketView;
+    try {
+      const { id } = await ticketOf(conversation.employeeId, desk, ticketId);
+      ticket = await desk.resolveTicket(id, { note }, `resolve-${conversationId}-${id}-${requestId}`);
+    } catch (err) {
+      if (err instanceof ServiceDeskError && err.kind === 'conflict') {
+        throw new ConversationError('conflict', err.message, 409);
+      }
+      if (err instanceof ServiceDeskError && err.kind === 'not_found') {
+        throw new ConversationError('not_found', err.message, 404);
+      }
+      throw err;
+    }
+
+    const now = this.clock();
+    const text = [
+      `${analyst.name} marked ${ticket.id} as resolved · ${formatTime(now.toISOString())}.`,
+      note ? `How it was solved: ${/[.!?]$/.test(note) ? note : `${note}.`}` : '',
+      ticket.canReopen ? `If the problem comes back, tell us within ${REOPEN_WINDOW_DAYS} days to reopen it.` : '',
+    ];
+    await this.repo.appendMessage(
+      conversationId,
+      { role: 'system', authorId: null, authorName: null, text: text.filter(Boolean).join(' ') },
+      now,
+    );
+    return this.snapshot(conversationId);
   }
 
   private async mustFind(id: string): Promise<Conversation> {
@@ -88,6 +163,15 @@ export class ConsoleService {
     if (!c) throw new ConversationError('not_found', 'Conversation not found.', 404);
     return c;
   }
+}
+
+/** An analyst can open anyone's ticket, but in a conversation only the ones of that employee count. */
+async function ticketOf(employeeId: string, desk: ActorTicketDesk, ticketId: string): Promise<TicketView> {
+  const ticket = await desk.getTicket(ticketId);
+  if (ticket.requesterId === employeeId) return ticket;
+  throw new ServiceDeskError('not_found', `Ticket ${ticketId} does not belong to this employee.`, {
+    code: 'not_found',
+  });
 }
 
 export function toQueueItem(c: Conversation): QueueItem {

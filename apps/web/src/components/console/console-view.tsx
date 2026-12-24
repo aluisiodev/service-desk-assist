@@ -5,17 +5,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatMessage } from '@/lib/chat';
 import { ChatApiError } from '@/lib/chat-api';
 import {
+  allowedActions,
   matchesFilter,
   type ConsoleAction,
   type ConsoleSnapshot,
   type QueueFilter,
   type QueueItem,
+  type ResolveTicketRequest,
   type Viewer,
 } from '@/lib/console';
 import {
   fetchConversation,
   fetchEmployeeTickets,
   fetchQueue,
+  resolveTicket,
   runConsoleAction,
   sendAnalystMessage,
 } from '@/lib/console-api';
@@ -116,8 +119,8 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
   const loadTickets = useCallback(async (id: string, quiet = false) => {
     if (!quiet) setTickets({ status: 'loading' });
     try {
-      const { tickets: list } = await fetchEmployeeTickets(id);
-      if (selectedRef.current === id) setTickets({ status: 'ok', tickets: list });
+      const loaded = await fetchEmployeeTickets(id);
+      if (selectedRef.current === id) setTickets({ status: 'ok', ...loaded });
     } catch (err) {
       if (selectedRef.current === id && !quiet) {
         setTickets({ status: 'error', message: messageOf(err, 'Could not load the tickets.') });
@@ -190,13 +193,15 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     }
   };
 
-  const reply = async (text: string): Promise<boolean> => {
+  const reply = async (text: string, ticketId: string | null): Promise<boolean> => {
     if (!selectedId) return false;
     setError(null);
     setBusy('reply');
     try {
-      const message = await sendAnalystMessage(selectedId, text);
+      const { message, ticketWarning } = await sendAnalystMessage(selectedId, text, ticketId);
       setMessages((cur) => mergeMessages(cur, [message]));
+      setError(ticketWarning);
+      if (ticketId) void loadTickets(selectedId, true);
       void refreshQueue();
       return true;
     } catch (err) {
@@ -207,8 +212,29 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     }
   };
 
+  /** Returns what went wrong, for the form in the panel, or null. */
+  const resolve = async (ticketId: string, input: ResolveTicketRequest): Promise<string | null> => {
+    if (!selectedId) return null;
+    try {
+      const snap = await resolveTicket(selectedId, ticketId, input);
+      if (selectedRef.current === selectedId) {
+        setConversation(snap.conversation);
+        setMessages((cur) => mergeMessages(cur, snap.messages));
+      }
+      return null;
+    } catch (err) {
+      return messageOf(err, 'Could not resolve the ticket.');
+    } finally {
+      // The list shows the real state, also when somebody else had already resolved it.
+      await loadTickets(selectedId, true);
+    }
+  };
+
   // The open conversation uses the newest version we have (from the queue or from its own polling).
   const current = conversation && selectedId === conversation.id ? conversation : null;
+
+  const canResolve =
+    current !== null && allowedActions(current, viewer).reply && tickets.status === 'ok' && tickets.canResolve;
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -228,6 +254,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
           <ConversationPane
             conversation={current}
             messages={messages}
+            tickets={tickets.status === 'ok' ? tickets.tickets : null}
             viewer={viewer}
             now={now}
             busy={busy}
@@ -241,6 +268,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
             conversation={current}
             tickets={tickets}
             onRetry={() => void loadTickets(current.id)}
+            onResolve={canResolve ? resolve : undefined}
             className="hidden min-[1360px]:flex"
           />
           {panelOpen && (
@@ -253,6 +281,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
                   conversation={current}
                   tickets={tickets}
                   onRetry={() => void loadTickets(current.id)}
+                  onResolve={canResolve ? resolve : undefined}
                   onClose={() => setPanelOpen(false)}
                   className="flex"
                 />

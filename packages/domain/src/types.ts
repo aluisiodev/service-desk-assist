@@ -230,6 +230,12 @@ export const TransferTicketInputSchema = z.object({
 });
 export type TransferTicketInput = z.infer<typeof TransferTicketInputSchema>;
 
+export const ResolveTicketInputSchema = z.object({
+  /** How it was solved. It stays in the ticket history. */
+  note: z.string().trim().max(2000).optional(),
+});
+export type ResolveTicketInput = z.infer<typeof ResolveTicketInputSchema>;
+
 export const ChangeStatusInputSchema = z.object({
   status: TicketStatusSchema,
   note: z.string().trim().max(2000).optional(),

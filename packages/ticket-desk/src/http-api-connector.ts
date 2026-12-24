@@ -19,7 +19,7 @@ import { ServiceDeskError } from './errors';
 import { createJsonHttp, type JsonHttpOptions } from './http';
 
 /** Optional parts of the HTTP API, turned on in TICKET_API_FEATURES. */
-export const HTTP_API_FEATURES = ['idempotency', 'history', 'reopen', 'transfer', 'articles'] as const;
+export const HTTP_API_FEATURES = ['idempotency', 'history', 'reopen', 'transfer', 'resolve', 'articles'] as const;
 export type HttpApiFeature = (typeof HTTP_API_FEATURES)[number];
 
 export interface HttpApiOptions extends Omit<JsonHttpOptions, 'headers'> {
@@ -170,6 +170,9 @@ export function createHttpApi(options: HttpApiOptions): HttpApi {
       : {}),
     ...(has('transfer')
       ? { transferTicket: (call, id, to, key) => post(call, `/tickets/${enc(id)}/transfer`, to, key) }
+      : {}),
+    ...(has('resolve')
+      ? { resolveTicket: (call, id, note, key) => post(call, `/tickets/${enc(id)}/resolve`, { note }, key) }
       : {}),
     ...(has('history')
       ? {

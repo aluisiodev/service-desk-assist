@@ -257,7 +257,9 @@ So that a published version does not use up the free AI quota, there are two lim
 
 - **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (1 h for critical, 2 business hours for the rest), which turns red when it is late. Critical ones come first, then the shortest deadline.
 - Full **conversation**, with the **handoff summary** pinned at the top (reason, group, confidence, related ticket) and each agent reply with its decision record. Draft cards look the way the employee sees them, without their buttons.
-- **Actions:** **Take** (the agent pauses and the employee is told), **reply**, **Hand back to agent** and **Close**. Only whoever took it can reply; for the other analysts, the conversation shows as "With Rafael Lima", with no actions.
+- **Actions:** **Take** (the agent pauses and the employee is told), **reply**, **resolve a ticket**, **Hand back to agent** and **Close**. Only whoever took it can reply and resolve; for the other analysts, the conversation shows as "With Rafael Lima", with no actions.
+- **Replies in the ticket:** each reply is also saved to the ticket behind the handoff, in the analyst's name. "Also save to", below the reply, changes to another open ticket of that employee or to none; without a related ticket, the analyst chooses. If the ticket system fails, the employee gets the reply anyway and the analyst sees a warning.
+- **Resolve**, on each open ticket of the side panel: asks how it was solved, saves it to the ticket history and tells the employee in the chat. The button only shows up if the ticket system can do it (see [docs/connectors.md](docs/connectors.md)).
 - **Side panel** with the employee and their tickets in the service desk (open first, with the deadline), highlighting the ticket behind the handoff.
 - **Automatic updates:** the queue every 5 s, the open conversation every 3 s and the tickets every 30 s. The tab title shows how many conversations are waiting for the analyst's group.
 - Works on a phone: queue and conversation on separate screens, with the tickets panel on top.
@@ -317,15 +319,15 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Service desk rules | Unit tests with a fixed clock (`packages/domain/test`) |
 | Ticket core and connectors | One set of tests that every connector must pass, plus lost answers, simultaneous confirmations and a system that ignores the filters |
 | Service desk | Tests of the real API with a temporary database: privacy, duplicates, idempotency, reopening, outages |
-| Conversations and console | States, message limit, handoff, take/reply/hand back/close, concurrency between analysts, queue (labels, filters, order) |
+| Conversations and console | States, message limit, handoff, take/reply/hand back/close, reply saved to the ticket (also with the system down), resolving a ticket, concurrency between analysts, queue (labels, filters, order) |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
 | AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
 | Evals | `npm run evals`: 10 scored cases, against every AI configured in `.env` |
-| Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
+| Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
-In numbers: **369 unit and integration tests** (`npm test`) and **14 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
+In numbers: **381 unit and integration tests** (`npm test`) and **15 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
@@ -339,6 +341,7 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 - **Holidays are a list in `.env`** (`HOLIDAYS`), which someone has to update every year.
 - **The password is not checked.** This is a demo sign-in, not ready for real people. The login only checks whether the email exists in the directory.
 - **Per-minute limit in memory.** Enough for one process; with several instances, it would go to Redis. The daily quota is already in the database.
+- **The chat is not a mirror of the ticket.** The analyst's replies go to the ticket; what the employee writes to the analyst stays in the conversation, and what is written directly in the ticket system does not appear in the chat.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.
 - **Evals with criteria for behavior, not text.** They do not measure the tone or clarity of the message; that would take human evaluation or an LLM judge.
 

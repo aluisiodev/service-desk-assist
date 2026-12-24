@@ -87,6 +87,42 @@ test('an overdue ticket goes to N2 with the reason and the related ticket', asyn
   await expect(rafael.getByText('Closed by Rafael Lima').first()).toBeVisible();
 });
 
+test('the analyst replies in the ticket, resolves it and the employee sees it', async ({ browser }) => {
+  const diego = await personFor(browser, DIEGO);
+  await freshChat(diego);
+  await send(diego, 'I want to talk to an analyst');
+  await expect(diego.getByText(/Transferred to N\d support/)).toBeVisible();
+
+  const juliana = await personFor(browser, JULIANA);
+  await filter(juliana, 'All').click();
+  await conversationRow(juliana, 'Diego Ramos').click();
+  const panel = juliana.getByRole('complementary', { name: 'Employee and tickets' });
+  const ticket = panel.getByRole('listitem').filter({ has: juliana.getByRole('button', { name: /^Resolve / }) });
+  await expect(panel.getByText('Checking the service desk…')).toHaveCount(0);
+  await expect(ticket).toHaveCount(0);
+
+  // Only after taking the conversation can the analyst save to a ticket and resolve it.
+  await juliana.getByRole('button', { name: 'Take', exact: true }).click();
+  const resolve = ticket.first().getByRole('button');
+  const id = (await resolve.getAttribute('aria-label'))!.replace('Resolve ', '');
+  const saveTo = juliana.getByLabel('Also save to');
+  await expect(saveTo).toHaveValue('');
+  await saveTo.selectOption(id);
+  await juliana.getByLabel('Reply to Diego Ramos').fill('I am changing the cable now.');
+  await juliana.getByRole('button', { name: 'Send' }).click();
+  await expect(diego.getByText('I am changing the cable now.')).toBeVisible();
+
+  await resolve.click();
+  await panel.getByLabel(/How was it solved/).fill('New network cable.');
+  await panel.getByRole('button', { name: 'Mark as resolved' }).click();
+  await expect(panel.getByRole('listitem').filter({ hasText: id }).getByText('Resolved')).toBeVisible();
+  await expect(saveTo).toHaveValue('');
+  await expect(diego.getByText(`Juliana Costa marked ${id} as resolved`)).toBeVisible();
+  await expect(diego.getByText(/How it was solved: New network cable\./)).toBeVisible();
+  await juliana.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(juliana.getByText('Closed by Juliana Costa').first()).toBeVisible();
+});
+
 test('with an analyst there is no per-minute limit and the counter does not run', async ({ browser }) => {
   // The app in these tests uses the limit of 10 messages per minute with the assistant.
   const diego = await personFor(browser, DIEGO);

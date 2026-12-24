@@ -1,14 +1,15 @@
-import { z } from 'zod';
-import { ChatMessageSchema, type ChatMessage } from './chat';
 import { call } from './chat-api';
 import {
+  AnalystReplySchema,
   ConsoleSnapshotSchema,
   EmployeeTicketsSchema,
   QueueSchema,
+  type AnalystReply,
   type ConsoleAction,
   type ConsoleSnapshot,
   type EmployeeTickets,
   type Queue,
+  type ResolveTicketRequest,
 } from './console';
 
 /** Browser calls to the /api/console routes, with response validation. */
@@ -26,10 +27,15 @@ export const fetchEmployeeTickets = (id: string): Promise<EmployeeTickets> =>
 export const runConsoleAction = (id: string, action: ConsoleAction): Promise<ConsoleSnapshot> =>
   call(ConsoleSnapshotSchema, `${base(id)}/actions/${action}`, { method: 'POST' });
 
-export async function sendAnalystMessage(id: string, text: string): Promise<ChatMessage> {
-  const { message } = await call(z.object({ message: ChatMessageSchema }), `${base(id)}/messages`, {
+export const resolveTicket = (id: string, ticketId: string, input: ResolveTicketRequest): Promise<ConsoleSnapshot> =>
+  call(ConsoleSnapshotSchema, `${base(id)}/tickets/${encodeURIComponent(ticketId)}/resolve`, {
     method: 'POST',
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(input),
   });
-  return message;
-}
+
+/** With `ticketId`, the reply is also saved to that ticket. */
+export const sendAnalystMessage = (id: string, text: string, ticketId: string | null): Promise<AnalystReply> =>
+  call(AnalystReplySchema, `${base(id)}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ text, ...(ticketId ? { ticketId } : {}) }),
+  });

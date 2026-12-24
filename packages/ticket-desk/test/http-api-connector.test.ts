@@ -58,6 +58,20 @@ describe('lost answers never open a second ticket', () => {
     expect(api.events.get(id)).toHaveLength(1);
   });
 
+  it('a ticket resolved without an answer is not resolved twice, not even after it is reopened', async () => {
+    const { api, desk, maria } = setup(['history', 'reopen', 'resolve']);
+    const { id } = await maria.createTicket(TICKET, 'draft-1');
+    const ivo = desk.forActor('9');
+    api.loseNextAnswer();
+    await expect(ivo.resolveTicket(id, { note: 'New toner.' }, 'k')).rejects.toMatchObject({ kind: 'unavailable' });
+    expect((await ivo.resolveTicket(id, { note: 'New toner.' }, 'k')).status).toBe('resolved');
+    expect(api.events.get(id)).toHaveLength(1);
+
+    await maria.reopenTicket(id, { reason: 'Blank pages again.' }, 'k-reopen');
+    expect((await ivo.resolveTicket(id, { note: 'New toner.' }, 'k')).status).toBe('awaiting_analyst');
+    expect((await ivo.resolveTicket(id, { note: 'New drum.' }, 'k-2')).status).toBe('resolved');
+  });
+
   it('two confirmations at the same time create one ticket', async () => {
     const { api, maria } = setup();
     const results = await Promise.allSettled([

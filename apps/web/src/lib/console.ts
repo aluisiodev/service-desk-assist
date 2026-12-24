@@ -3,11 +3,12 @@ import {
   ConversationStatusSchema,
   HANDOFF_REASON_LABELS,
   HandoffReasonSchema,
+  isOpenStatus,
   SupportGroupSchema,
   type SupportGroup,
 } from '@sda/domain';
 import { z } from 'zod';
-import { ChatMessageSchema, TicketSummarySchema } from './chat';
+import { ChatMessageSchema, TicketSummarySchema, type TicketSummary } from './chat';
 
 /**
  * Contract of the analyst console, shared between server and
@@ -63,7 +64,11 @@ export const ConsoleSnapshotSchema = z.object({
 });
 export type ConsoleSnapshot = z.infer<typeof ConsoleSnapshotSchema>;
 
-export const EmployeeTicketsSchema = z.object({ tickets: z.array(TicketSummarySchema) });
+export const EmployeeTicketsSchema = z.object({
+  tickets: z.array(TicketSummarySchema),
+  /** Does the ticket system let the console resolve tickets? */
+  canResolve: z.boolean(),
+});
 export type EmployeeTickets = z.infer<typeof EmployeeTicketsSchema>;
 
 export const CONSOLE_ACTIONS = ['assume', 'return', 'close'] as const;
@@ -71,7 +76,48 @@ export type ConsoleAction = (typeof CONSOLE_ACTIONS)[number];
 
 export const AnalystMessageInputSchema = z.object({
   text: z.string().trim().min(1, 'Write a message.').max(2000, 'Message too long (max. 2000 characters).'),
+  /** Open ticket of the employee where the reply is saved too. Without it, only the conversation has it. */
+  ticketId: z.string().min(1).max(64).optional(),
 });
+
+export const AnalystReplySchema = z.object({
+  message: ChatMessageSchema,
+  /** The employee always gets the reply; this says why it may not be in the ticket. */
+  ticketWarning: z.string().nullable(),
+});
+export type AnalystReply = z.infer<typeof AnalystReplySchema>;
+
+export const ResolveTicketRequestSchema = z.object({
+  /** How it was solved: goes to the ticket history and to the employee. */
+  note: z.string().trim().max(1000, 'Note too long (max. 1000 characters).').optional(),
+  /** Same value when the same request is sent again, so the ticket is resolved only once. */
+  requestId: z.string().min(1).max(64),
+});
+export type ResolveTicketRequest = z.infer<typeof ResolveTicketRequestSchema>;
+
+/** Tickets where a reply can be saved: the open ones or, while the list is not here, the ones we know of. */
+export function replyTicketOptions(
+  item: QueueItem,
+  tickets: readonly TicketSummary[] | null,
+  chosen: string | null | undefined,
+): readonly { readonly id: string; readonly title: string | null }[] {
+  if (tickets) return tickets.filter((t) => isOpenStatus(t.status)).map(({ id, title }) => ({ id, title }));
+  const known = [item.handoff?.ticketId, chosen].filter((id) => typeof id === 'string');
+  return [...new Set(known)].map((id) => ({ id, title: null }));
+}
+
+/**
+ * Where the next reply is saved: what the analyst chose (null = only in the conversation) or, if they
+ * did not choose, the ticket behind the handoff. A ticket that is no longer open does not count.
+ */
+export function replyTicket(
+  item: QueueItem,
+  options: readonly { readonly id: string }[],
+  chosen: string | null | undefined,
+): string | null {
+  const wanted = chosen === undefined ? item.handoff?.ticketId : chosen;
+  return options.find((o) => o.id === wanted)?.id ?? null;
+}
 
 /** Who is looking at the queue (the "For you" and "Mine" filters depend on it). */
 export interface Viewer {

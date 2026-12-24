@@ -6,6 +6,7 @@ import {
   isOpenStatus,
   rankSimilarTickets,
   ReopenTicketInputSchema,
+  ResolveTicketInputSchema,
   TICKET_LIST_LIMIT,
   toTicketView,
   TransferTicketInputSchema,
@@ -16,6 +17,7 @@ import {
   type CreateTicketInput,
   type Employee,
   type ReopenTicketInput,
+  type ResolveTicketInput,
   type SimilarTicket,
   type SupportPolicy,
   type Ticket,
@@ -57,11 +59,15 @@ export interface ActorTicketDesk {
   addComment(id: string, input: AddCommentInput, key: string): Promise<TicketView>;
   reopenTicket(id: string, input: ReopenTicketInput, key: string): Promise<TicketView>;
   transferTicket(id: string, input: TransferTicketInput, key: string): Promise<TicketView>;
+  /** Analysts only, and never through the assistant. */
+  resolveTicket(id: string, input: ResolveTicketInput, key: string): Promise<TicketView>;
 }
 
 export interface TicketDesk {
   readonly name: string;
   readonly numbers: TicketNumbers;
+  /** Can the system mark a ticket as resolved? */
+  readonly canResolve: boolean;
   forActor(actorId: string, options?: ActorOptions): ActorTicketDesk;
   findEmployeeByEmail(email: string): Promise<Employee | null>;
   searchArticles(query: string, limit?: number): Promise<ArticleHit[]>;
@@ -308,12 +314,36 @@ export function createTicketDesk(deps: TicketDeskDeps): TicketDesk {
           connector.repeatsSafely ? transfer(call, (await loadVisible(id)).id, to, key) : run(),
         );
       },
+
+      async resolveTicket(id, input, key) {
+        const { note } = ResolveTicketInputSchema.parse(input);
+        if (!(await seesEveryone())) {
+          throw new ServiceDeskError('forbidden', 'Only analysts can resolve a ticket.', { code: 'forbidden' });
+        }
+        const resolve = connector.resolveTicket?.bind(connector);
+        if (!resolve) {
+          throw conflict('resolve_not_supported', 'This ticket system does not let the console resolve tickets.');
+        }
+        const run = async () => {
+          const ticket = await loadVisible(id);
+          if (!isOpenStatus(ticket.status)) {
+            throw conflict('ticket_closed', `Ticket ${ticket.id} is already ${ticket.status}.`);
+          }
+          return resolve(call, ticket.id, note || undefined, key);
+        };
+        return once(key, run, async () => {
+          const ticket = await loadVisible(id);
+          if (connector.repeatsSafely) return resolve(call, ticket.id, note || undefined, key);
+          return isOpenStatus(ticket.status) ? run() : ticket;
+        });
+      },
     };
   }
 
   return {
     name: connector.name,
     numbers,
+    canResolve: connector.resolveTicket !== undefined,
     forActor,
     findEmployeeByEmail: (email) => people.findByEmail(email),
     searchArticles: async (query, limit = 3) => (await deps.helpCenter?.search(query, limit)) ?? [],
