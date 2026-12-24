@@ -5,9 +5,10 @@ The assistant works with any ticket or service desk system through a **connector
 | `TICKET_SYSTEM` | What it connects to |
 | --- | --- |
 | `builtin` (default) | The sample service desk that comes with the project (`services/service-desk`) |
+| `glpi` | [GLPI](glpi.md) 10 or later |
 | `http` | Your company's own system, through the small HTTP API below |
 
-There are two ways to connect something else: put the HTTP API in front of it (any language, no change in this
+There are two ways to connect another system: put the HTTP API in front of it (any language, no change in this
 project) or [write a connector](#writing-a-connector) in TypeScript.
 
 > **Turn on the [real sign-in](sign-in.md) before connecting real data.** The default one is a demo that accepts any
@@ -107,4 +108,4 @@ import { describeConnector } from '@sda/ticket-desk/contract-tests';
 describeConnector('My system', () => ({ connector, people, employee, colleague, analyst }));
 ```
 
-`packages/ticket-desk/src/http-api-connector.ts` is a complete example.
+`packages/ticket-desk/src/http-api-connector.ts` is a complete example, and `glpi-connector.ts`, in the same folder, is one for a system with its own vocabulary.
