@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { llmSettingsFrom, type LlmProvider } from '../src/server/agent/llm/providers';
 import { openAppDatabase } from '../src/server/db/open';
 import { checkAi, checkSignIn, checkTickets, type Finding } from '../src/server/doctor/checks';
+import { CompanySchema } from '../src/server/company';
 import { configProblems, EnvSchema, oidcSettingsFrom } from '../src/server/env';
 import { ticketSystemFrom } from '../src/server/tickets/ticket-system';
 
@@ -55,7 +56,7 @@ async function main(): Promise<void> {
   const oidc = oidcSettingsFrom(e, env);
   const [ai, tickets, signIn] = await Promise.all([
     Promise.all(providers.map((p) => checkAi(p, llmSettingsFrom(env), keys))),
-    checkTickets(ticketSystemFrom(e), process.argv[2]),
+    checkTickets(ticketSystemFrom(e, CompanySchema.parse(env).policy.timeZone), process.argv[2]),
     oidc ? checkSignIn(oidc) : [],
   ]);
   for (const finding of [...ai, ...tickets, ...signIn]) show(finding);

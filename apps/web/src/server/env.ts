@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
-import { HTTP_API_FEATURES, NUMBER_PREFIX_PATTERN } from '@sda/ticket-desk';
+import { CATEGORIES, SUPPORT_GROUPS } from '@sda/domain';
+import { GLPI_ANALYST_PROFILES, HTTP_API_FEATURES, NUMBER_PREFIX_PATTERN } from '@sda/ticket-desk';
 import { GOOGLE_ISSUER, type OidcSettings } from './auth/oidc';
 import { LLM_PROVIDERS } from './agent/llm/providers';
 import { CompanySchema } from './company';
@@ -21,6 +22,21 @@ const list = <T extends z.ZodType<unknown, string>>(item: T) =>
         .filter(Boolean),
     )
     .pipe(z.array(item));
+
+/** "hardware=5, other=6" → { hardware: 5, other: 6 }: ids of GLPI for names of the assistant. */
+const idsOf = <K extends string>(names: readonly K[]) =>
+  list(
+    z
+      .string()
+      .regex(
+        new RegExp(`^(${names.join('|')}) ?= ?[1-9]\\d{0,9}$`),
+        `use name=id, such as ${names[0]}=5, with the names ${names.join(', ')}`,
+      ),
+  ).transform((pairs) => {
+    const ids: Partial<Record<K, number>> = {};
+    for (const [name, id] of pairs.map((p) => p.split('='))) ids[name!.trim() as K] = Number(id);
+    return ids;
+  });
 
 /** Without https, whoever is on the network could read the session. */
 const secureOrLocal = (url: string) => /^https:|^http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/i.test(url);
@@ -63,6 +79,23 @@ export const EnvSchema = z
         .pipe(z.array(z.string()).min(1, 'give at least one prefix'))
         .default(['#']),
     ),
+    // TICKET_SYSTEM=glpi (docs/glpi.md).
+    GLPI_URL: opt(
+      z.url({ protocol: /^https?$/, message: 'must be an address such as https://glpi.example.com' }).optional(),
+    ),
+    GLPI_USER_TOKEN: opt(z.string().trim().optional()),
+    GLPI_APP_TOKEN: opt(z.string().trim().optional()),
+    GLPI_ANALYST_PROFILES: opt(list(z.string()).default([...GLPI_ANALYST_PROFILES])),
+    GLPI_CATEGORIES: opt(idsOf(CATEGORIES).default({})),
+    GLPI_GROUPS: opt(
+      idsOf(SUPPORT_GROUPS)
+        .transform(({ N1, N2 }, ctx) => {
+          if (N1 && N2) return { N1, N2 };
+          ctx.addIssue({ code: 'custom', message: 'give both groups, such as N1=3,N2=4' });
+          return z.NEVER;
+        })
+        .optional(),
+    ),
     // Days until a finished conversation is deleted (docs/privacy.md). 0 keeps everything.
     RETENTION_DAYS: opt(
       z.coerce
@@ -104,6 +137,11 @@ export const EnvSchema = z
   .superRefine((e, ctx) => {
     if (e.TICKET_SYSTEM === 'http' && !e.TICKET_API_URL) {
       ctx.addIssue({ code: 'custom', path: ['TICKET_API_URL'], message: 'required when TICKET_SYSTEM is "http"' });
+    }
+    for (const name of ['GLPI_URL', 'GLPI_USER_TOKEN'] as const) {
+      if (e.TICKET_SYSTEM === 'glpi' && !e[name]) {
+        ctx.addIssue({ code: 'custom', path: [name], message: 'required when TICKET_SYSTEM is "glpi"' });
+      }
     }
     if (e.SIGN_IN === 'oidc') {
       for (const name of ['OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET'] as const) {

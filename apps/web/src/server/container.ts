@@ -55,7 +55,7 @@ async function build(): Promise<Container> {
   const e = env();
   const db = await openAppDatabase(e.APP_DATABASE_URL, e.APP_DATABASE_AUTH_TOKEN);
   const serviceDesk = createTicketDesk({
-    ...ticketSystemFrom(e),
+    ...ticketSystemFrom(e, company().policy.timeZone),
     operations: new OperationLogRepository(db),
     policy: company().policy,
   });

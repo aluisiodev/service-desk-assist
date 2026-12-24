@@ -58,10 +58,12 @@ function offsetMs(utcMs: number, timeZone: string): number {
 
 // We work on a "local clock" represented in ms and read with UTC getters.
 const toLocalMs = (d: Date, cal: BusinessCalendar): number => d.getTime() + offsetMs(d.getTime(), cal.timeZone);
-function fromLocalMs(ms: number, cal: BusinessCalendar): Date {
+const fromLocalMs = (ms: number, cal: BusinessCalendar): Date => zonedTimeToUtc(ms, cal.timeZone);
+/** The instant when the clocks of this time zone show this local time (in ms, as if it were UTC). */
+export function zonedTimeToUtc(localMs: number, timeZone: string): Date {
   // The offset depends on the instant we are looking for: the second pass fixes the days when the clock changes.
-  const guess = ms - offsetMs(ms, cal.timeZone);
-  return new Date(ms - offsetMs(guess, cal.timeZone));
+  const guess = localMs - offsetMs(localMs, timeZone);
+  return new Date(localMs - offsetMs(guess, timeZone));
 }
 const startOfDay = (localMs: number): number => Math.floor(localMs / DAY_MS) * DAY_MS;
 const isWorkday = (localMs: number, cal: BusinessCalendar): boolean =>

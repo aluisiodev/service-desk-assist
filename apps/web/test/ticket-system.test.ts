@@ -57,13 +57,13 @@ describe('TICKET_SYSTEM', () => {
   it('uses the built-in service desk by default', () => {
     const e = EnvSchema.parse({});
     expect(e).toMatchObject({ TICKET_SYSTEM: 'builtin', TICKET_API_FEATURES: [], TICKET_NUMBER_PREFIXES: ['#'] });
-    expect(ticketSystemFrom(e).connector.name).toBe('built-in service desk');
+    expect(ticketSystemFrom(e, 'America/Sao_Paulo').connector.name).toBe('built-in service desk');
   });
 
   it('http: reads the lists and requires the address', () => {
     const http = { TICKET_SYSTEM: 'http', TICKET_API_URL: 'https://tickets.example.com/api' };
     const e = EnvSchema.parse({ ...http, TICKET_API_FEATURES: 'history, reopen', TICKET_NUMBER_PREFIXES: 'SD-' });
-    const { connector, helpCenter } = ticketSystemFrom(e);
+    const { connector, helpCenter } = ticketSystemFrom(e, 'America/Sao_Paulo');
     expect(connector).toMatchObject({ name: 'HTTP API', numberPrefixes: ['SD-'], repeatsSafely: false });
     expect(connector.reopenTicket).toBeDefined();
     expect(connector.transferTicket).toBeUndefined();
@@ -77,6 +77,29 @@ describe('TICKET_SYSTEM', () => {
     expect(problems(production)).toEqual(['ALLOW_DEMO_SIGN_IN']);
     expect(problems({ ...production, ALLOW_DEMO_SIGN_IN: 'true' })).toBeUndefined();
     expect(problems({ TICKET_SYSTEM: 'jira' })).toEqual(['TICKET_SYSTEM']);
+  });
+
+  it('glpi: reads the ids and requires the address and the token', () => {
+    const glpi = { TICKET_SYSTEM: 'glpi', GLPI_URL: 'https://glpi.example.com', GLPI_USER_TOKEN: 'abc' };
+    const minimum = EnvSchema.parse(glpi);
+    expect(minimum).toMatchObject({
+      GLPI_CATEGORIES: {},
+      GLPI_ANALYST_PROFILES: expect.arrayContaining(['Technician']),
+    });
+    const { connector } = ticketSystemFrom(minimum, 'America/Sao_Paulo');
+    expect(connector).toMatchObject({ name: 'GLPI', numberPrefixes: ['#'], repeatsSafely: false });
+    expect(connector.resolveTicket).toBeDefined();
+    expect(connector.transferTicket).toBeUndefined();
+
+    const e = EnvSchema.parse({ ...glpi, GLPI_CATEGORIES: 'hardware=5, network_vpn = 7', GLPI_GROUPS: 'N1=3,N2=4' });
+    expect(e).toMatchObject({ GLPI_CATEGORIES: { hardware: 5, network_vpn: 7 }, GLPI_GROUPS: { N1: 3, N2: 4 } });
+    expect(ticketSystemFrom(e, 'America/Sao_Paulo').connector.transferTicket).toBeDefined();
+
+    const problems = (env: object) => EnvSchema.safeParse(env).error?.issues.map((i) => i.path[0]);
+    expect(problems({ TICKET_SYSTEM: 'glpi' })).toEqual(['GLPI_URL', 'GLPI_USER_TOKEN']);
+    expect(problems({ ...glpi, GLPI_CATEGORIES: 'printers=5' })).toEqual(['GLPI_CATEGORIES']);
+    expect(problems({ ...glpi, GLPI_GROUPS: 'N1=3' })).toEqual(['GLPI_GROUPS']);
+    expect(problems({ ...glpi, NODE_ENV: 'production' })).toEqual(['ALLOW_DEMO_SIGN_IN']);
   });
 });
 

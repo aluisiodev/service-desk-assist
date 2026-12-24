@@ -7,6 +7,7 @@ export {
   type TicketDeskDeps,
 } from './desk';
 export { ServiceDeskError, type ServiceDeskErrorKind } from './errors';
+export { createGlpi, GLPI_ANALYST_PROFILES, type GlpiOptions, type GlpiSystem } from './glpi-connector';
 export { createJsonHttp, type JsonHttpOptions, type OnRetry, type RetryInfo, type SendJson } from './http';
 export {
   createHttpApi,

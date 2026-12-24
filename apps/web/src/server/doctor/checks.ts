@@ -179,13 +179,32 @@ export async function checkSignIn(settings: OidcSettings, doFetch: typeof fetch 
 
 // ─── Ticket system ───────────────────────────────────────────────────────────
 
-function explain(err: unknown, builtin: boolean): Finding {
+function explain(err: unknown, system: string): Finding {
   const e = err instanceof ServiceDeskError ? err : null;
   const text = `Ticket system: ${err instanceof Error ? err.message : String(err)}`;
-  if (builtin) {
+  if (system === 'built-in service desk') {
     return e?.kind === 'unauthorized'
       ? problem(text, 'Restart the app: it and the service desk must use the same SERVICE_DESK_API_KEY.')
       : problem(text, 'The sample service desk is not running. Start it with npm run dev and try again.');
+  }
+  if (system === 'GLPI') {
+    switch (e?.kind) {
+      case 'unauthorized':
+      case 'validation':
+        return problem(
+          text,
+          'Check GLPI_USER_TOKEN and GLPI_APP_TOKEN, and in GLPI, Setup > General > API: turned on, with a client that accepts the address of this app. Steps in docs/glpi.md.',
+        );
+      case 'forbidden':
+        return problem(text, 'Change the profile of the account in GLPI. See docs/glpi.md.');
+      case 'not_found':
+        return problem(text, 'Check GLPI_URL, GLPI_CATEGORIES and GLPI_GROUPS.');
+      default:
+        return problem(
+          text,
+          'Check GLPI_URL: the address people open in the browser. Inside Docker, this computer is host.docker.internal, not localhost.',
+        );
+    }
   }
   switch (e?.kind) {
     case 'unauthorized':
@@ -205,7 +224,6 @@ function explain(err: unknown, builtin: boolean): Finding {
 
 /** Only reads: it never opens or changes a ticket. */
 export async function checkTickets(system: TicketSystem, email?: string): Promise<Finding[]> {
-  const builtin = system.connector.name === 'built-in service desk';
   const desk = createTicketDesk({ ...system, operations: createMemoryOperationLog() });
   const findings: Finding[] = [];
   try {
@@ -230,7 +248,7 @@ export async function checkTickets(system: TicketSystem, email?: string): Promis
       findings.push(ok(`${person.name} (${person.role}) can sign in and has ${own.length} ticket(s).`));
     }
   } catch (err) {
-    findings.push(explain(err, builtin));
+    findings.push(explain(err, system.connector.name));
   }
   return findings;
 }
