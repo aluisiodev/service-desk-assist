@@ -81,9 +81,10 @@ export function ConversationPane({
   const openTickets = replyTicketOptions(c, tickets, undefined);
   const nothingSaved = leftNothingInTicket(messages, savedReplies, viewer.name, openTickets.length);
 
+  // The reply box takes some of the space when the analyst takes the conversation and when the tickets arrive.
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [c.id, messages.length]);
+  }, [c.id, messages.length, c.status, openTickets.length]);
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={`Conversation with ${c.employee.name}`}>

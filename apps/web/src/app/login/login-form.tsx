@@ -34,12 +34,7 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
           />
         </Field>
 
-        <Field
-          label="Password"
-          htmlFor={ids.password}
-          error={state.fieldErrors?.password}
-          extra={<span className="text-[13.5px] font-medium text-primary-text">Forgot my password</span>}
-        >
+        <Field label="Password" htmlFor={ids.password} error={state.fieldErrors?.password}>
           <LockKeyhole className="size-4 shrink-0 text-ink-3 group-focus-within:text-primary-text" aria-hidden="true" />
           <input
             id={ids.password}
@@ -103,8 +98,8 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
 
       <p className="border-t border-rule pt-4 text-[12.5px] leading-normal text-ink-3">
         {sampleData
-          ? 'Demo environment: use an email from the sample data (e.g. ana.souza@example.com) and any password.'
-          : 'Test environment: the password is not checked. Do not use it with real data.'}
+          ? 'Use an email from the sample data (e.g. ana.souza@example.com) and any password.'
+          : 'Anyone who knows an email can enter. Do not use this sign-in with real data.'}
       </p>
     </form>
   );
@@ -114,23 +109,18 @@ function Field({
   label,
   htmlFor,
   error,
-  extra,
   children,
 }: {
   label: string;
   htmlFor: string;
   error?: string | undefined;
-  extra?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <label htmlFor={htmlFor} className="text-[13.5px] font-medium text-ink">
-          {label}
-        </label>
-        {extra}
-      </div>
+      <label htmlFor={htmlFor} className="text-[13.5px] font-medium text-ink">
+        {label}
+      </label>
       <div
         className={`group flex h-11 items-center gap-2.5 rounded-lg border bg-paper pl-3.5 pr-2 shadow-field transition-colors focus-within:border-[1.5px] focus-within:border-cta ${
           error ? 'border-danger' : 'border-ink/12'

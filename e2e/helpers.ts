@@ -1,6 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 
 export const ANA = 'ana.souza@example.com';
+export const BRUNO = 'bruno.tavares@example.com';
 export const DIEGO = 'diego.ramos@example.com';
 export const RAFAEL = 'rafael.lima@example.com'; // N2 analyst
 export const JULIANA = 'juliana.costa@example.com'; // N1 analyst

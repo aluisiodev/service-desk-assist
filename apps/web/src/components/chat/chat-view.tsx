@@ -49,10 +49,10 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
   const closed = conversation.status === 'closed';
   const canWrite = !sending && !closed;
 
-  // Scrolls to the bottom when messages arrive.
+  // Scrolls to the bottom when messages arrive, or when a notice takes some of their space.
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
-  }, [messages.length, pendingText, liveSteps.length]);
+  }, [messages.length, pendingText, liveSteps.length, conversation.status]);
 
   // Fetches new messages (analyst replies, state changes).
   useEffect(() => {

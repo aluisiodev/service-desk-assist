@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fix: on a phone, the message field left the screen as soon as the conversation was longer than it, and the employee could not write anymore.
+- Fix: the demo sign-in asked for the network password, although it does not check any. It now says not to type a real one. "Forgot my password" and "Privacy and data use" did nothing: the first is gone and the second is a link when `PRIVACY_URL` is set.
+- Fix: a ticket number made up by the AI was only noticed in the INC and REQ formats. It now works with the numbers of the connected system, such as #1234 in GLPI.
+- Fix: with numeric tickets, "it is a different problem" could skip the check for duplicates because the number of the similar ticket was part of another number in the conversation.
+- Tickets with only digits show as #1234, and "ticket 1234" is understood.
+- `npm run usage` shows how much the assistant is used, how fast it answers and the tokens it spends.
+- Node.js 22.13 is now the oldest version (20 no longer gets fixes, and one of the packages already required 22.13). Packages with known security problems were updated.
+- `CONTRIBUTING.md`: how to set up, where things are and where to start.
 - `RETENTION_DAYS` deletes finished conversations after some days, with everything about them. `.env.example` comes with 180; without the variable nothing is deleted, as before. Sessions that ended are now always deleted.
 - `npm run people-data` exports or deletes what the app keeps about one person.
 - The chat says who reads what the employee writes, with the names of the AI services, and `PRIVACY_URL` links to the page of your company.
