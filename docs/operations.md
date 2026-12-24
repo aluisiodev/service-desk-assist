@@ -1,5 +1,6 @@
 # Running it day to day
 
+- [Deploying](#deploying)
 - [Is it working?](#is-it-working)
 - [Logs](#logs)
 - [Use and cost](#use-and-cost)
@@ -7,6 +8,10 @@
 - [Starting over](#starting-over)
 - [Updating](#updating)
 - [Changing the database](#changing-the-database)
+
+## Deploying
+
+`render.yaml` describes the deployment on Render (one web service runs both processes), and both databases live on Turso (libSQL).
 
 ## Is it working?
 

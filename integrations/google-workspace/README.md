@@ -18,6 +18,12 @@ Every day, between 8 and 9 ──▶ runDailyRobot (Apps Script)
                                  4. one row in the "Robot log" sheet
 ```
 
+![Demo: the Google Forms response lands in the spreadsheet, becomes a critical ticket with a number and a deadline, and triggers a confirmation email](../../docs/demo-google-forms.gif)
+
+Recorded on the deployed app, with sample data and shortened waits. The email address is hidden, and Google's own buttons and labels, which follow the account's language, were translated or left out.
+
+**Measured with the ticket system failing on purpose** (5% chance of a 4 s outage per request): 100 out of 100 tickets were opened, half of them in up to 0.19 s and 95% in up to 4.26 s, because the integration waits for the outage to end and tries again. Sending all 100 again with the same keys created no duplicate. These are local numbers, with no internet latency: [method and full result](../../docs/benchmarks/workspace-2026-12-22.md).
+
 ## Files
 
 | File | What it does |
@@ -44,7 +50,7 @@ Every day, between 8 and 9 ──▶ runDailyRobot (Apps Script)
 
 ## Setup
 
-Before you start, the app must be deployed with this version, with the databases recreated (see "Deploying" in the root README) and with the `WORKSPACE_INTEGRATION_KEY` variable set. To generate the key:
+Before you start, the app must be deployed with this version, with the databases recreated (see [Deploying](../../docs/operations.md#deploying)) and with the `WORKSPACE_INTEGRATION_KEY` variable set. To generate the key:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"

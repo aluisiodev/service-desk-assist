@@ -14,7 +14,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:3000 with one of the [sample people](README.md#running-it-for-development). Without an AI key, basic mode answers. To work on the agent, add a free key to `.env`.
+Open http://localhost:3000 with one of the [sample people](README.md#try-it). Without an AI key, basic mode answers. To work on the agent, add a free key to `.env`. The other commands are in [Settings and commands](docs/install.md#commands).
 
 ## Before a pull request
 
@@ -29,7 +29,7 @@ GitHub runs the same checks, without any key. A fix comes with a test that fails
 
 ## Where things are
 
-The [architecture](README.md#architecture) has the map. The most common changes:
+The [architecture](docs/architecture.md) has the map. The most common changes:
 
 | To change | Look at | And |
 | --- | --- | --- |

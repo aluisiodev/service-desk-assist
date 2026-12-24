@@ -5,7 +5,7 @@
  *
  * For 5–10 articles and a few tickets per person, term overlap works well and costs
  * nothing. The agent still confirms with the employee before updating a ticket.
- * Embeddings are a possible next step (see README).
+ * Embeddings are a possible next step (see docs/architecture.md).
  */
 
 // prettier-ignore

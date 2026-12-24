@@ -1,5 +1,5 @@
 # One image with the app (port 3000) and the sample service desk (internal, port 4010).
-# See "Installing with Docker" in the README.
+# See "With Docker" in docs/install.md.
 FROM node:22-slim
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
