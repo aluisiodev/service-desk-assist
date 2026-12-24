@@ -1,8 +1,9 @@
 import { createHttpApi } from '@sda/ticket-desk';
 import { describe, expect, it } from 'vitest';
 import { createFakeTicketApi } from '../../../packages/ticket-desk/test/fake-ticket-api';
+import { CLIENT, startFakeProvider } from './fake-oidc';
 import { llmSettingsFrom } from '@/server/agent/llm/providers';
-import { checkAi, checkTickets } from '@/server/doctor/checks';
+import { checkAi, checkSignIn, checkTickets } from '@/server/doctor/checks';
 
 const settings = llmSettingsFrom({
   LLM_CUSTOM_BASE_URL: 'http://localhost:11434/v1',
@@ -49,6 +50,27 @@ describe('doctor: AI', () => {
     expect(await checkAi('groq', settings, { google: undefined, groq: undefined })).toMatchObject({
       status: 'warning',
     });
+  });
+});
+
+describe('doctor: sign-in', () => {
+  it('finds the provider and checks the client, without showing the secret', async () => {
+    const provider = await startFakeProvider();
+    const settings = {
+      issuer: provider.issuer,
+      clientId: CLIENT.id,
+      clientSecret: CLIENT.secret,
+      origin: 'https://it.acme.example',
+      trustEmail: false,
+    };
+    const good = await checkSignIn(settings);
+    expect(good).toMatchObject([{ status: 'ok' }]);
+    expect(good[0]?.text).toContain('https://it.acme.example/api/auth/callback');
+    const wrong = await checkSignIn({ ...settings, clientSecret: 'wrong-secret' });
+    expect(wrong).toMatchObject([{ status: 'problem', fix: expect.stringContaining('OIDC_CLIENT_SECRET') }]);
+    expect(JSON.stringify([good, wrong])).not.toMatch(/wrong-secret|test-secret/);
+    await provider.close();
+    expect(await checkSignIn(settings)).toMatchObject([{ status: 'problem', fix: 'Check OIDC_ISSUER.' }]);
   });
 });
 

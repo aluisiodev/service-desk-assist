@@ -16,11 +16,22 @@ export interface SessionUser {
 export const SESSION_TTL_MS = 12 * 60 * 60_000;
 export const REMEMBER_TTL_MS = 30 * 24 * 60 * 60_000;
 
-/** The database only stores the token hash: a database leak does not give access to the sessions. */
-const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
-
 export class SessionRepository {
-  constructor(private readonly db: Client) {}
+  /**
+   * `scope` separates the kinds of sign-in in the same database: a session from the demo sign-in, where
+   * anyone can enter as anyone, is worth nothing after the real sign-in is turned on.
+   */
+  constructor(
+    private readonly db: Client,
+    private readonly scope = '',
+  ) {}
+
+  /** The database only stores the token hash: a database leak does not give access to the sessions. */
+  private hash(token: string): string {
+    return createHash('sha256')
+      .update(this.scope + token)
+      .digest('hex');
+  }
 
   async create(
     employee: Employee,
@@ -32,7 +43,7 @@ export class SessionRepository {
       sql: `INSERT INTO sessions (token_hash, employee_id, employee_name, employee_email, department, role, support_group, created_at, expires_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        hashToken(token),
+        this.hash(token),
         employee.id,
         employee.name,
         employee.email,
@@ -49,7 +60,7 @@ export class SessionRepository {
   async find(token: string, now: Date): Promise<SessionUser | null> {
     const rs = await this.db.execute({
       sql: 'SELECT * FROM sessions WHERE token_hash = ? AND expires_at > ?',
-      args: [hashToken(token), now.toISOString()],
+      args: [this.hash(token), now.toISOString()],
     });
     const row = rs.rows[0];
     if (!row) return null;
@@ -66,7 +77,7 @@ export class SessionRepository {
   }
 
   async delete(token: string): Promise<void> {
-    await this.db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [hashToken(token)] });
+    await this.db.execute({ sql: 'DELETE FROM sessions WHERE token_hash = ?', args: [this.hash(token)] });
   }
 
   async deleteExpired(now: Date): Promise<void> {

@@ -3,17 +3,21 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { BrandMark } from '@/components/brand-mark';
 import { company, describeHour } from '@/server/company';
-import { env } from '@/server/env';
+import { env, providerName } from '@/server/env';
+import { SIGN_IN_PROBLEMS } from '@/server/auth/oidc';
 import { currentUser, homeFor } from '@/server/auth/session';
 import { LoginForm } from './login-form';
+import { OidcSignIn } from './oidc-sign-in';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
 /** Sign-in: introduction on the left, form on the right. */
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ problem?: string | string[] }> }) {
   const user = await currentUser();
   if (user) redirect(homeFor(user));
   const { name, supportPhone } = company();
+  const e = env();
+  const { problem } = await searchParams;
 
   return (
     <main className="flex min-h-screen bg-paper">
@@ -42,10 +46,16 @@ export default async function LoginPage() {
             <div className="flex flex-col gap-2">
               <h1 className="font-display text-[40px] leading-[1.1] tracking-[-0.8px] text-ink">Sign in</h1>
               <p className="text-[15.5px] leading-normal text-ink-3">
-                Use your corporate email and your {name} network password.
+                {e.SIGN_IN === 'oidc'
+                  ? `Use the account you already have at ${name}.`
+                  : `Use your corporate email and your ${name} network password.`}
               </p>
             </div>
-            <LoginForm sampleData={env().TICKET_SYSTEM === 'builtin'} />
+            {e.SIGN_IN === 'oidc' ? (
+              <OidcSignIn provider={providerName(e)} problem={SIGN_IN_PROBLEMS.find((p) => p === problem)} />
+            ) : (
+              <LoginForm sampleData={e.TICKET_SYSTEM === 'builtin'} />
+            )}
           </div>
         </div>
 

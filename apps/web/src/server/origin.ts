@@ -41,6 +41,12 @@ function trustedHosts(req: Request, env: Env): Set<string> {
   return hosts;
 }
 
+/** Address people use to open the app, from the settings and never from the request. */
+export function appOrigin(env: Env): string {
+  const url = env.APP_ORIGIN?.trim() || env.RENDER_EXTERNAL_URL?.trim() || `http://localhost:${env.PORT || 3000}`;
+  return new URL(url).origin;
+}
+
 /**
  * Whether the session cookie can be marked as secure. On a page opened over plain http, browsers drop
  * such a cookie: on a local network and, in Safari, even on localhost.

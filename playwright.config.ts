@@ -14,6 +14,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 const SD_PORT = 4110;
 const WEB_PORT = 3100;
+/** A second copy of the app, with the real sign-in and an imitation of the provider. */
+const OIDC_WEB_PORT = 3101;
+const PROVIDER_PORT = 4111;
 const dataDir = fileURLToPath(new URL('./e2e/.data', import.meta.url));
 
 // Only the main process clears the databases (the workers load this file too).
@@ -69,6 +72,29 @@ export default defineConfig({
       env,
       reuseExistingServer: false,
       timeout: 300_000,
+    },
+    {
+      command: 'npx tsx e2e/provider.ts',
+      url: `http://localhost:${PROVIDER_PORT}/.well-known/openid-configuration`,
+      env: { PROVIDER_PORT: String(PROVIDER_PORT) },
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      // Same build as above.
+      command: 'npm run start -w @sda/web',
+      url: `http://localhost:${OIDC_WEB_PORT}/login`,
+      env: {
+        ...env,
+        PORT: String(OIDC_WEB_PORT),
+        SIGN_IN: 'oidc',
+        OIDC_ISSUER: `http://localhost:${PROVIDER_PORT}`,
+        OIDC_CLIENT_ID: 'test-client',
+        OIDC_CLIENT_SECRET: 'test-secret',
+        OIDC_NAME: 'Acme',
+      },
+      reuseExistingServer: false,
+      timeout: 60_000,
     },
   ],
 });

@@ -11,8 +11,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { llmSettingsFrom, type LlmProvider } from '../src/server/agent/llm/providers';
 import { openAppDatabase } from '../src/server/db/open';
-import { checkAi, checkTickets, type Finding } from '../src/server/doctor/checks';
-import { configProblems, EnvSchema } from '../src/server/env';
+import { checkAi, checkSignIn, checkTickets, type Finding } from '../src/server/doctor/checks';
+import { configProblems, EnvSchema, oidcSettingsFrom } from '../src/server/env';
 import { ticketSystemFrom } from '../src/server/tickets/ticket-system';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -52,17 +52,19 @@ async function main(): Promise<void> {
     show({ status: 'warning', text: 'No AI: the assistant answers in basic mode, by rules.' });
   const env = process.env;
   const keys = { google: env.GOOGLE_GENERATIVE_AI_API_KEY || env.GOOGLE_API_KEY, groq: env.GROQ_API_KEY };
-  const [ai, tickets] = await Promise.all([
+  const oidc = oidcSettingsFrom(e, env);
+  const [ai, tickets, signIn] = await Promise.all([
     Promise.all(providers.map((p) => checkAi(p, llmSettingsFrom(env), keys))),
     checkTickets(ticketSystemFrom(e), process.argv[2]),
+    oidc ? checkSignIn(oidc) : [],
   ]);
-  for (const finding of [...ai, ...tickets]) show(finding);
+  for (const finding of [...ai, ...tickets, ...signIn]) show(finding);
 
-  if (e.TICKET_SYSTEM !== 'builtin') {
+  if (!oidc && e.TICKET_SYSTEM !== 'builtin') {
     show({
       status: 'warning',
       text: 'Sign-in accepts any password: anyone who opens the app can enter as a colleague.',
-      fix: 'Use it only for a test, with made-up data or on a private network.',
+      fix: 'Turn on the real sign-in (docs/sign-in.md), or use it only for a test with made-up data.',
     });
   }
 }

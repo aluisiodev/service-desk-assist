@@ -32,6 +32,57 @@ const isTimeZone = (v) => {
 /** Keys that came as examples in .env.example: a real installation needs its own. */
 const EXAMPLE_KEYS = ['', 'change-this-local-key', 'dev-only-service-desk-key'];
 
+const GOOGLE = 'https://accounts.google.com';
+
+/**
+ * @param {Terminal} t
+ * @param {(name: string, fallback?: string) => string} known
+ * @param {Record<string, string>} answers
+ */
+async function askSignIn(t, known, answers) {
+  const issuer = known('OIDC_ISSUER', GOOGLE);
+  const how = await t.choose(
+    'How do people sign in? (docs/sign-in.md shows how to get the client ID and secret)',
+    [
+      { label: 'With their Google account', value: 'google' },
+      { label: 'With another provider: Microsoft Entra ID, Okta, Keycloak… (OpenID Connect)', value: 'oidc' },
+      { label: 'Demo, only for a test: any password is accepted', value: 'demo' },
+    ],
+    known('SIGN_IN') === 'demo' && known('ALLOW_DEMO_SIGN_IN') === 'true'
+      ? 'demo'
+      : issuer === GOOGLE
+        ? 'google'
+        : 'oidc',
+  );
+  answers['SIGN_IN'] = how === 'demo' ? 'demo' : 'oidc';
+  answers['ALLOW_DEMO_SIGN_IN'] = String(how === 'demo');
+  if (how === 'demo') {
+    t.say('\n  Attention: the demo sign-in accepts any password, so anyone who opens the app can read a');
+    t.say("  colleague's tickets. Do not connect real data on a network others can reach.");
+    return;
+  }
+  answers['OIDC_ISSUER'] =
+    how === 'google'
+      ? GOOGLE
+      : await t.ask({
+          text: 'Address of the provider (issuer)',
+          fallback: issuer === GOOGLE ? '' : issuer,
+          check: isUrl,
+        });
+  answers['OIDC_CLIENT_ID'] = await t.ask({ text: 'Client ID', fallback: known('OIDC_CLIENT_ID') });
+  answers['OIDC_CLIENT_SECRET'] = await t.ask({ text: 'Client secret', fallback: known('OIDC_CLIENT_SECRET') });
+  const origin = await t.ask({
+    text: 'Address people will open',
+    fallback: known('APP_ORIGIN', 'http://localhost:3000'),
+    check: (v) =>
+      /^(https:\/\/[^\s/]+|http:\/\/localhost(:\d+)?)\/?$/.test(v)
+        ? null
+        : 'Use only the address, with https:// (http:// only for localhost)',
+  });
+  answers['APP_ORIGIN'] = origin.replace(/\/$/, '');
+  t.say(`\n  In the provider, the redirect address must be: ${answers['APP_ORIGIN']}/api/auth/callback`);
+}
+
 /**
  * Asks everything and returns only the variables to change.
  * @param {Terminal} t
@@ -93,16 +144,7 @@ export async function askEverything(t, current) {
       fallback: known('TICKET_API_FEATURES'),
       optional: true,
     });
-    t.say('\n  Attention: sign-in is still a demo and accepts any password, so anyone who opens the app');
-    t.say("  can read a colleague's tickets. Do not connect real data on a network others can reach.");
-    answers['ALLOW_DEMO_SIGN_IN'] = await t.choose(
-      'Is this a test, with made-up data or on a private network?',
-      [
-        { label: 'No: the app will not start in production until there is a real sign-in', value: 'false' },
-        { label: 'Yes, it is only a test', value: 'true' },
-      ],
-      'false',
-    );
+    await askSignIn(t, known, answers);
   } else {
     // The simulated outages are for the project's own tests, not for someone meeting it.
     answers['CHAOS_FAILURE_RATE'] = '0';

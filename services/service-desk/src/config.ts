@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { Employee } from '@sda/domain';
 import { z } from 'zod';
+import { PeopleSchema } from './people';
 
 /** Monorepo root, where the .env lives. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -17,6 +19,7 @@ const EnvSchema = z.object({
   SERVICE_DESK_API_KEY: optional(z.string().min(16, 'must have at least 16 characters').default(DEV_API_KEY)),
   SERVICE_DESK_DATABASE_URL: optional(z.string().default('file:data/service-desk.db')),
   SERVICE_DESK_DATABASE_AUTH_TOKEN: optional(z.string().optional()),
+  SERVICE_DESK_PEOPLE: optional(PeopleSchema.default([])),
   CHAOS_FAILURE_RATE: optional(z.coerce.number().min(0).max(1).default(0.05)),
   CHAOS_OUTAGE_MS: optional(z.coerce.number().int().min(0).default(4000)),
   CHAOS_LATENCY_MS: optional(z.coerce.number().int().min(0).default(150)),
@@ -29,6 +32,8 @@ export interface ServiceDeskConfig {
   readonly databaseUrl: string;
   /** Remote libSQL (Turso) token; empty for a local file. */
   readonly databaseAuthToken: string | undefined;
+  /** Real people, besides the sample ones. */
+  readonly people: readonly Employee[];
   readonly chaos: { readonly failureRate: number; readonly outageMs: number; readonly latencyMs: number };
   readonly usingDevApiKey: boolean;
 }
@@ -53,6 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServiceDeskCon
     apiKey: e.SERVICE_DESK_API_KEY,
     databaseUrl: e.SERVICE_DESK_DATABASE_URL,
     databaseAuthToken: e.SERVICE_DESK_DATABASE_AUTH_TOKEN,
+    people: e.SERVICE_DESK_PEOPLE,
     chaos: { failureRate: e.CHAOS_FAILURE_RATE, outageMs: e.CHAOS_OUTAGE_MS, latencyMs: e.CHAOS_LATENCY_MS },
     usingDevApiKey,
   };

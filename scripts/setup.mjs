@@ -34,7 +34,7 @@ async function readLine(prompt) {
 }
 
 /** Never shows a saved key in full. @param {string} name @param {string} value */
-const shown = (name, value) => (/key|token/i.test(name) && value.length > 4 ? `…${value.slice(-4)}` : value);
+const shown = (name, value) => (/key|token|secret/i.test(name) && value.length > 4 ? `…${value.slice(-4)}` : value);
 
 /** @type {import('./questions.mjs').Terminal} */
 const terminal = {

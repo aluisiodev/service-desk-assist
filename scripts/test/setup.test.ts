@@ -84,7 +84,7 @@ describe('npm run setup', () => {
       'secret',
       'SD-',
       'history,reopen',
-      '2',
+      '3',
       '4',
       'https://ai.acme.example/v1/chat/completions',
       'https://ai.acme.example/v1',
@@ -104,6 +104,30 @@ describe('npm run setup', () => {
       LLM_CUSTOM_MODEL: 'my-model',
     });
     expect(env).toMatchObject({ COMPANY_NAME: "D'Ávila Ltda", BUSINESS_HOURS: '9-17:30' });
+  });
+
+  it("asks for the real sign-in with the company's system, and hides the secret the next time", () => {
+    const company = ['Acme', '', 'Europe/Lisbon', '', '2', 'https://tickets.acme.example/api', '', '', ''];
+    const first = runSetup([
+      ...company,
+      ...['1', 'my-client-id', 'GOCSPX-verysecret', 'http://it.acme.example', 'https://it.acme.example/', '1'],
+    ]);
+    expect(first.status).toBe(0);
+    expect(first.output).toContain('https://it.acme.example/api/auth/callback');
+    expect(first.env).toMatchObject({
+      SIGN_IN: 'oidc',
+      ALLOW_DEMO_SIGN_IN: 'false',
+      OIDC_ISSUER: 'https://accounts.google.com',
+      OIDC_CLIENT_ID: 'my-client-id',
+      OIDC_CLIENT_SECRET: 'GOCSPX-verysecret',
+      APP_ORIGIN: 'https://it.acme.example',
+    });
+    expect(configProblems({ ...first.env, NODE_ENV: 'production' } as NodeJS.ProcessEnv)).toEqual([]);
+
+    const saved = Object.entries(first.env ?? {}).map(([k, v]) => `${k}=${quote(v)}`);
+    const second = runSetup(Array(20).fill(''), saved.join('\n'));
+    expect(second.env).toEqual(first.env);
+    expect(second.output).not.toContain('verysecret');
   });
 
   it('keeps what was already configured, with a copy, and never shows a saved key', () => {
