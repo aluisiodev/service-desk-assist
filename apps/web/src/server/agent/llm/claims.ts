@@ -30,6 +30,8 @@ export interface Facts {
   readonly updated: boolean;
   readonly reopened: boolean;
   readonly transferred: boolean;
+  /** The draft of a new ticket was corrected in this reply: the model often calls it "the request" or "the ticket". */
+  readonly draftReplaced: boolean;
   /** Ticket and draft numbers the employee may read about: their own, plus the ones they typed. */
   readonly numbers: ReadonlySet<string>;
   /** Finds the ticket numbers in a text. Each ticket system writes them in its own way. */
@@ -167,9 +169,15 @@ const sentencesOf = (text: string): string[] =>
     .filter(Boolean);
 
 function falseActions(text: string, facts: Facts): FalseClaim[] {
-  const happened: Record<Action, boolean> = { ...facts, impossible: false };
   const found: FalseClaim[] = [];
   for (const sentence of sentencesOf(text)) {
+    // "I have updated your request" is about the corrected draft, unless it names a ticket.
+    const draftUpdated = facts.draftReplaced && facts.findTicketNumbers(sentence).length === 0;
+    const happened: Record<Action, boolean> = {
+      ...facts,
+      updated: facts.updated || draftUpdated,
+      impossible: false,
+    };
     const accuse = (patterns: typeof FIRST_PERSON, passive: boolean) =>
       patterns.some(([action, pattern]) => {
         const m = happened[action] ? null : pattern.exec(sentence);

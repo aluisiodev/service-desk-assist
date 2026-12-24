@@ -27,6 +27,7 @@ export function factsOf(turn: TurnState): Facts {
     updated: saved.includes('comment'),
     reopened: saved.includes('reopen'),
     transferred: turn.handoff !== null || ctx.conversation.handoffAt !== null,
+    draftReplaced: turn.draft?.kind === 'create' && ctx.pendingDraft?.kind === 'create',
     numbers: new Set([...findTicketNumbers(sources), ...draftNumbersIn(sources)]),
     findTicketNumbers,
     sources,

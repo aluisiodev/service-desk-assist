@@ -366,6 +366,24 @@ describe('what the AI says has to be what happened', () => {
     expect(agentReply(messages).text).toBe('I opened your ticket INC-20517.');
   });
 
+  it('"I updated your request" is true about a draft it has just corrected, and only then', async () => {
+    const updated = says('I have updated your request with your details.');
+    const { service, reply } = await ask([
+      prepare,
+      says('Please review the draft.'),
+      prepare,
+      updated,
+      updated,
+      says('Press Confirm to send it.'),
+    ]);
+    expect(reply.trace?.refusedClaims).toBeUndefined();
+    const corrected = agentReply((await service.sendEmployeeMessage(ANA, 'It is only me')).messages);
+    expect(corrected.text).toBe('I have updated your request with your details.');
+    expect(corrected.trace?.refusedClaims).toBeUndefined();
+    const idle = agentReply((await service.sendEmployeeMessage(ANA, 'And now?')).messages);
+    expect(idle.trace?.refusedClaims?.map((c) => c.kind)).toContain('false_action');
+  });
+
   it('a question without options is shown in the text', async () => {
     const { reply } = await ask([says('I can help with that.', { question: 'Which error do you see?' })]);
     expect(reply.text).toBe('I can help with that.\n\nWhich error do you see?');

@@ -95,6 +95,7 @@ const NOTHING_DONE = {
   updated: false,
   reopened: false,
   transferred: false,
+  draftReplaced: false,
   numbers: new Set<string>(),
   findTicketNumbers: numbers.findAll,
   sources: '',

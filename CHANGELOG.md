@@ -5,6 +5,7 @@
 - Fix: asking about security ("how do I know if my account was hacked?") was treated as an incident and went to N2. It is now answered, with an analyst one click away.
 - Security incidents are also recognized in Portuguese, and the advice matches what happened: it no longer says to disconnect a device when only an account is involved.
 - Fix: "reset the password to Office365" lost the word "Office365", while "minha senha do email é Abc@123" and "password Abc123!" were kept as written.
+- Fix: "I have updated your request" was refused when the AI had really just corrected the draft, which cost one more call to the model.
 - The check of the AI's text also notices "your ticket is now open" when no ticket was opened.
 - Fix: on a phone, the message field left the screen as soon as the conversation was longer than it, and the employee could not write anymore.
 - Fix: the demo sign-in asked for the network password, although it does not check any. It now says not to type a real one. "Forgot my password" and "Privacy and data use" did nothing: the first is gone and the second is a link when `PRIVACY_URL` is set.
