@@ -5,6 +5,7 @@ import { createHttpApi, createTicketDesk, OPERATION_LEASE_MS } from '@sda/ticket
 import { describe, expect, it, vi } from 'vitest';
 import { createFakeTicketApi } from '../../../packages/ticket-desk/test/fake-ticket-api';
 import { BasicResponder } from '@/server/agent/basic-responder';
+import { LlmResponder } from '@/server/agent/llm/llm-responder';
 import { RoutedResponder } from '@/server/agent/routed-responder';
 import { agentAccess } from '@/server/agent/types';
 import { ConversationService } from '@/server/conversations/service';
@@ -13,6 +14,7 @@ import { EnvSchema } from '@/server/env';
 import { OperationLogRepository } from '@/server/tickets/operation-log';
 import { ticketSystemFrom } from '@/server/tickets/ticket-system';
 import { ANA, createConversationRepo, draftsFor, NOW } from './helpers';
+import { scriptedModel, type ScriptStep } from './scripted-model';
 import { silentLogger } from '@/server/log';
 
 vi.mock('server-only', () => ({}));
@@ -104,16 +106,19 @@ describe('TICKET_SYSTEM', () => {
 });
 
 describe('chat connected to the system of another company', () => {
-  async function setup() {
+  async function setup(script?: ScriptStep[]) {
     const api = createFakeTicketApi();
     const desk = createTicketDesk({ ...createHttpApi(api.options), operations: await newLog(), clock: () => NOW });
     const access = agentAccess(desk);
     const repo = await createConversationRepo();
     const drafts = draftsFor(repo);
     const basic = new BasicResponder(access, drafts);
+    const ai = script
+      ? new LlmResponder({ name: 'AI', model: scriptedModel(script).model, deps: { serviceDesk: access, drafts } })
+      : basic;
     const chat = new ConversationService({
       repo,
-      responder: new RoutedResponder(basic, basic, desk.numbers),
+      responder: new RoutedResponder(basic, ai, desk.numbers),
       serviceDesk: access,
       drafts,
       clock: () => NOW,
@@ -148,7 +153,8 @@ describe('chat connected to the system of another company', () => {
     const [howTo] = await say('How do I add information to #1000?');
     expect(howTo?.text).toContain('"#1000: ');
 
-    await say('#1000: it also happens in color');
+    const [draft] = await say('ticket 1000: it also happens in color');
+    expect(draft?.text).toBe('I will add this to #1000 as soon as you confirm.');
     expect(api.events.get('1000') ?? []).toEqual([]);
     await say('yes');
     expect(api.events.get('1000')).toMatchObject([{ body: 'it also happens in color' }]);
@@ -156,5 +162,46 @@ describe('chat connected to the system of another company', () => {
     // The system has no transfer: the summary goes to the ticket as information for the analyst.
     await say('Talk to an analyst');
     expect(api.events.get('1000')?.at(-1)).toMatchObject({ body: expect.stringMatching(/^Transferred to N1\. Maria/) });
+  });
+
+  const replyWith = (message: string) => ({
+    name: 'reply',
+    args: { message, intent: 'test', understanding: 'test', confidence: 0.9, reason: 'test' },
+  });
+
+  it('the AI cannot make up a number with only digits either', async () => {
+    const { say } = await setup([
+      { tools: [{ name: 'list_tickets', args: {} }] },
+      { tools: [replyWith('Ticket #1000 is open, and #4321 too.')] },
+      { tools: [replyWith('You have ticket 1000 about the printer.')] },
+    ]);
+    const [reply] = await say('Which tickets do I have?');
+    expect(reply?.text).toBe('You have ticket 1000 about the printer.');
+    expect(reply?.trace?.refusedClaims).toEqual([{ kind: 'invented_number', excerpt: '#4321' }]);
+  });
+
+  it('a number inside another one does not count as having seen the similar ticket', async () => {
+    const another = {
+      name: 'draft_ticket',
+      args: {
+        type: 'INC',
+        category: 'hardware',
+        title: 'Printer does not print',
+        description: 'The printer on the second floor prints blank pages.',
+        impact: 'individual',
+        blocks_work: false,
+        has_workaround: true,
+        same_day_commitment: false,
+        is_different_problem: true,
+      },
+    };
+    const { say } = await setup([
+      { tools: [replyWith('What does the printer show?')] },
+      { tools: [another] },
+      { tools: [replyWith('There is an open ticket about it. Is it the same problem?')] },
+    ]);
+    await say('The printer fails with code 10003');
+    const [reply] = await say('It prints blank pages');
+    expect(reply?.blocks.some((b) => b.type === 'ticket_draft')).toBe(false);
   });
 });

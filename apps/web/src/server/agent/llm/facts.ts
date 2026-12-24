@@ -1,6 +1,7 @@
+import { ticketNumber } from '@sda/domain';
 import type { MessageBlock } from '../../../lib/chat';
 import { formatDue } from '../../../lib/format';
-import { numbersIn, type Facts } from './claims';
+import { draftNumbersIn, type Facts } from './claims';
 import { buildInstructions } from './instructions';
 import type { TurnState } from './turn';
 
@@ -10,6 +11,7 @@ import type { TurnState } from './turn';
  */
 export function factsOf(turn: TurnState): Facts {
   const { ctx } = turn;
+  const findTicketNumbers = (text: string) => turn.deps.serviceDesk.numbers.findAll(text);
   const saved = ctx.history
     .flatMap((m) => m.blocks)
     .flatMap((b) => (b.type === 'ticket_draft' && b.draft.status === 'confirmed' ? [b.draft.kind] : []));
@@ -25,7 +27,8 @@ export function factsOf(turn: TurnState): Facts {
     updated: saved.includes('comment'),
     reopened: saved.includes('reopen'),
     transferred: turn.handoff !== null || ctx.conversation.handoffAt !== null,
-    numbers: new Set(numbersIn(sources)),
+    numbers: new Set([...findTicketNumbers(sources), ...draftNumbersIn(sources)]),
+    findTicketNumbers,
     sources,
   };
 }
@@ -35,13 +38,15 @@ function sourcesIn(b: MessageBlock, now: Date): string[] {
     case 'ticket_card':
     case 'ticket_list':
       return (b.type === 'ticket_card' ? [b.ticket] : b.tickets).map(
-        (t) => `${t.id} ${t.slaTarget} ${t.dueAt ? formatDue(new Date(t.dueAt), now) : ''}`,
+        (t) => `${ticketNumber(t.id)} ${t.slaTarget} ${t.dueAt ? formatDue(new Date(t.dueAt), now) : ''}`,
       );
     case 'ticket_draft': {
       const { draft: d } = b;
       const due =
-        d.kind === 'create' ? `${d.data.slaTarget} ${formatDue(new Date(d.data.dueAt), now)}` : d.data.ticketId;
-      return [`${d.id} ${d.ticketId ?? ''} ${due}`];
+        d.kind === 'create'
+          ? `${d.data.slaTarget} ${formatDue(new Date(d.data.dueAt), now)}`
+          : ticketNumber(d.data.ticketId);
+      return [`${d.id} ${d.ticketId ? ticketNumber(d.ticketId) : ''} ${due}`];
     }
     case 'article':
       return [b.body];

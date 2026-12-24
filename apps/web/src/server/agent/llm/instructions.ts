@@ -1,4 +1,4 @@
-import { CATEGORY_LABELS, IMPACT_LABELS, isWithinBusinessHours, PRIORITY_LABELS } from '@sda/domain';
+import { CATEGORY_LABELS, IMPACT_LABELS, isWithinBusinessHours, PRIORITY_LABELS, ticketNumber } from '@sda/domain';
 import type { DraftView } from '../../../lib/chat';
 import { company, describeHours } from '../../company';
 import type { TurnState } from './turn';
@@ -19,7 +19,7 @@ function describeDraft(d: DraftView): string {
     const x = d.data;
     return `${d.id}: new ${x.type} ticket, ${CATEGORY_LABELS[x.category]}, "${x.title}", ${PRIORITY_LABELS[x.priority]} priority, affected: ${IMPACT_LABELS[x.impact]}.`;
   }
-  return `${d.id}: ${d.kind === 'comment' ? 'add information to' : 'reopen'} ${d.data.ticketId} with "${d.data.text}".`;
+  return `${d.id}: ${d.kind === 'comment' ? 'add information to' : 'reopen'} ${ticketNumber(d.data.ticketId)} with "${d.data.text}".`;
 }
 
 /**

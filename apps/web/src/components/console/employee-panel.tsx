@@ -1,6 +1,6 @@
 'use client';
 
-import { isOpenStatus, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
+import { isOpenStatus, PRIORITY_LABELS, TICKET_STATUS_LABELS, ticketNumber } from '@sda/domain';
 import { CircleCheck, LoaderCircle, Mail, RefreshCw, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { TicketSummary } from '@/lib/chat';
@@ -139,7 +139,7 @@ function TicketRow({
       }`}
     >
       <div className="flex items-center gap-2 text-[11.5px]">
-        <span className="font-data font-medium text-ink-2">{t.id}</span>
+        <span className="font-data font-medium text-ink-2">{ticketNumber(t.id)}</span>
         <span className="flex-1" />
         <span className={`flex items-center gap-1 font-medium ${TICKET_STATUS_TEXT[t.status]}`}>
           <span className={`size-1.5 rounded-full ${TICKET_STATUS_DOT[t.status]}`} aria-hidden="true" />
@@ -173,7 +173,7 @@ function TicketRow({
           <button
             type="button"
             onClick={() => setResolving(true)}
-            aria-label={`Resolve ${t.id}`}
+            aria-label={`Resolve ${ticketNumber(t.id)}`}
             className="mt-1 flex h-7 items-center gap-1.5 self-start rounded-md border border-ink/12 bg-paper px-2.5 text-[12px] font-semibold text-ink-2 shadow-field hover:bg-desk"
           >
             <CircleCheck className="size-3.5" aria-hidden="true" />

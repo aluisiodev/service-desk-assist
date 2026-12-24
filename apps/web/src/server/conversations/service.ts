@@ -7,6 +7,7 @@ import {
   nextRoute,
   PRIORITY_LABELS,
   transition,
+  ticketNumber,
   type ConversationAction,
   type TicketView,
   type TransitionErrorCode,
@@ -504,10 +505,10 @@ export class ConversationService {
     const due = ticket.sla.dueAt ? ` An analyst will reply by ${formatDue(new Date(ticket.sla.dueAt), now)}.` : '';
     const text =
       draft.view.kind === 'create'
-        ? `Done: I opened ${ticket.id} with ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority.${due}`
+        ? `Done: I opened ${ticketNumber(ticket.id)} with ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority.${due}`
         : draft.view.kind === 'comment'
-          ? `Done, I added the information to ${ticket.id}. The analyst will see it in the ticket history.`
-          : `Done, I reopened ${ticket.id}.${due}`;
+          ? `Done, I added the information to ${ticketNumber(ticket.id)}. The analyst will see it in the ticket history.`
+          : `Done, I reopened ${ticketNumber(ticket.id)}.${due}`;
     const verb = draft.view.kind === 'create' ? 'created' : draft.view.kind === 'comment' ? 'updated' : 'reopened';
     out.push(
       await this.appendAgent(
@@ -515,7 +516,7 @@ export class ConversationService {
         text,
         [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }],
         this.rulesTrace('confirm_draft', `The employee confirmed draft ${draft.view.id}.`, [
-          { label: `${verb} ${ticket.id}`, detail: `Draft ${draft.view.id} confirmed.` },
+          { label: `${verb} ${ticketNumber(ticket.id)}`, detail: `Draft ${draft.view.id} confirmed.` },
         ]),
         `confirmed-${conversationId}-${draft.view.id}`,
       ),
@@ -616,14 +617,14 @@ export class ConversationService {
     const existing = ticketId ? await sd.getTicket(ticketId).catch(() => null) : null;
     return this.appendAgent(
       conversationId,
-      `I did not create it yet: ${ticketId ?? 'another ticket'} is already open and looks like the same problem. If yours is different, press Confirm on draft ${draft.id} again. If it is the same, cancel the draft.`,
+      `I did not create it yet: ${ticketId ? ticketNumber(ticketId) : 'another ticket'} is already open and looks like the same problem. If yours is different, press Confirm on draft ${draft.id} again. If it is the same, cancel the draft.`,
       [
         ...(existing ? [{ type: 'ticket_card' as const, ticket: toTicketSummary(existing) }] : []),
         { type: 'quick_replies', options: [{ label: 'Cancel the draft' }] },
       ],
       {
         ...this.rulesTrace('possible_duplicate', `The employee confirmed draft ${draft.id}.`, [
-          { label: 'found a similar ticket', ...(ticketId ? { detail: ticketId } : {}) },
+          { label: 'found a similar ticket', ...(ticketId ? { detail: ticketNumber(ticketId) } : {}) },
         ]),
         reasoning: 'No duplicates: a similar ticket was opened after the draft was prepared.',
       },
@@ -644,7 +645,7 @@ export class ConversationService {
       group: 'N2',
       ticketId: ticket.id,
       confidence: 1,
-      summary: `Critical ticket ${ticket.id}: ${ticket.title}. ${ticket.description}`,
+      summary: `Critical ticket ${ticketNumber(ticket.id)}: ${ticket.title}. ${ticket.description}`,
     } as const;
 
     for (let attempt = 1; attempt <= MAX_ESCALATION_ATTEMPTS; attempt++) {
@@ -674,7 +675,7 @@ export class ConversationService {
       if (moved) break;
     }
 
-    let text = `${ticket.id} is critical, so I sent it to N2 support.`;
+    let text = `${ticketNumber(ticket.id)} is critical, so I sent it to N2 support.`;
     try {
       await this.serviceDesk
         .forActor((await this.mustFind(conversationId)).employeeId)
@@ -685,7 +686,7 @@ export class ConversationService {
         );
     } catch (err) {
       this.log.warn('could not transfer the ticket', { ticket: ticket.id }, err);
-      text = `${ticket.id} is critical, but I could not send it to N2 support. The analyst needs to transfer it.`;
+      text = `${ticketNumber(ticket.id)} is critical, but I could not send it to N2 support. The analyst needs to transfer it.`;
     }
     return [await this.appendSystem(conversationId, text)];
   }

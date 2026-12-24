@@ -1,3 +1,4 @@
+import { ticketNumber } from '@sda/domain';
 import type { ChatMessage, MessageBlock } from '../../../lib/chat';
 import { withoutSecrets } from '../../privacy/secrets';
 
@@ -12,14 +13,16 @@ function describeBlocks(blocks: readonly MessageBlock[]): string {
   for (const b of blocks) {
     switch (b.type) {
       case 'ticket_list':
-        notes.push(`[showed the list: ${b.tickets.map((t) => `${t.id}${t.overdue ? ' (overdue)' : ''}`).join(', ')}]`);
+        notes.push(
+          `[showed the list: ${b.tickets.map((t) => `${ticketNumber(t.id)}${t.overdue ? ' (overdue)' : ''}`).join(', ')}]`,
+        );
         break;
       case 'ticket_card':
-        notes.push(`[showed the ${b.ticket.id} card${b.ticket.overdue ? ', overdue' : ''}]`);
+        notes.push(`[showed the ${ticketNumber(b.ticket.id)} card${b.ticket.overdue ? ', overdue' : ''}]`);
         break;
       case 'ticket_draft':
         notes.push(
-          `[showed draft ${b.draft.id}, status ${b.draft.status}${b.draft.ticketId ? `, became ${b.draft.ticketId}` : ''}]`,
+          `[showed draft ${b.draft.id}, status ${b.draft.status}${b.draft.ticketId ? `, became ${ticketNumber(b.draft.ticketId)}` : ''}]`,
         );
         break;
       case 'article':

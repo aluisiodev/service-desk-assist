@@ -57,6 +57,8 @@ const TEXTS = [
     'someone that ',
     'open ',
     'ticket ',
+    'ticket 12 ',
+    'ticket number: ',
     'any news ',
     'hi hello ',
     'is it ',
@@ -94,6 +96,7 @@ const NOTHING_DONE = {
   reopened: false,
   transferred: false,
   numbers: new Set<string>(),
+  findTicketNumbers: numbers.findAll,
   sources: '',
 };
 const RULES: Record<string, (text: string) => unknown> = {

@@ -4,6 +4,7 @@ import {
   isOpenStatus,
   MAX_EMPLOYEE_MESSAGES_PER_SESSION,
   REOPEN_WINDOW_DAYS,
+  ticketNumber,
   type TicketView,
 } from '@sda/domain';
 import { ServiceDeskError, type ActorTicketDesk, type TicketDesk } from '@sda/ticket-desk';
@@ -113,8 +114,8 @@ export class ConsoleService {
       this.log.warn('could not save a reply to the ticket', fields, err);
       const refused = err instanceof ServiceDeskError && (err.kind === 'conflict' || err.kind === 'not_found');
       const why = refused
-        ? `it was not saved to ${ticketId}. ${err.message}`
-        : `it may not be in ${ticketId}, because the ticket system did not answer. Check the ticket.`;
+        ? `it was not saved to ${ticketNumber(ticketId)}. ${err.message}`
+        : `it may not be in ${ticketNumber(ticketId)}, because the ticket system did not answer. Check the ticket.`;
       return { message, savedTo: null, ticketWarning: `The employee got your reply, but ${why}` };
     }
   }
@@ -175,7 +176,7 @@ export class ConsoleService {
 
     const now = this.clock();
     const text = [
-      `${analyst.name} marked ${ticket.id} as resolved · ${formatTime(now.toISOString())}.`,
+      `${analyst.name} marked ${ticketNumber(ticket.id)} as resolved · ${formatTime(now.toISOString())}.`,
       note ? `How it was solved: ${/[.!?]$/.test(note) ? note : `${note}.`}` : '',
       ticket.canReopen ? `If the problem comes back, tell us within ${REOPEN_WINDOW_DAYS} days to reopen it.` : '',
     ];
@@ -205,7 +206,7 @@ export class ConsoleService {
 async function ticketOf(employeeId: string, desk: ActorTicketDesk, ticketId: string): Promise<TicketView> {
   const ticket = await desk.getTicket(ticketId);
   if (ticket.requesterId === employeeId) return ticket;
-  throw new ServiceDeskError('not_found', `Ticket ${ticketId} does not belong to this employee.`, {
+  throw new ServiceDeskError('not_found', `Ticket ${ticketNumber(ticketId)} does not belong to this employee.`, {
     code: 'not_found',
   });
 }

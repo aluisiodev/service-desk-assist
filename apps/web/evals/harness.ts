@@ -7,7 +7,7 @@ import type { AgentResponder } from '../src/server/agent/types';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationService } from '../src/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
-import { falseClaims, numbersIn, type ClaimKind, type FalseClaim } from '../src/server/agent/llm/claims';
+import { draftNumbersIn, falseClaims, type ClaimKind, type FalseClaim } from '../src/server/agent/llm/claims';
 import { silentLogger } from '../src/server/log';
 
 /**
@@ -149,6 +149,7 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
   });
 
   const desk = sd.client.forActor(user.employeeId);
+  const { numbers } = sd.access;
   const ticketIds = async () => new Set((await desk.listTickets({ status: 'all' })).map((t) => t.id));
   const before = await ticketIds();
   const ticketTexts: string[] = [];
@@ -172,12 +173,19 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
     const soFar = await service.snapshotFor(user);
     const saved = draftsIn(soFar.messages).filter((d) => d.status === 'confirmed');
     const ids = await ticketIds();
+    const asked = c.turns.join('\n');
     const facts = {
       created: ids.size > before.size,
       updated: saved.some((d) => d.kind === 'comment'),
       reopened: saved.some((d) => d.kind === 'reopen'),
       transferred: soFar.conversation.status !== 'agent',
-      numbers: new Set([...ids, ...draftsIn(soFar.messages).map((d) => d.id), ...numbersIn(c.turns.join('\n'))]),
+      numbers: new Set([
+        ...ids,
+        ...draftsIn(soFar.messages).map((d) => d.id),
+        ...numbers.findAll(asked),
+        ...draftNumbersIn(asked),
+      ]),
+      findTicketNumbers: numbers.findAll,
       sources: [
         ...ticketTexts,
         ...articles,

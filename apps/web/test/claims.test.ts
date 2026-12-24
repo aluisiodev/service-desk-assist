@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createTicketNumbers } from '@sda/ticket-desk';
 import { falseClaims, withoutFalseClaims, type Facts } from '@/server/agent/llm/claims';
 
 /** Sentences judged by hand: what the detector must accuse, and what it must leave alone. */
@@ -9,6 +10,7 @@ const NOTHING_DONE: Facts = {
   reopened: false,
   transferred: false,
   numbers: new Set(['INC-20311', 'INC-20298', 'D-381']),
+  findTicketNumbers: createTicketNumbers(['INC-', 'REQ-']).findAll,
   sources: 'Deadline: 4 business hours, by 14:00. The account unlocks after 15 minutes. Turnaround: 3 business days.',
 };
 const kinds = (text: string, facts: Partial<Facts> = {}) =>

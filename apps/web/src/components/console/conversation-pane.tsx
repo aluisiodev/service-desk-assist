@@ -1,6 +1,6 @@
 'use client';
 
-import { HANDOFF_REASON_LABELS } from '@sda/domain';
+import { HANDOFF_REASON_LABELS, ticketNumber } from '@sda/domain';
 import {
   ArrowLeft,
   Bot,
@@ -283,7 +283,7 @@ function HandoffSummary({
         {h.ticketId && (
           <>
             <dt className="text-ink-3">Ticket</dt>
-            <dd className="font-data text-[12.5px] font-medium text-ink">{h.ticketId}</dd>
+            <dd className="font-data text-[12.5px] font-medium text-ink">{ticketNumber(h.ticketId)}</dd>
           </>
         )}
         <dt className="text-ink-3">Case</dt>
@@ -432,7 +432,7 @@ function Composer({
                   {ticketId === null && <option value="">choose a ticket</option>}
                   {options.map((o) => (
                     <option key={o.id} value={o.id}>
-                      {o.title ? `${o.id} · ${o.title}` : o.id}
+                      {o.title ? `${ticketNumber(o.id)} · ${o.title}` : ticketNumber(o.id)}
                     </option>
                   ))}
                 </select>

@@ -3,6 +3,7 @@ import {
   normalizeText,
   PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
+  ticketNumber,
   type SupportGroup,
   type TicketView,
 } from '@sda/domain';
@@ -81,14 +82,14 @@ export class BasicResponder implements AgentResponder {
           return {
             messages: [
               {
-                text: `${ticket.id} is ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, so I cannot add information to it. An analyst can help you from here.`,
+                text: `${ticketNumber(ticket.id)} is ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, so I cannot add information to it. An analyst can help you from here.`,
                 blocks: [
                   { type: 'ticket_card', ticket: toTicketSummary(ticket) },
                   { type: 'quick_replies', options: ANALYST_OPTIONS },
                 ],
                 trace: trace({
                   intent: 'add_ticket_info',
-                  understood: `Wants to add information to ${ticket.id}.`,
+                  understood: `Wants to add information to ${ticketNumber(ticket.id)}.`,
                   confidence: 0.95,
                   reasoning: 'Information can only be added to an open ticket.',
                 }),
@@ -102,15 +103,15 @@ export class BasicResponder implements AgentResponder {
           { kind: 'comment', data: { ticketId: ticket.id, ticketTitle: ticket.title, text: comment.body } },
           ctx.now,
         );
-        steps.push({ label: 'prepared the update', detail: `${draft.view.id} → ${ticket.id}` });
+        steps.push({ label: 'prepared the update', detail: `${draft.view.id} → ${ticketNumber(ticket.id)}` });
         return {
           messages: [
             {
-              text: `I will add this to ${ticket.id} as soon as you confirm.`,
+              text: `I will add this to ${ticketNumber(ticket.id)} as soon as you confirm.`,
               blocks: [{ type: 'ticket_draft', draft: draft.view }],
               trace: trace({
                 intent: 'add_ticket_info',
-                understood: `Wants to add information to ${ticket.id}.`,
+                understood: `Wants to add information to ${ticketNumber(ticket.id)}.`,
                 confidence: 0.95,
                 reasoning:
                   'The message follows the format "ticket number: information". Nothing is saved before Confirm.',
@@ -164,7 +165,7 @@ export class BasicResponder implements AgentResponder {
                 understood: 'Wants to talk to a person from the service desk.',
                 confidence: 0.95,
                 reasoning: ticket
-                  ? `Explicit request for an analyst. ${ticket.id} ${ticket.sla.overdue ? 'is overdue, so it goes to N2' : 'stays with N1'}.`
+                  ? `Explicit request for an analyst. ${ticketNumber(ticket.id)} ${ticket.sla.overdue ? 'is overdue, so it goes to N2' : 'stays with N1'}.`
                   : 'Explicit request for an analyst (handoff rule).',
               }),
             },
@@ -412,15 +413,15 @@ export class BasicResponder implements AgentResponder {
 
   private ticketNotFound(id: string, steps: AgentStep[], trace: MakeTrace) {
     steps.push({
-      label: `looked for ${id}`,
+      label: `looked for ${ticketNumber(id)}`,
       detail: "It is not among this employee's tickets.",
       status: 'error',
     });
     return {
-      text: `I could not find ${id} among your tickets. For privacy, I can only show tickets opened by you.`,
+      text: `I could not find ${ticketNumber(id)} among your tickets. For privacy, I can only show tickets opened by you.`,
       trace: trace({
         intent: 'check_ticket',
-        understood: `Wants to know about ${id}.`,
+        understood: `Wants to know about ${ticketNumber(id)}.`,
         confidence: 0.9,
         reasoning: 'The service desk answered "not found" for this employee.',
       }),
@@ -443,7 +444,7 @@ export class BasicResponder implements AgentResponder {
           { label: 'Talk to an analyst' },
           {
             label: 'Add information',
-            value: `How do I add information to ${this.serviceDesk.numbers.written(ticket.id)}?`,
+            value: `How do I add information to ${ticketNumber(ticket.id)}?`,
           },
           { label: 'No, thanks' },
         ],
@@ -458,7 +459,7 @@ export class BasicResponder implements AgentResponder {
       blocks,
       trace: trace({
         intent: 'check_ticket',
-        understood: `Wants to know about ${ticket.id}.`,
+        understood: `Wants to know about ${ticketNumber(ticket.id)}.`,
         confidence: 0.9,
         reasoning: ticket.sla.overdue ? 'Overdue ticket: the rule is to offer a handoff.' : 'Ticket on time.',
       }),
@@ -489,7 +490,7 @@ export class BasicResponder implements AgentResponder {
       .map((m) => `"${m.text}"`)
       .join(' · ');
     const about = ticket
-      ? `${ticket.id} (${ticket.title}), ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority${ticket.sla.overdue ? ', overdue' : ''}. `
+      ? `${ticketNumber(ticket.id)} (${ticket.title}), ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority${ticket.sla.overdue ? ', overdue' : ''}. `
       : '';
     return `${ctx.user.name} asked to talk to an analyst. ${about}Last messages: ${recent}`;
   }

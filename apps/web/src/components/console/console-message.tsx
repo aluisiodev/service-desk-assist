@@ -1,5 +1,6 @@
 'use client';
 
+import { ticketNumber } from '@sda/domain';
 import { CircleCheck, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatMessage } from '@/lib/chat';
@@ -77,7 +78,7 @@ export function ConsoleMessage({
         {savedTo ? (
           <p className="flex items-center gap-1 text-[12px] text-ink-3">
             <CircleCheck className="size-3.5 text-success-text" aria-hidden="true" />
-            Saved to {savedTo}
+            Saved to {ticketNumber(savedTo)}
           </p>
         ) : (
           mine &&
@@ -159,7 +160,7 @@ function OnlyInChat({
           </option>
           {tickets.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.title ? `${t.id} · ${t.title}` : t.id}
+              {t.title ? `${ticketNumber(t.id)} · ${t.title}` : ticketNumber(t.id)}
             </option>
           ))}
         </select>

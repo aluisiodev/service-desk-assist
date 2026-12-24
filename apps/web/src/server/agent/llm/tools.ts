@@ -11,12 +11,14 @@ import {
   isUrgentHandoff,
   PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
+  ticketNumber,
   type HandoffReason,
   type SupportGroup,
   type TicketView,
 } from '@sda/domain';
 import { ServiceDeskError } from '@sda/ticket-desk';
 import { z } from 'zod';
+import type { MessageBlock } from '../../../lib/chat';
 import { formatDateTime, formatDue, formatRelative } from '../../../lib/format';
 import { company } from '../../company';
 import { falseClaims, type ClaimKind, type FalseClaim } from './claims';
@@ -39,7 +41,17 @@ function turnOf(context: { requestContext?: { get: (key: never) => unknown } | u
 
 /** Did the employee see (or write) this ticket number before the current message was answered? */
 const wasMentioned = (turn: TurnState, id: string): boolean =>
-  turn.ctx.history.some((m) => m.text.includes(id) || JSON.stringify(m.blocks).includes(id));
+  turn.ctx.history.some(
+    (m) =>
+      turn.deps.serviceDesk.numbers.findAll(m.text).includes(id) || m.blocks.some((b) => ticketIdsIn(b).includes(id)),
+  );
+
+function ticketIdsIn(b: MessageBlock): readonly (string | null)[] {
+  if (b.type === 'ticket_card') return [b.ticket.id];
+  if (b.type === 'ticket_list') return b.tickets.map((t) => t.id);
+  if (b.type === 'ticket_draft') return [b.draft.ticketId, b.draft.kind === 'create' ? null : b.draft.data.ticketId];
+  return [];
+}
 
 const dueText = (due: Date, now: Date) => {
   const text = formatDue(due, now);
@@ -49,7 +61,7 @@ const dueText = (due: Date, now: Date) => {
 /** Compact summary (fewer tokens) of a ticket for the model. */
 function summary(t: TicketView, now: Date) {
   return {
-    id: t.id,
+    id: ticketNumber(t.id),
     type: t.type,
     title: t.title,
     category: CATEGORY_LABELS[t.category],
@@ -108,7 +120,7 @@ export const getTicket = createTool({
       const ticket = await turn.sd.getTicket(id);
       turn.remember([ticket]);
       const events = await turn.sd.getTicketEvents(ticket.id).catch(() => []);
-      turn.step({ label: `checked ${ticket.id}` });
+      turn.step({ label: `checked ${ticketNumber(ticket.id)}` });
       turn.step({
         label: 'calculated the deadline',
         detail: ticket.sla.paused
@@ -212,7 +224,7 @@ export const draftTicket = createTool({
         turn.remember([best.ticket]);
         turn.step({
           label: 'found a similar ticket',
-          detail: `${best.ticket.id} (similarity ${best.score}).`,
+          detail: `${ticketNumber(best.ticket.id)} (similarity ${best.score}).`,
         });
         return best.reason === 'open_duplicate'
           ? {
@@ -335,7 +347,7 @@ export const draftTicketUpdate = createTool({
     turn.draft = draft.view;
     turn.step({
       label: action === 'add_info' ? 'prepared the update' : 'prepared the reopening',
-      detail: `${draft.view.id} → ${ticket.id}`,
+      detail: `${draft.view.id} → ${ticketNumber(ticket.id)}`,
     });
     return {
       ok: true,

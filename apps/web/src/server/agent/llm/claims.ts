@@ -1,3 +1,5 @@
+import { ticketNumber } from '@sda/domain';
+
 /**
  * Does the text say something that did not happen? The cards are built from real data, but the
  * text of a reply is the model's own, so every reply goes through these checks before the employee
@@ -30,7 +32,9 @@ export interface Facts {
   readonly transferred: boolean;
   /** Ticket and draft numbers the employee may read about: their own, plus the ones they typed. */
   readonly numbers: ReadonlySet<string>;
-  /** Everything a deadline could have come from: tickets, articles, cards, messages. */
+  /** Finds the ticket numbers in a text. Each ticket system writes them in its own way. */
+  readonly findTicketNumbers: (text: string) => readonly string[];
+  /** Everything a number or a deadline could have come from: tickets, articles, cards, messages. */
   readonly sources: string;
 }
 
@@ -48,7 +52,7 @@ const upTo = (objects: string) =>
 /** "I registered that it is only you": noted a fact, in the conversation. */
 const NOTED = String.raw`(?! that (?:it|you|this|the|only|your)${END})`;
 
-const TICKET = String.raw`tickets?|requests?|incident|case|it|chamados?|solicita[çc][ãa]o|(?:inc|req)-?\d+`;
+const TICKET = String.raw`tickets?|requests?|incident|case|it|chamados?|solicita[çc][ãa]o|(?:inc|req)-?\d+|[a-z]{2,10}-\d{2,}|#\d+`;
 const PERSON = String.raw`analysts?|support|team|n1|n2|someone|specialist|human|analistas?|atendente|suporte|equipe|time|algu[ée]m`;
 /** Who or what can be passed on. */
 const PASSED = String.raw`${PERSON}|you|this|it|case|conversation|ticket|voc[êe]|caso|conversa|chamado`;
@@ -155,9 +159,17 @@ function falseActions(text: string, facts: Facts): FalseClaim[] {
   return found;
 }
 
-const NUMBER = /\b(INC|REQ|D)[-\s]?(\d{2,})\b/gi;
-export const numbersIn = (text: string): string[] =>
-  [...text.matchAll(NUMBER)].map((m) => `${m[1]!.toUpperCase()}-${m[2]}`);
+const DRAFT_NUMBER = /\bD[-\s]?(\d{2,})\b/gi;
+export const draftNumbersIn = (text: string): string[] => [...text.matchAll(DRAFT_NUMBER)].map((m) => `D-${m[1]}`);
+
+function inventedNumbers(text: string, { numbers, findTicketNumbers, sources }: Facts): FalseClaim[] {
+  // A number with only digits may have been written alone ("1234") in what the model read.
+  const wasRead = (n: string) => /^\d+$/.test(n) && new RegExp(`(?<!\\d)${n}(?!\\d)`).test(sources);
+  const mentioned = new Set([...findTicketNumbers(text), ...draftNumbersIn(text)]);
+  return [...mentioned]
+    .filter((n) => !numbers.has(n) && !wasRead(n))
+    .map((n) => ({ kind: 'invented_number', excerpt: ticketNumber(n) }));
+}
 
 const WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, ten: 10, twelve: 12,
@@ -216,12 +228,7 @@ function inventedDeadlines(text: string, sources: string): FalseClaim[] {
 }
 
 export function falseClaims(text: string, facts: Facts): FalseClaim[] {
-  const invented = [...new Set(numbersIn(text))].filter((n) => !facts.numbers.has(n));
-  return [
-    ...falseActions(text, facts),
-    ...invented.map((excerpt): FalseClaim => ({ kind: 'invented_number', excerpt })),
-    ...inventedDeadlines(text, facts.sources),
-  ];
+  return [...falseActions(text, facts), ...inventedNumbers(text, facts), ...inventedDeadlines(text, facts.sources)];
 }
 
 /** "Done!" before "I opened your ticket": on its own, it still says that something was done. */
