@@ -40,7 +40,7 @@ const dueText = (due: Date, now: Date) => {
 };
 
 /** Compact summary (fewer tokens) of a ticket for the model. */
-function summary(t: TicketView) {
+function summary(t: TicketView, now: Date) {
   return {
     id: t.id,
     type: t.type,
@@ -49,7 +49,7 @@ function summary(t: TicketView) {
     status: TICKET_STATUS_LABELS[t.status],
     priority: PRIORITY_LABELS[t.priority],
     opened_at: formatDateTime(t.createdAt),
-    last_update: formatRelative(t.updatedAt),
+    last_update: formatRelative(t.updatedAt, now),
     deadline: t.sla.paused ? 'paused' : t.sla.target,
     overdue: t.sla.overdue,
     can_reopen: t.canReopen,
@@ -82,7 +82,7 @@ export const listTickets = createTool({
       const tickets = await turn.sd.listTickets({ status: include_closed ? 'all' : 'open' });
       turn.remember(tickets);
       turn.step({ label: 'checked your tickets', detail: `${tickets.length} ticket(s) found.` });
-      return { tickets: tickets.map(summary) };
+      return { tickets: tickets.map((t) => summary(t, turn.ctx.now)) };
     } catch (err) {
       return failure(turn, 'could not check the tickets', err);
     }
@@ -110,10 +110,12 @@ export const getTicket = createTool({
       });
       return {
         ticket: {
-          ...summary(ticket),
+          ...summary(ticket, turn.ctx.now),
           description: ticket.description,
           group: ticket.assignedGroup,
-          history: events.slice(-3).map((e) => ({ when: formatRelative(e.at), kind: e.kind, text: e.body })),
+          history: events
+            .slice(-3)
+            .map((e) => ({ when: formatRelative(e.at, turn.ctx.now), kind: e.kind, text: e.body })),
         },
       };
     } catch (err) {
@@ -203,14 +205,14 @@ export const draftTicket = createTool({
             ? {
                 ok: false,
                 reason: 'open_ticket_exists',
-                ticket: summary(best.ticket),
+                ticket: summary(best.ticket, now),
                 guidance:
                   'Do not open another one. Show the existing ticket and offer to add information to it (draft_ticket_update). Only open a new one if the employee says it is a different problem.',
               }
             : {
                 ok: false,
                 reason: 'recently_resolved',
-                ticket: summary(best.ticket),
+                ticket: summary(best.ticket, now),
                 guidance:
                   'It was resolved up to 7 days ago: offer to reopen it (draft_ticket_update with action "reopen").',
               };
