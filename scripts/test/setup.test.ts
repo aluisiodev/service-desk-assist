@@ -130,6 +130,16 @@ describe('npm run setup', () => {
     expect(second.output).not.toContain('verysecret');
   });
 
+  it('connects GLPI, asking only for the address and the tokens', () => {
+    const { status, env } = runSetup([
+      ...['Acme', '', 'America/Sao_Paulo', '', '3', 'https://glpi.acme.example', 'glpi-secret-token', ''],
+      ...['1', 'my-client-id', 'GOCSPX-verysecret', 'https://it.acme.example', '1'],
+    ]);
+    expect(status).toBe(0);
+    expect(env).toMatchObject({ TICKET_SYSTEM: 'glpi', GLPI_USER_TOKEN: 'glpi-secret-token', SIGN_IN: 'oidc' });
+    expect(configProblems({ ...env, NODE_ENV: 'production' } as NodeJS.ProcessEnv)).toEqual([]);
+  });
+
   it('keeps what was already configured, with a copy, and never shows a saved key', () => {
     const existing =
       'COMPANY_NAME=Acme\nLLM_PROVIDER=groq\nGROQ_API_KEY=gsk_verysecret9876\nMY_OWN=1\nSERVICE_DESK_API_KEY=0123456789abcdef0\n';

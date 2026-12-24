@@ -120,6 +120,7 @@ export async function askEverything(t, current) {
     [
       { label: 'Sample service desk, with made-up data (to try it out)', value: 'builtin' },
       { label: "My company's system, through an HTTP API (docs/connectors.md)", value: 'http' },
+      { label: 'GLPI 10 or later (docs/glpi.md shows how to get the token)', value: 'glpi' },
     ],
     known('TICKET_SYSTEM', 'builtin'),
   );
@@ -142,6 +143,22 @@ export async function askEverything(t, current) {
     answers['TICKET_API_FEATURES'] = await t.ask({
       text: 'Optional features your API has (idempotency,history,reopen,transfer,resolve,articles)',
       fallback: known('TICKET_API_FEATURES'),
+      optional: true,
+    });
+    await askSignIn(t, known, answers);
+  } else if (system === 'glpi') {
+    answers['GLPI_URL'] = await t.ask({
+      text: 'Address of GLPI, as people open it in the browser',
+      fallback: known('GLPI_URL'),
+      check: isUrl,
+    });
+    answers['GLPI_USER_TOKEN'] = await t.ask({
+      text: "API token of the assistant's account",
+      fallback: known('GLPI_USER_TOKEN'),
+    });
+    answers['GLPI_APP_TOKEN'] = await t.ask({
+      text: 'Application token, if the API client has one',
+      fallback: known('GLPI_APP_TOKEN'),
       optional: true,
     });
     await askSignIn(t, known, answers);
