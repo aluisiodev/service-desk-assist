@@ -122,18 +122,17 @@ describe('queue: filters, order and allowed actions', () => {
   });
 });
 
-describe('where a reply is saved', () => {
+describe('ticket offered next to the reply', () => {
   const open = { id: 'INC-1', title: 'Slow laptop', status: 'in_progress' } as TicketSummary;
   const other = { id: 'INC-2', title: 'No VPN', status: 'awaiting_user' } as TicketSummary;
   const resolved = { id: 'INC-3', title: 'Old one', status: 'resolved' } as TicketSummary;
   const related = item({ status: 'with_analyst', handoff: handoff({ ticketId: 'INC-1' }) });
-  const target = (c: QueueItem, tickets: TicketSummary[] | null, chosen?: string | null) =>
+  const target = (c: QueueItem, tickets: TicketSummary[] | null, chosen?: string) =>
     replyTicket(c, replyTicketOptions(c, tickets, chosen), chosen);
 
-  it('the ticket behind the handoff, unless the analyst chooses another one or none', () => {
+  it('the ticket behind the handoff, unless the analyst chooses another one', () => {
     expect(target(related, [other, open])).toBe('INC-1');
     expect(target(related, [other, open], 'INC-2')).toBe('INC-2');
-    expect(target(related, [other, open], null)).toBeNull();
   });
 
   it('with no related ticket it never guesses, and a ticket that is not open does not count', () => {
@@ -258,11 +257,18 @@ describe('ConsoleService', () => {
 
   const ticketEvents = (ticketId: string) => desk.forActor(RAFAEL.employeeId).getTicketEvents(ticketId);
 
-  it('the reply is saved to the chosen ticket, as the analyst, and restarts its deadline', async () => {
+  it('only a reply that the analyst saves as an update reaches the ticket and restarts its deadline', async () => {
     const id = await transferAna();
     await consoleService.act(JULIANA, id, 'assume');
-    const before = await desk.forActor(ANA.employeeId).getTicket('INC-20311');
-    expect(before.sla.overdue).toBe(true);
+    const sla = async () => (await desk.forActor(ANA.employeeId).getTicket('INC-20311')).sla;
+    const before = await ticketEvents('INC-20311');
+
+    // Said only in the chat: the ticket is as late as it was.
+    for (const text of ['One moment, please.', 'I am looking into it, and I will replace the battery today.']) {
+      expect((await consoleService.reply(JULIANA, id, text)).ticketWarning).toBeNull();
+    }
+    expect(await ticketEvents('INC-20311')).toEqual(before);
+    expect((await sla()).overdue).toBe(true);
 
     const { ticketWarning } = await consoleService.reply(JULIANA, id, 'I will replace the battery today.', 'INC-20311');
     expect(ticketWarning).toBeNull();
@@ -272,11 +278,8 @@ describe('ConsoleService', () => {
       actorType: 'analyst',
       actorId: JULIANA.employeeId,
     });
-    expect((await desk.forActor(ANA.employeeId).getTicket('INC-20311')).sla.overdue).toBe(false);
-
-    const saved = (await ticketEvents('INC-20311')).length;
-    await consoleService.reply(JULIANA, id, 'Just between us.');
-    expect(await ticketEvents('INC-20311')).toHaveLength(saved);
+    expect((await sla()).overdue).toBe(false);
+    expect(await ticketEvents('INC-20311')).toHaveLength(before.length + 1);
   });
 
   it('a reply that cannot be saved to the ticket still reaches the employee, with a warning', async () => {
@@ -317,6 +320,11 @@ describe('ConsoleService', () => {
       body: 'Replaced the battery',
       actorId: JULIANA.employeeId,
     });
+
+    // The answer got lost and the browser sent the same request again: one resolution, one notice.
+    const again = await consoleService.resolveTicket(JULIANA, id, 'INC-20311', input);
+    expect(again.messages).toEqual(messages);
+
     const { tickets, canResolve } = await consoleService.tickets(JULIANA, id);
     expect(canResolve).toBe(true);
     expect(tickets.find((t) => t.id === 'INC-20311')?.status).toBe('resolved');
@@ -332,12 +340,22 @@ describe('ConsoleService', () => {
     });
   });
 
+  it('the same resolution sent twice at the same time shows one notice', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const resolve = () => consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '1' });
+    await Promise.all([resolve(), resolve()]);
+    const notices = (await repo.listMessages(id)).filter((m) => m.text.includes('marked INC-20311 as resolved'));
+    expect(notices).toHaveLength(1);
+  });
+
   it('a ticket reopened in the same conversation can be resolved again', async () => {
     const id = await transferAna();
     await consoleService.act(JULIANA, id, 'assume');
     await consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '1' });
     await desk.forActor(ANA.employeeId).reopenTicket('INC-20311', { reason: 'It is slow again.' }, 'reopen');
-    await consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '2' });
+    const { messages } = await consoleService.resolveTicket(JULIANA, id, 'INC-20311', { requestId: '2' });
+    expect(messages.filter((m) => m.text.includes('marked INC-20311 as resolved'))).toHaveLength(2);
     expect((await desk.forActor(ANA.employeeId).getTicket('INC-20311')).status).toBe('resolved');
   });
 

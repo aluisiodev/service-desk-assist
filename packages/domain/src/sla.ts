@@ -3,7 +3,8 @@ import { SLA_RUNNING_STATUSES, type Priority, type SlaInfo, type Ticket } from '
 
 /**
  * Service desk deadlines. The deadline applies to the first reply and to every update
- * from support; once it passes, the ticket is overdue.
+ * from support; once it passes, the ticket is overdue. An update is something recorded in the
+ * ticket by an analyst: a comment or a new status. What is only said in the chat does not count.
  *
  * "Critical" uses clock time by default because there is a 24-hour on-call shift for critical tickets.
  */

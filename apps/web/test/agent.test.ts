@@ -40,7 +40,7 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) 
     clock: () => NOW,
     log: () => {},
   });
-  return { service, sd, primary, backup, repo, drafts };
+  return { service, responder, sd, primary, backup, repo, drafts };
 }
 
 const agentReply = (messages: ChatMessage[]) => messages.filter((m) => m.role === 'agent').at(-1)!;
@@ -251,6 +251,12 @@ describe('rules enforced by the code', () => {
     expect(agentReply(messages).text).toMatch(/called an analyst/);
     const stored = await service.getOrStart(ANA);
     expect(stored).toMatchObject({ handoffReason: 'low_confidence', handoffConfidence: 0.2 });
+  });
+
+  it('only a request for a person skips the AI, not a sentence about human resources', async () => {
+    const { responder } = await setup({ primary: [] });
+    expect(responder.usesRules('Can I talk to a human?')).toBe(true);
+    expect(responder.usesRules('I want to talk to the human resources department')).toBe(false);
   });
 
   it('an explicit request for an analyst goes through the rules, with no AI cost', async () => {

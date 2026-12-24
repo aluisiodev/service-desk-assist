@@ -54,6 +54,8 @@ export interface ConversationOwner {
 }
 
 export interface NewMessage {
+  /** For a message that must appear only once: storing the same id again keeps the first one. */
+  readonly id?: string;
   readonly role: MessageRole;
   readonly authorId: string | null;
   readonly authorName: string | null;
@@ -217,14 +219,15 @@ export class ConversationRepository {
     onlyWithAgent: boolean,
   ): Promise<ChatMessage | null> {
     const condition = onlyWithAgent ? `AND status = 'agent'` : '';
-    const id = randomUUID();
+    const id = message.id ?? randomUUID();
     const at = now.toISOString();
     const countIncrement = message.role === 'employee' && message.countsTowardLimit ? 1 : 0;
     await this.db.batch(
       [
         {
           sql: `INSERT INTO messages (id, conversation_id, role, author_id, author_name, text, blocks, trace, created_at)
-                SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM conversations WHERE id = ? ${condition}`,
+                SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM conversations WHERE id = ? ${condition}
+                ON CONFLICT (id) DO NOTHING`,
           args: [
             id,
             message.role,

@@ -92,7 +92,9 @@ export class ConsoleService {
   }
 
   /**
-   * Sends the reply to the employee and, with `ticketId`, saves it to that ticket as the analyst.
+   * Sends the reply to the employee. With `ticketId`, the analyst chose to record it as an update
+   * of that ticket: it is saved there in their name, which counts as a support reply for the
+   * deadline. Without it, nothing reaches the ticket: "one moment" does not make it on time.
    * The employee comes first: if the ticket system fails, the reply was sent anyway and the
    * analyst is told that it may be missing from the ticket.
    */
@@ -152,7 +154,14 @@ export class ConsoleService {
     ];
     await this.repo.appendMessage(
       conversationId,
-      { role: 'system', authorId: null, authorName: null, text: text.filter(Boolean).join(' ') },
+      {
+        // The same request sent twice is one resolution, so the employee gets one notice.
+        id: `resolved-${conversationId}-${ticket.id}-${requestId}`,
+        role: 'system',
+        authorId: null,
+        authorName: null,
+        text: text.filter(Boolean).join(' '),
+      },
       now,
     );
     return this.snapshot(conversationId);

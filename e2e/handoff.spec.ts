@@ -87,7 +87,7 @@ test('an overdue ticket goes to N2 with the reason and the related ticket', asyn
   await expect(rafael.getByText('Closed by Rafael Lima').first()).toBeVisible();
 });
 
-test('the analyst replies in the ticket, resolves it and the employee sees it', async ({ browser }) => {
+test('the analyst updates the ticket with a reply, resolves it and the employee sees it', async ({ browser }) => {
   const diego = await personFor(browser, DIEGO);
   await freshChat(diego);
   await send(diego, 'I want to talk to an analyst');
@@ -105,18 +105,24 @@ test('the analyst replies in the ticket, resolves it and the employee sees it', 
   await juliana.getByRole('button', { name: 'Take', exact: true }).click();
   const resolve = ticket.first().getByRole('button');
   const id = (await resolve.getAttribute('aria-label'))!.replace('Resolve ', '');
-  const saveTo = juliana.getByLabel('Also save to');
-  await expect(saveTo).toHaveValue('');
-  await saveTo.selectOption(id);
+  // No ticket behind this handoff: she chooses one and says that this reply is an update.
+  const target = juliana.getByLabel('Ticket to update');
+  const isUpdate = juliana.getByRole('checkbox', { name: 'Save as an update of' });
+  await expect(target).toHaveValue('');
+  await expect(isUpdate).toBeDisabled();
+  await target.selectOption(id);
+  await expect(isUpdate).not.toBeChecked();
+  await isUpdate.check();
   await juliana.getByLabel('Reply to Diego Ramos').fill('I am changing the cable now.');
   await juliana.getByRole('button', { name: 'Send' }).click();
   await expect(diego.getByText('I am changing the cable now.')).toBeVisible();
+  await expect(isUpdate).not.toBeChecked();
 
   await resolve.click();
   await panel.getByLabel(/How was it solved/).fill('New network cable.');
   await panel.getByRole('button', { name: 'Mark as resolved' }).click();
   await expect(panel.getByRole('listitem').filter({ hasText: id }).getByText('Resolved')).toBeVisible();
-  await expect(saveTo).toHaveValue('');
+  await expect(target).toHaveCount(0);
   await expect(diego.getByText(`Juliana Costa marked ${id} as resolved`)).toBeVisible();
   await expect(diego.getByText(/How it was solved: New network cable\./)).toBeVisible();
   await juliana.getByRole('button', { name: 'Close', exact: true }).click();

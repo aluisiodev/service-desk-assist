@@ -3,7 +3,9 @@
 ## Unreleased
 
 - Fix: with a draft waiting, a message with a long code and several words froze the whole server.
-- The analyst's reply is also saved to the ticket behind the handoff, in the analyst's name. In the console, "Also save to" changes the ticket or turns it off.
+- The analyst can save a reply to the ticket as an update, in their name. Only then does it restart the deadline: "one moment, please" does not make an overdue ticket look on time.
+- Fix: in basic mode, "I need the human resources portal" called an analyst, and "can I have an analyst" or "I need help from a real person" did not. With AI, a sentence about human resources no longer skips it.
+- Fix: resolving a ticket twice with the same request repeated the notice in the chat.
 - The analyst resolves a ticket from the console, saying how it was solved. The employee is told in the chat.
 - New optional connector operation, `resolveTicket` (`resolve` in `TICKET_API_FEATURES`). Without it, the console has no Resolve button.
 - Information written as "INC-123: text" is now a draft to confirm, instead of being saved right away.

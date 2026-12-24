@@ -305,8 +305,12 @@ function Composer({
   onReply: (text: string, ticketId: string | null) => Promise<boolean>;
 }) {
   const [text, setText] = useState('');
-  /** undefined: the analyst did not choose, so the ticket behind the handoff is used. */
-  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const [chosen, setChosen] = useState<string>();
+  /**
+   * Off for every new reply. An update counts as a support reply for the deadline of the ticket,
+   * so "one moment" must not become one by accident.
+   */
+  const [isUpdate, setIsUpdate] = useState(false);
   const options = replyTicketOptions(c, tickets, chosen);
   const ticketId = replyTicket(c, options, chosen);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -319,7 +323,9 @@ function Composer({
   const submit = async () => {
     const value = text.trim();
     if (!value || busy) return;
-    if (await onReply(value, ticketId)) setText('');
+    if (!(await onReply(value, isUpdate ? ticketId : null))) return;
+    setText('');
+    setIsUpdate(false);
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -383,21 +389,36 @@ function Composer({
               Send
             </button>
           </form>
-          <label className="flex min-w-0 max-w-full items-center gap-1.5 self-start text-[12.5px] text-ink-3">
-            <span className="shrink-0">Also save to</span>
-            <select
-              value={ticketId ?? ''}
-              onChange={(e) => setChosen(e.target.value || null)}
-              className="h-7 min-w-0 max-w-[340px] truncate rounded-md border border-ink/12 bg-paper px-1.5 text-[12.5px] font-medium text-ink-2"
-            >
-              <option value="">no ticket, only this conversation</option>
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.title ? `${o.id} · ${o.title}` : o.id}
-                </option>
-              ))}
-            </select>
-          </label>
+          {options.length > 0 && (
+            <div className="flex flex-col gap-1 text-[12.5px] text-ink-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <label className="flex shrink-0 items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={isUpdate && ticketId !== null}
+                    disabled={ticketId === null}
+                    onChange={(e) => setIsUpdate(e.target.checked)}
+                    className="size-3.5 accent-cta"
+                  />
+                  Save as an update of
+                </label>
+                <select
+                  aria-label="Ticket to update"
+                  value={ticketId ?? ''}
+                  onChange={(e) => setChosen(e.target.value)}
+                  className="h-7 min-w-0 max-w-[340px] flex-1 truncate rounded-md border border-ink/12 bg-paper px-1.5 text-[12.5px] font-medium text-ink-2"
+                >
+                  {ticketId === null && <option value="">choose a ticket</option>}
+                  {options.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.title ? `${o.id} · ${o.title}` : o.id}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {isUpdate && ticketId !== null && <span>Counts as a support reply for the deadline.</span>}
+            </div>
+          )}
         </>
       ) : (
         notice && (

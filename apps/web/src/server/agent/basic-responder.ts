@@ -10,28 +10,12 @@ import { ServiceDeskError, type ActorTicketDesk, type RetryInfo } from '@sda/tic
 import type { DraftService } from '../drafts/service';
 import { isApproval } from '../drafts/text-replies';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
+import { wantsAnalyst } from './analyst-request';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
 export const BASIC_ENGINE = 'service desk rules (no AI)';
 
-/**
- * Asks for a person: "talk to an analyst", "I need a human", "analyst please". The word alone
- * inside a sentence is not a request ("I am a business analyst and…").
- */
-const PERSON = '(?:(?:it|support|human|real|live|another) )*(?:analyst|agent|human|person|someone|somebody)';
-const WANTS_ANALYST = [
-  new RegExp(`^(?:(?:an?|the) )?${PERSON}(?: please)?$`),
-  new RegExp(
-    `\\b(?:talk|speak|chat|connect me|transfer me|put me through) (?:to|with) (?:(?:an?|the|your) )?${PERSON}\\b`,
-  ),
-  new RegExp(
-    `\\b(?:call|get me|want|need|prefer|ask for|is there|can|could|let) (?:an?|the|your) (?:(?:it|support|real|live) )*(?:analyst|human|real person)\\b`,
-  ),
-];
-const REFUSES_ANALYST =
-  /\b(?:do not|don t|never|no) (?:(?:want|need|have|like|to|talk|speak|chat|with|call|an?|the) )*(?:analyst|human|person|someone)\b/;
-const wantsAnalyst = (t: string) => WANTS_ANALYST.some((request) => request.test(t)) && !REFUSES_ANALYST.test(t);
 const ASKS_STATUS = /\b(status|my tickets?|open tickets?|progress|any update)\b/;
 const HOW_TO_COMMENT = /\b(how (do|can) i add|add (some |more )?info(rmation)?)\b/;
 const WANTS_NEW_TICKET = /\b(open|create|register|log|submit|new)\b.{0,12}\bticket\b/;
@@ -136,7 +120,7 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 2) Asked for an analyst
-      if (wantsAnalyst(t)) {
+      if (wantsAnalyst(ctx.text)) {
         const ticket = await this.lastTicketInContext(ctx, sd);
         const group: SupportGroup = ticket?.sla.overdue ? 'N2' : 'N1';
         const handoff: HandoffRequest = {
