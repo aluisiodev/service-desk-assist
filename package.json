@@ -11,7 +11,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22.13"
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",

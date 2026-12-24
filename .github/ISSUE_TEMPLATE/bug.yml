@@ -1,0 +1,30 @@
+name: Something does not work
+description: The app, a connector or the installation
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Remove names, emails and tokens before pasting anything here. This page is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can someone else see it?
+      description: The messages you sent, or the commands you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of npm run doctor
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Where it runs
+      placeholder: Docker on Ubuntu 24.04, TICKET_SYSTEM=glpi, Gemini

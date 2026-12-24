@@ -1,7 +1,7 @@
 import { ServiceDeskError } from '@sda/ticket-desk';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ConversationError } from './conversations/service';
+import { ConversationError } from './conversations/errors';
 import { logger, requestId } from './log';
 
 const log = logger('api');

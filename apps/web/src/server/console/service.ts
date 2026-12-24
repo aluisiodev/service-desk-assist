@@ -25,7 +25,8 @@ import { toTicketSummary } from '../agent/ticket-summary';
 import { company } from '../company';
 import type { SessionUser } from '../auth/sessions';
 import { replyOperation, type Conversation, type ConversationRepository } from '../conversations/repository';
-import { ConversationError, type ConversationService } from '../conversations/service';
+import { ConversationError } from '../conversations/errors';
+import type { ConversationService } from '../conversations/service';
 import { logger, type Logger } from '../log';
 
 export interface ConsoleServiceDeps {
