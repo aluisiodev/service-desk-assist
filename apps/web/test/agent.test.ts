@@ -27,7 +27,7 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) 
   const deps = { serviceDesk: sd.access, drafts };
   const primary = scriptedModel(scripts.primary);
   const backup = scriptedModel(scripts.backup ?? []);
-  const basic = new BasicResponder(sd.access);
+  const basic = new BasicResponder(sd.access, drafts);
   const chain: AgentResponder[] = [new LlmResponder({ name: 'main AI', model: primary.model, deps })];
   if (scripts.backup) chain.push(new LlmResponder({ name: 'backup AI', model: backup.model, deps }));
   chain.push(basic);

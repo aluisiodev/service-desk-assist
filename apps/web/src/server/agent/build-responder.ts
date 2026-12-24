@@ -24,7 +24,7 @@ export function buildResponder(
   deps: TurnDeps,
   budget?: AiBudget,
 ): { responder: AgentResponder; chain: string[] } {
-  const basic = new BasicResponder(deps.serviceDesk);
+  const basic = new BasicResponder(deps.serviceDesk, deps.drafts);
   const make = (p: LlmProvider | 'none'): AgentResponder | null => {
     const options = p === 'none' ? null : providerOptions(p, config.llm);
     return options && new LlmResponder({ ...options, deps });

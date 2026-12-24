@@ -250,6 +250,7 @@ export const draftTicket = createTool({
           impact: input.impact,
           dueAt: due.toISOString(),
           slaTarget: target,
+          ...(input.is_different_problem ? { notDuplicate: true } : {}),
         },
       },
       now,

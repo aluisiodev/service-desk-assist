@@ -55,7 +55,7 @@ beforeEach(async () => {
   ai = new FakeAi();
   service = new ConversationService({
     repo,
-    responder: new RoutedResponder(new BasicResponder(sd.access), ai, sd.access.numbers),
+    responder: new RoutedResponder(new BasicResponder(sd.access, drafts), ai, sd.access.numbers),
     serviceDesk: sd.access,
     drafts,
     clock: () => NOW,
@@ -69,6 +69,18 @@ const roles = (messages: readonly ChatMessage[]) => messages.map((m) => m.role);
 async function pendingDraft(priority: 'low' | 'critical' = 'low') {
   const conversation = await service.getOrStart(ANA);
   const { view } = await drafts.create(conversation.id, ANA.employeeId, draft(priority), NOW);
+  const card = await repo.appendAgentReply(
+    conversation.id,
+    {
+      role: 'agent',
+      authorId: null,
+      authorName: 'a',
+      text: 'Review it',
+      blocks: [{ type: 'ticket_draft', draft: view }],
+    },
+    NOW,
+  );
+  await drafts.drafts.attachMessage(view.id, card!.id);
   return { conversation, draftId: view.id };
 }
 const draftStatus = async (id: string) => (await drafts.drafts.findById(id))?.view.status;
@@ -109,12 +121,78 @@ describe('confirming a draft by text', () => {
     'ok, you can send it',
     'looks good, create it',
     'perfect, go ahead',
+    'confirm it',
+    'that is correct',
+    'yes it is',
+    'please do',
   ])('"%s" creates it', async (text) => {
     const { draftId } = await pendingDraft();
     await service.sendEmployeeMessage(ANA, text);
     expect(await draftStatus(draftId)).toBe('confirmed');
     expect(ai.calls).toBe(0);
   });
+});
+
+describe('what a "yes" answers', () => {
+  it('after another reply, it does not confirm the draft; the button still does', async () => {
+    const { draftId } = await pendingDraft();
+    await service.sendEmployeeMessage(ANA, 'Do you also handle printers?');
+    await service.sendEmployeeMessage(ANA, 'yes');
+    expect(await draftStatus(draftId)).toBe('pending');
+    expect(ai.calls).toBe(2);
+    await service.confirmDraft(ANA, draftId);
+    expect(await draftStatus(draftId)).toBe('confirmed');
+  });
+
+  it('information for a ticket is only saved after the confirmation', async () => {
+    const before = await desk().getTicketEvents('INC-20311');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'INC-20311: please tell me the current status');
+    expect(messages.at(-1)?.blocks[0]).toMatchObject({ type: 'ticket_draft', draft: { kind: 'comment' } });
+    expect(await desk().getTicketEvents('INC-20311')).toHaveLength(before.length);
+    await service.sendEmployeeMessage(ANA, 'yes');
+    expect((await desk().getTicketEvents('INC-20311')).at(-1)).toMatchObject({
+      kind: 'comment',
+      body: 'please tell me the current status',
+    });
+  });
+});
+
+describe('a similar ticket opened after the draft was prepared', () => {
+  const tickets = async () => (await desk().listTickets()).length;
+
+  it('is shown instead of opening a second one; confirming again opens it', async () => {
+    const { draftId: first } = await pendingDraft();
+    await service.confirmDraft(ANA, first);
+    const before = await tickets();
+
+    const { draftId } = await pendingDraft();
+    const warned = await service.confirmDraft(ANA, draftId);
+    expect(warned.messages.at(-1)?.text).toMatch(/INC-20517 is already open/);
+    expect(warned.messages.at(-1)?.blocks[0]).toMatchObject({ type: 'ticket_card', ticket: { id: 'INC-20517' } });
+    expect(await draftStatus(draftId)).toBe('pending');
+    expect(await tickets()).toBe(before);
+
+    // A "yes" now would be ambiguous (the same problem or a different one?): only the button counts.
+    await service.sendEmployeeMessage(ANA, 'yes');
+    expect(await tickets()).toBe(before);
+
+    await service.confirmDraft(ANA, draftId);
+    expect(await draftStatus(draftId)).toBe('confirmed');
+    expect(await tickets()).toBe(before + 1);
+  });
+
+  it('"Cancel the draft" gives it up', async () => {
+    await service.confirmDraft(ANA, (await pendingDraft()).draftId);
+    const { draftId } = await pendingDraft();
+    await service.confirmDraft(ANA, draftId);
+    await service.sendEmployeeMessage(ANA, 'Cancel the draft');
+    expect(await draftStatus(draftId)).toBe('cancelled');
+  });
+});
+
+it('two first visits at the same time share one conversation', async () => {
+  const visits = await Promise.all([1, 2, 3].map(() => service.getOrStart(ANA)));
+  expect(new Set(visits.map((c) => c.id)).size).toBe(1);
 });
 
 describe('a question that starts with the ticket number', () => {

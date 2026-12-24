@@ -23,7 +23,7 @@ describe('ticket numbers of each system', () => {
       'any update on this',
       "what's the status of it",
       'when will this be fixed',
-      'Good morning. Can someone look at it today?',
+      'Any news? When will it be fixed?',
     ])
       expect(n.readComment(`INC-20311: ${body}`)).toBeNull();
     for (const body of [
@@ -31,6 +31,7 @@ describe('ticket numbers of each system', () => {
       'is still freezing after the restart',
       'when I open Excel it freezes',
       'the page http://intranet/?id=3 fails too',
+      'Excel freezes too. Can someone look at it today?',
     ])
       expect(n.readComment(`INC-20311: ${body}`)).toEqual({ id: 'INC-20311', body });
   });

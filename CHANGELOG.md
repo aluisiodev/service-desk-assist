@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Information written as "INC-123: text" is now a draft to confirm, instead of being saved right away.
+- Fix: a "yes" confirmed a waiting draft even when it answered something else. By text, it only counts right after the draft; the Confirm button always works.
+- Fix: a ticket similar to one opened after the draft was prepared was created anyway. The employee now sees the open ticket and decides.
+- Fix: two first visits at the same time opened two conversations.
+- Basic mode asks whether the problem is solved when it is not sure, and the word "analyst" alone in a sentence no longer calls one.
 - Fix: with a draft waiting, thanks or a goodbye ("great, thanks", "ok, that's all") created the ticket. Only an explicit yes confirms by text now; in basic mode, thanks reminds the employee that the draft was not sent.
 - Fix: a question after a ticket number ("INC-20311: any news?") was saved as a comment on the ticket. It is now answered instead.
 - Fix: basic mode took "still not fixed" as solved.

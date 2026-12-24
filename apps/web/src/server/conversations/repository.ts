@@ -179,18 +179,20 @@ export class ConversationRepository {
     return rs.rows.map(toConversation);
   }
 
-  async create(owner: ConversationOwner, now: Date): Promise<Conversation> {
+  /** One open conversation per employee: two first visits at the same time get the same one. */
+  async createIfNoneActive(owner: ConversationOwner, now: Date): Promise<Conversation> {
     const id = `c_${randomUUID()}`;
     const at = now.toISOString();
     await this.db.execute({
       sql: `INSERT INTO conversations (id, employee_id, employee_name, employee_email, employee_department, status,
               last_message_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, 'agent', ?, ?, ?)`,
-      args: [id, owner.id, owner.name, owner.email, owner.department, at, at, at],
+            SELECT ?, ?, ?, ?, ?, 'agent', ?, ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM conversations WHERE employee_id = ? AND status != 'closed')`,
+      args: [id, owner.id, owner.name, owner.email, owner.department, at, at, at, owner.id],
     });
-    const created = await this.findById(id);
-    if (!created) throw new Error('Created conversation not found');
-    return created;
+    const active = await this.findActiveByEmployee(owner.id);
+    if (!active) throw new Error('Created conversation not found');
+    return active;
   }
 
   /** Stores a message and updates the conversation summary, atomically. */
@@ -271,6 +273,15 @@ export class ConversationRepository {
     const rs = await this.db.execute({ sql: 'SELECT * FROM messages WHERE id = ?', args: [id] });
     const row = rs.rows[0];
     return row ? toMessage(row) : null;
+  }
+
+  /** The last thing the assistant or an analyst said (system notices do not count). */
+  async lastReplyId(conversationId: string): Promise<string | null> {
+    const rs = await this.db.execute({
+      sql: `SELECT id FROM messages WHERE conversation_id = ? AND role IN ('agent', 'analyst') ORDER BY seq DESC LIMIT 1`,
+      args: [conversationId],
+    });
+    return rs.rows[0] ? text(rs.rows[0], 'id') : null;
   }
 
   /** Updates the blocks of a message (e.g. a draft that became "confirmed"). */
