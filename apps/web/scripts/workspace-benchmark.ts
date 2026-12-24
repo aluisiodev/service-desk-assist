@@ -4,7 +4,7 @@
  *   npm run build && npm run benchmark:workspace           → 100 tickets
  *   npm run benchmark:workspace -- 30                      → 30 tickets
  *
- * Why: the README says that retries and the Idempotency-Key survive outages without duplicating
+ * Why: integrations/google-workspace/README.md says that retries and the Idempotency-Key survive outages without duplicating
  * tickets. This script produces the numbers behind that sentence. It starts the production build
  * and the service desk on their own ports, with temporary databases (yours are not touched), sends
  * the tickets over HTTP with the same retry policy as the Apps Script, sends all of them again with

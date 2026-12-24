@@ -61,6 +61,24 @@ The criteria look at behavior: the draft and its data, the handoff, the tickets 
 
 Add a line to `apps/web/evals/cases/development.ts` (or `held-out.ts`), under its topic: an id, a title, what the employee writes and what is expected. The kinds of expected result are in `expect.ts`. `npm test` then plays the case twice, without AI: an ideal agent must pass, which proves that the expected result is possible, and a careless one must fail.
 
+## Results
+
+**The current version has not been measured with a real AI yet.** When it is, its result comes here and one line goes to the README.
+
+<details>
+<summary>Old version (2026-10-28): ten cases, in Portuguese</summary>
+
+**These numbers do not describe the current version.** They come from the ten original cases, in Portuguese, before the project was translated. 
+| Provider | Score | Perfect cases | Time and tokens per reply | What failed |
+|---|---|---|---|---|
+| Gemini (`gemini-flash-lite-latest`), main | **44/44 (100%)** | 10/10 | 3.0 s · 6.2k tokens | — |
+| Groq (`openai/gpt-oss-120b`), fallback | 30/44 (68%) | 7/10 | 26 s · 5.2k tokens | 2 cases with a malformed tool call even after the new attempt, and 1 timeout. In the 7 it answered, it decided correctly. |
+| Groq (`qwen/qwen3.8-27b`), tested as an alternative | 14/44 (32%) | 3/10 | 18 s · 3.4k tokens | 8 replies with errors. Worse than gpt-oss: I kept gpt-oss as the fallback. |
+
+In the first round Gemini scored 91%: the evals showed that it did not check the tickets when it was told about a problem (it missed the open INC-20311). One line in the instructions fixed it, and the next round confirmed it. That is what evals are for. In the app, when Groq fails, basic mode answers; it is a best-effort fallback.
+
+</details>
+
 ## Publishing a result
 
-Run the held-out set with the version to be published, without local changes, and copy the numbers of the `.md` report with the date, the model and the commit. A failed run counts too: running again until the number looks good is the same as having no separate set.
+Run the held-out set with the version to be published, without local changes, and copy the numbers of the `.md` report to [Results](#results) with the date, the model and the commit. A failed run counts too: running again until the number looks good is the same as having no separate set.

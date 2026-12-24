@@ -1,7 +1,7 @@
 # Render Blueprint (render.com → New → Blueprint). A single web service runs both processes
 # (`npm start`): the app on Render's port and the service desk on localhost:4010.
 # The free plan has no persistent disk: both databases live on Turso (libSQL), which has a
-# free plan. See "Deploying" in the README.
+# free plan. See "Deploying" in docs/operations.md.
 services:
   - type: web
     name: service-desk-assist

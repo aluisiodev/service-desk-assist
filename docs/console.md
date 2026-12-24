@@ -1,0 +1,12 @@
+# The analyst console
+
+![The console: the queue, the conversation with the handoff summary, and the tickets of the employee](console.png)
+
+- **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (`SLA_CRITICAL` for a critical case or a possible security incident, `SLA_HANDOFF` for the rest: 1 hour and 2 business hours by default), which turns red when it is late. Those urgent ones come first, then the shortest deadline.
+- Full **conversation**, with the **handoff summary** pinned at the top (reason, group, confidence, related ticket) and each agent reply with its decision record. Draft cards look the way the employee sees them, without their buttons.
+- **Actions:** **Take** (the agent pauses and the employee is told), **reply**, **resolve a ticket**, **Hand back to agent** and **Close**. Only whoever took it can reply and resolve; for the other analysts, the conversation shows as "With Rafael Lima", with no actions.
+- **Replies in the ticket:** with "Save as an update of", below the reply, it is also saved to the ticket in the analyst's name and counts as a support reply for the deadline. The ticket behind the handoff is already selected; the analyst can choose another open one. The box is off for every new reply, so "one moment, please" never makes an overdue ticket look on time. Each reply shows where it is: "Saved to INC-20311" or "Only in the chat", with **Save to a ticket** next to it for the one that was forgotten, even after the conversation is closed (the deadline then counts from the moment it is saved). If the ticket system fails, the employee gets the reply anyway, the analyst sees a warning and can save it again.
+- **Resolve**, on each open ticket of the side panel: asks how it was solved, saves it to the ticket history and tells the employee in the chat. The button only shows up if the ticket system can do it (see [docs/connectors.md](connectors.md)).
+- **Side panel** with the employee and their tickets in the service desk (open first, with the deadline), highlighting the ticket behind the handoff.
+- **Automatic updates:** the queue every 5 s, the open conversation every 3 s and the tickets every 30 s. The tab title shows how many conversations are waiting for the analyst's group.
+- Works on a phone: queue and conversation on separate screens, with the tickets panel on top.
