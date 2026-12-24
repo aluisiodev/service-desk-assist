@@ -146,5 +146,29 @@ export function describeConnector(name: string, setup: () => Promise<ConnectorUn
         expect(history).toContain('Room 4 projector, client meeting.');
       }
     });
+
+    it('lets only an analyst resolve a ticket, when the system supports it', async () => {
+      const { id } = await open();
+      const note = 'Replaced the projector cable.';
+      const refused = { kind: 'forbidden' };
+      await expect(desk.forActor(sut.employee.id).resolveTicket(id, { note }, 'k-1')).rejects.toMatchObject(refused);
+      const assistant = desk.forActor(sut.analyst.id, { viaAgent: true });
+      await expect(assistant.resolveTicket(id, { note }, 'k-2')).rejects.toMatchObject(refused);
+
+      const analyst = desk.forActor(sut.analyst.id);
+      expect(desk.canResolve).toBe(sut.connector.resolveTicket !== undefined);
+      if (!desk.canResolve) {
+        const unsupported = { code: 'resolve_not_supported' };
+        await expect(analyst.resolveTicket(id, { note }, 'k-3')).rejects.toMatchObject(unsupported);
+        return;
+      }
+      expect(await analyst.resolveTicket(id, { note }, 'k-3')).toMatchObject({ id, status: 'resolved' });
+      expect((await analyst.resolveTicket(id, { note }, 'k-3')).status).toBe('resolved');
+      await expect(analyst.resolveTicket(id, {}, 'k-4')).rejects.toMatchObject({ code: 'ticket_closed' });
+      if (sut.connector.getHistory) {
+        const bodies = (await analyst.getTicketEvents(id)).map((e) => e.body);
+        expect(bodies.filter((body) => body === note)).toHaveLength(1);
+      }
+    });
   });
 }

@@ -21,6 +21,7 @@ These rules are in `packages/ticket-desk`, not in the connector, so they hold wh
 - **Privacy:** employees only see their own tickets. Someone else's ticket is "not found". Lists are filtered again, in case the system ignores the filter.
 - **Duplicates:** a ticket almost identical to an open one from the same person is refused.
 - **No double tickets:** each confirmed draft has a key. After a timeout, the next attempt looks for the ticket before creating another one, even if the system has no idempotency.
+- **Only analysts resolve:** the console asks on behalf of an analyst, and the assistant never can.
 - **Deadlines:** calculated from the priority, in business hours.
 - **Missing features:** what the system does not have is hidden or replaced (see the table below).
 
@@ -71,6 +72,7 @@ A **person** needs `id`, `name` and `email`. Send `"role": "analyst"` for who ca
 | `history` | `GET /tickets/{id}/events` → `{ "events": [{ "at", "kind", "body" }] }` | The assistant does not see earlier comments, and a comment saved just before a timeout may be repeated |
 | `reopen` | `POST /tickets/{id}/reopen` with `reason` | The assistant never offers to reopen |
 | `transfer` | `POST /tickets/{id}/transfer` with `group` and `summary` | The summary is added to the ticket as information |
+| `resolve` | `POST /tickets/{id}/resolve` with `note` (how it was solved, optional) | The console has no **Resolve** button |
 | `articles` | `GET /articles?q=…&limit=…` → `{ "articles": [{ "id", "title", "body" }] }` | No help center suggestions |
 
 `kind` is `created`, `comment`, `status_changed`, `transferred` or `reopened` (default: `comment`).
@@ -94,7 +96,7 @@ Keep the quotes around `"#"`: in a `.env` file, a bare `#` starts a comment.
 
 ## Writing a connector
 
-1. Implement `TicketConnector` (`packages/ticket-desk/src/connector.ts`): create, get, list and comment. Reopen, transfer and history are optional. The connector only translates; the rules stay in the core.
+1. Implement `TicketConnector` (`packages/ticket-desk/src/connector.ts`): create, get, list and comment. Reopen, transfer, resolve and history are optional. The connector only translates; the rules stay in the core.
 2. Say where the people come from (`PeopleDirectory`) and, if there is one, the `HelpCenter`.
 3. Add its name to `TICKET_SYSTEMS` and build it in `apps/web/src/server/tickets/ticket-system.ts`.
 4. Run the shared tests against it:

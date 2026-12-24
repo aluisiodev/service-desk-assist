@@ -13,8 +13,16 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import type { ChatMessage } from '@/lib/chat';
-import { allowedActions, queueBadge, type ConsoleAction, type QueueItem, type Viewer } from '@/lib/console';
+import type { ChatMessage, TicketSummary } from '@/lib/chat';
+import {
+  allowedActions,
+  queueBadge,
+  replyTicket,
+  replyTicketOptions,
+  type ConsoleAction,
+  type QueueItem,
+  type Viewer,
+} from '@/lib/console';
 import { formatTime, initials } from '@/lib/format';
 import { ChatActionsContext, type ChatActions } from '../chat/chat-actions';
 import { StatusBadge } from './badge';
@@ -24,12 +32,14 @@ import { HandoffDue } from './handoff-due';
 interface Props {
   readonly conversation: QueueItem;
   readonly messages: readonly ChatMessage[];
+  /** Tickets of the employee; null while they are not loaded. */
+  readonly tickets: readonly TicketSummary[] | null;
   readonly viewer: Viewer & { readonly name: string };
   readonly now: Date;
   readonly busy: ConsoleAction | 'reply' | null;
   readonly error: string | null;
   readonly onAction: (action: ConsoleAction) => void;
-  readonly onReply: (text: string) => Promise<boolean>;
+  readonly onReply: (text: string, ticketId: string | null) => Promise<boolean>;
   readonly onBack: () => void;
   readonly onTogglePanel: () => void;
 }
@@ -47,6 +57,7 @@ const READ_ONLY_ACTIONS: ChatActions = {
 export function ConversationPane({
   conversation: c,
   messages,
+  tickets,
   viewer,
   now,
   busy,
@@ -162,7 +173,10 @@ export function ConversationPane({
       </div>
 
       <Composer
+        // What was written and the chosen ticket belong to one conversation.
+        key={c.id}
         conversation={c}
+        tickets={tickets}
         viewer={viewer}
         allowedReply={allowed.reply}
         busy={busy}
@@ -275,6 +289,7 @@ function HandoffSummary({
 
 function Composer({
   conversation: c,
+  tickets,
   viewer,
   allowedReply,
   busy,
@@ -282,13 +297,18 @@ function Composer({
   onReply,
 }: {
   conversation: QueueItem;
+  tickets: readonly TicketSummary[] | null;
   viewer: Viewer & { readonly name: string };
   allowedReply: boolean;
   busy: ConsoleAction | 'reply' | null;
   error: string | null;
-  onReply: (text: string) => Promise<boolean>;
+  onReply: (text: string, ticketId: string | null) => Promise<boolean>;
 }) {
   const [text, setText] = useState('');
+  /** undefined: the analyst did not choose, so the ticket behind the handoff is used. */
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  const options = replyTicketOptions(c, tickets, chosen);
+  const ticketId = replyTicket(c, options, chosen);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // After taking it, the cursor goes straight to the reply field.
@@ -299,7 +319,7 @@ function Composer({
   const submit = async () => {
     const value = text.trim();
     if (!value || busy) return;
-    if (await onReply(value)) setText('');
+    if (await onReply(value, ticketId)) setText('');
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -331,37 +351,54 @@ function Composer({
         </p>
       )}
       {allowedReply ? (
-        <form
-          onSubmit={onSubmit}
-          className="flex min-h-12 items-end gap-2 rounded-xl border border-ink/12 bg-paper py-1.5 pl-4 pr-1.5 focus-within:border-cta"
-        >
-          <label htmlFor="analyst-composer" className="sr-only">
-            Reply to {c.employee.name}
-          </label>
-          <textarea
-            id="analyst-composer"
-            ref={inputRef}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            rows={1}
-            maxLength={2000}
-            placeholder={`Reply to ${c.employee.name.split(' ')[0]}…`}
-            className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={busy !== null || text.trim() === ''}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-cta px-3 text-[13.5px] font-semibold text-white hover:bg-cta-hover disabled:opacity-50"
+        <>
+          <form
+            onSubmit={onSubmit}
+            className="flex min-h-12 items-end gap-2 rounded-xl border border-ink/12 bg-paper py-1.5 pl-4 pr-1.5 focus-within:border-cta"
           >
-            {busy === 'reply' ? (
-              <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <SendHorizontal className="size-3.5" aria-hidden="true" />
-            )}
-            Send
-          </button>
-        </form>
+            <label htmlFor="analyst-composer" className="sr-only">
+              Reply to {c.employee.name}
+            </label>
+            <textarea
+              id="analyst-composer"
+              ref={inputRef}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+              rows={1}
+              maxLength={2000}
+              placeholder={`Reply to ${c.employee.name.split(' ')[0]}…`}
+              className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={busy !== null || text.trim() === ''}
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-cta px-3 text-[13.5px] font-semibold text-white hover:bg-cta-hover disabled:opacity-50"
+            >
+              {busy === 'reply' ? (
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <SendHorizontal className="size-3.5" aria-hidden="true" />
+              )}
+              Send
+            </button>
+          </form>
+          <label className="flex min-w-0 max-w-full items-center gap-1.5 self-start text-[12.5px] text-ink-3">
+            <span className="shrink-0">Also save to</span>
+            <select
+              value={ticketId ?? ''}
+              onChange={(e) => setChosen(e.target.value || null)}
+              className="h-7 min-w-0 max-w-[340px] truncate rounded-md border border-ink/12 bg-paper px-1.5 text-[12.5px] font-medium text-ink-2"
+            >
+              <option value="">no ticket, only this conversation</option>
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.title ? `${o.id} · ${o.title}` : o.id}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
       ) : (
         notice && (
           <div className="flex min-h-12 flex-wrap items-center gap-3 rounded-xl border border-dashed border-ink/15 bg-paper px-4 py-2 text-[13px] text-ink-3">

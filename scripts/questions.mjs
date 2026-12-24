@@ -89,7 +89,7 @@ export async function askEverything(t, current) {
       fallback: known('TICKET_NUMBER_PREFIXES', '#'),
     });
     answers['TICKET_API_FEATURES'] = await t.ask({
-      text: 'Optional features your API has (idempotency,history,reopen,transfer,articles)',
+      text: 'Optional features your API has (idempotency,history,reopen,transfer,resolve,articles)',
       fallback: known('TICKET_API_FEATURES'),
       optional: true,
     });

@@ -77,6 +77,8 @@ export interface TicketConnector {
     to: { readonly group: SupportGroup; readonly summary: string },
     key: string,
   ): Promise<Ticket>;
+  /** Without it, the analyst console has no "Resolve" button. The core only lets analysts use it. */
+  resolveTicket?(call: ConnectorCall, id: string, note: string | undefined, key: string): Promise<Ticket>;
   /** Without it, the assistant does not see what was already written in the ticket. */
   getHistory?(call: ConnectorCall, id: string): Promise<TicketEvent[]>;
 }

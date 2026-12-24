@@ -51,6 +51,9 @@ export function createFakeTicketApi(features: readonly HttpApiFeature[] = []) {
     else if (action === 'transfer') {
       ticket['assignedGroup'] = body['group'];
       events.get(id)!.push({ at, kind: 'transferred', body: body['summary'] });
+    } else if (action === 'resolve') {
+      Object.assign(ticket, { status: 'resolved', resolvedAt: at });
+      events.get(id)!.push({ at, kind: 'status_changed', body: body['note'] ?? null });
     } else return null;
     return ticket;
   }
