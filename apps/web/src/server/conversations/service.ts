@@ -69,6 +69,10 @@ const AGENT_NAME = 'Service-desk assist';
 const RULES_ENGINE = 'service desk rules (no AI)';
 const HISTORY_LIMIT = 16;
 const MAX_ESCALATION_ATTEMPTS = 3;
+/** After this, a confirmation still running is considered abandoned (longer than all the retries together). */
+const CONFIRMATION_LEASE_MS = 3 * 60_000;
+/** An older confirmation is only finished if the employee presses Confirm again. */
+const RESUME_WINDOW_MS = 24 * 60 * 60_000;
 
 /**
  * Orchestrates the chat: stores messages, respects the conversation state (the agent stays
@@ -319,7 +323,7 @@ export class ConversationService {
           role: 'system',
           authorId: null,
           authorName: null,
-          text: `Transferred to ${request.group} support · ${formatTime(now.toISOString())}. An analyst will talk to you within ${handoffTargetLabel(request.reason)} (by ${formatDue(due, now)}).`,
+          text: `Transferred to ${request.group} support · ${formatTime(now.toISOString())}. An analyst will talk to you within ${handoffTargetLabel(request.reason, company().policy)} (by ${formatDue(due, now)}).`,
         },
         now,
       ),
@@ -391,11 +395,7 @@ export class ConversationService {
     return { conversation: this.toView(await this.mustFind(conversation.id)), messages };
   }
 
-  /**
-   * Confirms or cancels a draft. On confirmation, the code (not the AI) writes to the
-   * service desk, using the conversation and the draft number as the idempotency key: a double click or a
-   * retry after an outage never creates two tickets.
-   */
+  /** Confirms or cancels a draft. */
   private async settleDraft(
     user: SessionUser,
     conversation: Conversation,
@@ -403,80 +403,78 @@ export class ConversationService {
     action: 'confirm' | 'cancel',
   ): Promise<ChatMessage[]> {
     const now = this.clock();
-    if (draft.view.status !== 'pending') {
+    const { id, status } = draft.view;
+    if (action === 'confirm') {
+      // Locks the draft before calling the service desk (avoids a double confirmation).
+      const locked =
+        status === 'pending'
+          ? await this.drafts.drafts.settle(id, 'confirmed', null, now)
+          : await this.drafts.drafts.takeOver(id, new Date(now.getTime() - CONFIRMATION_LEASE_MS), now);
+      if (locked) return this.finishConfirmation({ ...draft, employeeId: user.employeeId });
+      const saving = (await this.drafts.drafts.findById(id))?.view;
+      throw new ConversationError(
+        'draft_not_pending',
+        saving?.status === 'confirmed' && !saving.ticketId
+          ? 'This draft is being saved. If nothing shows up in a few minutes, press Confirm again.'
+          : 'This draft is no longer waiting for confirmation.',
+        409,
+      );
+    }
+
+    if (status !== 'pending' || !(await this.drafts.drafts.settle(id, 'cancelled', null, now))) {
       throw new ConversationError('draft_not_pending', 'This draft is no longer waiting for confirmation.', 409);
     }
-    const out: ChatMessage[] = [];
+    const card = await this.drafts.refreshBlock(this.drafts.withStatus(draft, 'cancelled', null));
+    return [
+      ...(card ? [card] : []),
+      await this.appendAgent(
+        conversation.id,
+        'All right, I canceled the draft. If you need anything, just tell me what is going on.',
+        [],
+        this.rulesTrace('cancel_draft', `The employee canceled draft ${id}.`, [{ label: `canceled draft ${id}` }]),
+      ),
+    ];
+  }
 
-    if (action === 'cancel') {
-      if (!(await this.drafts.drafts.settle(draft.view.id, 'cancelled', null, now))) {
-        throw new ConversationError('draft_not_pending', 'This draft is no longer waiting for confirmation.', 409);
+  /**
+   * Finishes the confirmations that were cut short because the process stopped between the
+   * employee's Confirm and the reply. They already said yes, so nobody has to ask again.
+   */
+  async resumeConfirmations(): Promise<number> {
+    const now = this.clock();
+    const until = new Date(now.getTime() - CONFIRMATION_LEASE_MS);
+    let resumed = 0;
+    for (const draft of await this.drafts.drafts.findUnfinished(new Date(now.getTime() - RESUME_WINDOW_MS), until)) {
+      if (!(await this.drafts.drafts.takeOver(draft.view.id, until, now))) continue;
+      try {
+        await this.finishConfirmation(draft);
+        resumed++;
+        this.log(`finished the interrupted confirmation of ${draft.view.id} in ${draft.conversationId}`);
+      } catch (err) {
+        // The draft is waiting again and the conversation says why.
+        this.log(`could not finish the confirmation of ${draft.view.id} in ${draft.conversationId}`, err);
       }
-      const card = await this.drafts.refreshBlock(this.drafts.withStatus(draft, 'cancelled', null));
-      if (card) out.push(card);
-      out.push(
-        await this.appendAgent(
-          conversation.id,
-          'All right, I canceled the draft. If you need anything, just tell me what is going on.',
-          [],
-          this.rulesTrace('cancel_draft', `The employee canceled draft ${draft.view.id}.`, [
-            { label: `canceled draft ${draft.view.id}` },
-          ]),
-        ),
-      );
-      return out;
     }
+    return resumed;
+  }
 
-    // Locks the draft before calling the service desk (avoids a double confirmation).
-    if (!(await this.drafts.drafts.settle(draft.view.id, 'confirmed', null, now))) {
-      throw new ConversationError('draft_not_pending', 'This draft has already been confirmed.', 409);
-    }
-    const sd = this.serviceDesk.forActor(user.employeeId);
-    // The draft number restarts if the app database is emptied; the conversation id never repeats.
-    const key = `draft-${draft.conversationId}-${draft.view.id}`;
+  /**
+   * Saves a locked draft and tells the employee. The code (not the AI) writes to the service desk,
+   * and every step can be repeated: the ticket has the conversation and the draft number as its
+   * idempotency key, the message has a fixed id, and the draft is only complete at the end. So a
+   * double click, a retry after an outage or a process that stopped halfway never creates two tickets.
+   */
+  private async finishConfirmation(draft: Draft): Promise<ChatMessage[]> {
+    const { conversationId } = draft;
+    const now = this.clock();
+    const out: ChatMessage[] = [];
     let ticket: TicketView;
     try {
-      if (draft.view.kind === 'create') {
-        const d = draft.view.data;
-        ticket = await sd.createTicket(
-          {
-            type: d.type,
-            category: d.category,
-            title: d.title,
-            description: d.description,
-            priority: d.priority,
-            priorityReason: d.priorityReason,
-            impact: d.impact,
-            source: 'agent',
-            // Checked again: a similar ticket may have been opened since the draft was prepared.
-            confirmedNotDuplicate: d.notDuplicate ?? false,
-          },
-          key,
-        );
-      } else if (draft.view.kind === 'comment') {
-        ticket = await sd.addComment(draft.view.data.ticketId, { body: draft.view.data.text }, key);
-      } else {
-        ticket = await sd.reopenTicket(draft.view.data.ticketId, { reason: draft.view.data.text }, key);
-      }
+      ticket = await this.writeDraft(draft);
     } catch (err) {
-      await this.drafts.drafts.reopen(draft.view.id, now);
-      if (err instanceof ServiceDeskError && err.code === 'possible_duplicate' && draft.view.kind === 'create') {
-        return [await this.askAboutDuplicate(conversation.id, sd, draft.view, err)];
-      }
-      if (err instanceof ServiceDeskError && err.kind === 'unavailable') {
-        throw new ConversationError(
-          'service_desk_unavailable',
-          'The ticket system is down right now. Your draft is still saved: try confirming it again shortly.',
-          503,
-        );
-      }
-      if (err instanceof ServiceDeskError && err.kind === 'conflict') {
-        throw new ConversationError('conflict', err.message, 409);
-      }
-      throw err;
+      return [await this.confirmationFailed(draft, err)];
     }
 
-    await this.drafts.drafts.setTicketId(draft.view.id, ticket.id);
     const card = await this.drafts.refreshBlock(this.drafts.withStatus(draft, 'confirmed', ticket.id));
     if (card) out.push(card);
 
@@ -490,20 +488,86 @@ export class ConversationService {
     const verb = draft.view.kind === 'create' ? 'created' : draft.view.kind === 'comment' ? 'updated' : 'reopened';
     out.push(
       await this.appendAgent(
-        conversation.id,
+        conversationId,
         text,
         [{ type: 'ticket_card', ticket: toTicketSummary(ticket) }],
         this.rulesTrace('confirm_draft', `The employee confirmed draft ${draft.view.id}.`, [
           { label: `${verb} ${ticket.id}`, detail: `Draft ${draft.view.id} confirmed.` },
         ]),
+        `confirmed-${conversationId}-${draft.view.id}`,
       ),
     );
 
     // Rule: a critical case goes straight to an analyst.
     if (draft.view.kind === 'create' && ticket.priority === 'critical') {
-      out.push(...(await this.escalateCritical(conversation.id, ticket)));
+      out.push(...(await this.escalateCritical(conversationId, ticket)));
     }
+    await this.drafts.drafts.complete(draft.view.id, ticket.id);
     return out;
+  }
+
+  private async writeDraft(draft: Draft): Promise<TicketView> {
+    const { view } = draft;
+    const sd = this.serviceDesk.forActor(draft.employeeId);
+    // The draft number restarts if the app database is emptied; the conversation id never repeats.
+    const key = `draft-${draft.conversationId}-${view.id}`;
+    if (view.kind !== 'create') {
+      const { ticketId, text } = view.data;
+      return view.kind === 'comment'
+        ? sd.addComment(ticketId, { body: text }, key)
+        : sd.reopenTicket(ticketId, { reason: text }, key);
+    }
+    const d = view.data;
+    return sd.createTicket(
+      {
+        type: d.type,
+        category: d.category,
+        title: d.title,
+        description: d.description,
+        priority: d.priority,
+        priorityReason: d.priorityReason,
+        impact: d.impact,
+        source: 'agent',
+        // Checked again: a similar ticket may have been opened since the draft was prepared.
+        confirmedNotDuplicate: d.notDuplicate ?? false,
+      },
+      key,
+    );
+  }
+
+  /**
+   * The draft goes back to waiting, and the conversation keeps a record of the failure (one per
+   * draft) for the analyst. A similar open ticket is not a failure: the employee decides.
+   */
+  private async confirmationFailed(draft: Draft, err: unknown): Promise<ChatMessage> {
+    const now = this.clock();
+    const { conversationId, view } = draft;
+    await this.drafts.drafts.reopen(view.id, now);
+    if (!(err instanceof ServiceDeskError)) throw err;
+    if (err.code === 'possible_duplicate' && view.kind === 'create') {
+      return this.askAboutDuplicate(conversationId, this.serviceDesk.forActor(draft.employeeId), view, err);
+    }
+
+    const down = err.kind === 'unavailable';
+    const closed = (await this.mustFind(conversationId)).status === 'closed';
+    const why = down
+      ? `The ticket system did not answer when draft ${view.id} was confirmed · ${formatTime(now.toISOString())}.`
+      : `Draft ${view.id} could not be saved · ${formatTime(now.toISOString())}. ${err.message}`;
+    const next = closed
+      ? ' Start a new conversation to try again.'
+      : down
+        ? ' The draft is still here: press Confirm again shortly. It is never saved twice.'
+        : '';
+    await this.appendSystem(conversationId, why + next, `failed-${conversationId}-${view.id}`);
+
+    if (down) {
+      throw new ConversationError(
+        'service_desk_unavailable',
+        'The ticket system is down right now. Your draft is still saved: try confirming it again shortly.',
+        503,
+      );
+    }
+    throw err.kind === 'conflict' ? new ConversationError('conflict', err.message, 409) : err;
   }
 
   /**
@@ -616,18 +680,25 @@ export class ConversationService {
 
   // ─── Internals ─────────────────────────────────────────────────────────────
 
-  private appendAgent(conversationId: string, text: string, blocks: readonly MessageBlock[], trace: AgentTrace) {
+  /** With an `id`, sending the same message again keeps the first one. */
+  private appendAgent(
+    conversationId: string,
+    text: string,
+    blocks: readonly MessageBlock[],
+    trace: AgentTrace,
+    id?: string,
+  ) {
     return this.repo.appendMessage(
       conversationId,
-      { role: 'agent', authorId: null, authorName: AGENT_NAME, text, blocks, trace },
+      { ...(id ? { id } : {}), role: 'agent', authorId: null, authorName: AGENT_NAME, text, blocks, trace },
       this.clock(),
     );
   }
 
-  private appendSystem(conversationId: string, text: string) {
+  private appendSystem(conversationId: string, text: string, id?: string) {
     return this.repo.appendMessage(
       conversationId,
-      { role: 'system', authorId: null, authorName: null, text },
+      { ...(id ? { id } : {}), role: 'system', authorId: null, authorName: null, text },
       this.clock(),
     );
   }

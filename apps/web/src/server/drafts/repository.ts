@@ -107,8 +107,33 @@ export class DraftRepository {
     return rs.rowsAffected === 1;
   }
 
-  async setTicketId(id: string, ticketId: string): Promise<void> {
+  /**
+   * Last step of a confirmation: the ticket was written and the employee was told. A confirmed
+   * draft without a ticket is one that is being saved now, or that stopped halfway.
+   */
+  async complete(id: string, ticketId: string): Promise<void> {
     await this.db.execute({ sql: 'UPDATE ticket_drafts SET ticket_id = ? WHERE id = ?', args: [ticketId, id] });
+  }
+
+  /** Confirmations that started in this period and never finished. */
+  async findUnfinished(since: Date, until: Date, limit = 20): Promise<Draft[]> {
+    const rs = await this.db.execute({
+      sql: `SELECT * FROM ticket_drafts
+            WHERE status = 'confirmed' AND ticket_id IS NULL AND updated_at >= ? AND updated_at < ?
+            ORDER BY seq LIMIT ?`,
+      args: [since.toISOString(), until.toISOString(), limit],
+    });
+    return rs.rows.map(toDraft);
+  }
+
+  /** Continues a confirmation that started before `until`. Only one of two simultaneous attempts gets it. */
+  async takeOver(id: string, until: Date, now: Date): Promise<boolean> {
+    const rs = await this.db.execute({
+      sql: `UPDATE ticket_drafts SET updated_at = ?
+            WHERE id = ? AND status = 'confirmed' AND ticket_id IS NULL AND updated_at < ?`,
+      args: [now.toISOString(), id, until.toISOString()],
+    });
+    return rs.rowsAffected === 1;
   }
 
   async updateData(id: string, data: NewDraft['data']): Promise<void> {

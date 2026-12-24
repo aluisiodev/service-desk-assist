@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addBusinessMinutes, DEFAULT_CALENDAR, type BusinessCalendar } from './business-time';
+import { DEFAULT_POLICY, dueAfter, type SlaRule, type SupportPolicy } from './sla';
 
 /**
  * States of a chat conversation (not to be confused with a ticket's status).
@@ -126,15 +126,18 @@ export function nextRoute(status: ConversationStatus, agentMessageCount: number)
 }
 
 /**
- * Until when an analyst should talk to the employee after the handoff.
- * Critical follows the on-call shift (1 clock hour); everything else, 2 business hours.
+ * Until when an analyst should talk to the employee after the handoff. A critical case has the
+ * deadline of critical tickets; everything else, the one the company set for handoffs.
  */
-export function handoffDueAt(reason: HandoffReason, at: Date, cal: BusinessCalendar = DEFAULT_CALENDAR): Date {
-  return reason === 'critical' ? new Date(at.getTime() + 60 * 60_000) : addBusinessMinutes(at, 120, cal);
-}
+const handoffRule = (reason: HandoffReason, policy: SupportPolicy): SlaRule =>
+  reason === 'critical' ? policy.sla.critical : policy.handoff;
 
-export const handoffTargetLabel = (reason: HandoffReason): string =>
-  reason === 'critical' ? '1 hour' : '2 business hours';
+export const handoffDueAt = (reason: HandoffReason, at: Date, policy: SupportPolicy = DEFAULT_POLICY): Date =>
+  dueAfter(handoffRule(reason, policy), at, policy);
+
+/** "2 business hours" */
+export const handoffTargetLabel = (reason: HandoffReason, policy: SupportPolicy = DEFAULT_POLICY): string =>
+  handoffRule(reason, policy).label;
 
 /** Only the analyst who took the conversation writes in it. */
 export const analystCanWrite = (state: ConversationState, analystId: string): boolean =>

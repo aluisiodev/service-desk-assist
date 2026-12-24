@@ -4,6 +4,7 @@ import {
   CATEGORY_LABELS,
   classifyPriority,
   computeDueAt,
+  DUPLICATE_ASK_THRESHOLD,
   IMPACT_LABELS,
   IMPACTS,
   isOpenStatus,
@@ -33,7 +34,6 @@ function turnOf(context: { requestContext?: { get: (key: never) => unknown } | u
   return turn;
 }
 
-const DUPLICATE_SCORE = 0.6;
 const dueText = (due: Date, now: Date) => {
   const text = formatDue(due, now);
   return `by ${text.replace(', ', ' at ')}`;
@@ -192,7 +192,7 @@ export const draftTicket = createTool({
           text: `${input.title} ${input.description}`,
           category: input.category,
         });
-        const best = matches.find((m) => m.score >= DUPLICATE_SCORE);
+        const best = matches.find((m) => m.score >= DUPLICATE_ASK_THRESHOLD);
         if (best) {
           turn.remember([best.ticket]);
           turn.step({

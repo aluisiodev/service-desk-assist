@@ -15,6 +15,7 @@ import { DraftRepository } from './drafts/repository';
 import { DraftService } from './drafts/service';
 import { env, oidcSettingsFrom } from './env';
 import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
+import { startJobs } from './jobs';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
 import { OperationLogRepository } from './tickets/operation-log';
@@ -83,6 +84,10 @@ async function build(): Promise<Container> {
     serviceDesk: serviceDeskAccess,
     drafts,
   });
+
+  startJobs([
+    { name: 'finishing interrupted confirmations', everyMs: 60_000, run: () => conversations.resumeConfirmations() },
+  ]);
 
   return {
     sessions: new SessionRepository(db, oidcSettings ? 'oidc:' : ''),

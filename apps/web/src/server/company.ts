@@ -1,4 +1,10 @@
-import { DEFAULT_DEADLINES, parseDeadline, supportPolicy, type SupportPolicy } from '@sda/domain';
+import {
+  DEFAULT_DEADLINES,
+  DEFAULT_HANDOFF_DEADLINE,
+  parseDeadline,
+  supportPolicy,
+  type SupportPolicy,
+} from '@sda/domain';
 import { z } from 'zod';
 import { DEFAULT_TIME_ZONE } from '../lib/time-zone';
 
@@ -78,6 +84,7 @@ export const CompanySchema = z
     SLA_HIGH: deadline(DEFAULT_DEADLINES.high),
     SLA_MEDIUM: deadline(DEFAULT_DEADLINES.medium),
     SLA_LOW: deadline(DEFAULT_DEADLINES.low),
+    SLA_HANDOFF: deadline(DEFAULT_HANDOFF_DEADLINE),
   })
   .transform((e): Company => ({
     name: e.COMPANY_NAME,
@@ -85,6 +92,7 @@ export const CompanySchema = z
     policy: supportPolicy(
       { timeZone: e.TIME_ZONE, ...e.BUSINESS_HOURS, workdays: e.BUSINESS_DAYS, holidays: e.HOLIDAYS },
       { critical: e.SLA_CRITICAL, high: e.SLA_HIGH, medium: e.SLA_MEDIUM, low: e.SLA_LOW },
+      e.SLA_HANDOFF,
     ),
   }));
 

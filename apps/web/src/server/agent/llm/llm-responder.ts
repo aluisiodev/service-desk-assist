@@ -99,6 +99,10 @@ export class LlmResponder implements AgentResponder {
     let text = '';
     let tokens: number | undefined;
     const tools: string[] = [];
+    const timeoutMs = Math.min(this.timeoutMs, (ctx.aiDeadline ?? Infinity) - Date.now());
+    if (timeoutMs < Math.min(this.timeoutMs, MIN_ATTEMPT_MS)) {
+      throw new ResponderUnavailableError(this.name, 'no time left for another AI attempt');
+    }
     try {
       const output = await this.agent.stream(toModelMessages(ctx.history), {
         requestContext,
@@ -111,7 +115,7 @@ export class LlmResponder implements AgentResponder {
           temperature: 0.2,
           maxOutputTokens: 1200,
           maxRetries: 1,
-          timeout: { totalMs: this.timeoutMs, stepMs: Math.min(this.timeoutMs, 25_000) },
+          timeout: { totalMs: timeoutMs, stepMs: Math.min(timeoutMs, 25_000) },
         },
       });
       for await (const chunk of output.fullStream) {
@@ -233,6 +237,8 @@ export class LlmResponder implements AgentResponder {
 
 /** Attempts per reply when the model gets the format wrong (not when the provider fails). */
 const MAX_ATTEMPTS = 2;
+/** With less time than this, a model rarely finishes: better to answer in basic mode right away. */
+const MIN_ATTEMPT_MS = 3_000;
 
 /** The model replied, but in the wrong format: worth another try before switching providers. */
 class MalformedOutputError extends ResponderUnavailableError {}

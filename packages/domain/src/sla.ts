@@ -17,6 +17,8 @@ export interface SlaRule {
 /** What each company decides: when it works and how long it takes to reply. */
 export interface SupportPolicy extends BusinessCalendar {
   readonly sla: Readonly<Record<Priority, SlaRule>>;
+  /** Until when an analyst answers a conversation that was handed off (critical uses `sla.critical`). */
+  readonly handoff: SlaRule;
 }
 
 /** Texts accepted as a deadline: "1 hour", "30 minutes", "4 business hours", "3 business days"… */
@@ -45,24 +47,35 @@ export const DEFAULT_DEADLINES: Readonly<Record<Priority, string>> = {
   low: '5 business days',
 };
 
+export const DEFAULT_HANDOFF_DEADLINE = '2 business hours';
+
 /** The policy with these deadlines. Throws if one of them cannot be read. */
 export function supportPolicy(
   cal: BusinessCalendar = DEFAULT_CALENDAR,
   deadlines: Readonly<Record<Priority, string>> = DEFAULT_DEADLINES,
+  handoffDeadline: string = DEFAULT_HANDOFF_DEADLINE,
 ): SupportPolicy {
-  const rule = (priority: Priority): SlaRule => {
-    const parsed = parseDeadline(deadlines[priority], cal);
-    if (!parsed) throw new Error(`Invalid deadline for ${priority}: "${deadlines[priority]}"`);
+  const read = (what: string, text: string): SlaRule => {
+    const parsed = parseDeadline(text, cal);
+    if (!parsed) throw new Error(`Invalid deadline for ${what}: "${text}"`);
     return parsed;
   };
-  return { ...cal, sla: { critical: rule('critical'), high: rule('high'), medium: rule('medium'), low: rule('low') } };
+  const rule = (priority: Priority) => read(priority, deadlines[priority]);
+  return {
+    ...cal,
+    sla: { critical: rule('critical'), high: rule('high'), medium: rule('medium'), low: rule('low') },
+    handoff: read('handoffs', handoffDeadline),
+  };
 }
 
 export const DEFAULT_POLICY: SupportPolicy = supportPolicy();
 
 /** When a ticket with this priority is due, counting from `reference`. */
-export function computeDueAt(priority: Priority, reference: Date, policy: SupportPolicy = DEFAULT_POLICY): Date {
-  const rule = policy.sla[priority];
+export const computeDueAt = (priority: Priority, reference: Date, policy: SupportPolicy = DEFAULT_POLICY): Date =>
+  dueAfter(policy.sla[priority], reference, policy);
+
+/** When a deadline that starts at `reference` ends. */
+export function dueAfter(rule: SlaRule, reference: Date, policy: SupportPolicy): Date {
   return rule.clock === 'calendar'
     ? new Date(reference.getTime() + rule.minutes * 60_000)
     : addBusinessMinutes(reference, rule.minutes, policy);

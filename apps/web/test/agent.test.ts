@@ -20,7 +20,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
   args: { message: 'ok', intent: 'test', understanding: 'test', confidence: 0.9, reason: 'test', ...over },
 });
 
-async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) {
+async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[]; totalTimeoutMs?: number }) {
   const repo = await createConversationRepo();
   const sd = await createServiceDesk();
   const drafts = draftsFor(repo);
@@ -31,7 +31,11 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[] }) 
   const chain: AgentResponder[] = [new LlmResponder({ name: 'main AI', model: primary.model, deps })];
   if (scripts.backup) chain.push(new LlmResponder({ name: 'backup AI', model: backup.model, deps }));
   chain.push(basic);
-  const responder = new RoutedResponder(basic, new FallbackResponder(chain, () => {}), sd.access.numbers);
+  const responder = new RoutedResponder(
+    basic,
+    new FallbackResponder(chain, () => {}, scripts.totalTimeoutMs),
+    sd.access.numbers,
+  );
   const service = new ConversationService({
     repo,
     responder,
@@ -296,6 +300,25 @@ describe('fallback', () => {
       'main AI unavailable, used backup AI',
       'backup AI unavailable, used service desk rules (no AI)',
     ]);
+  });
+
+  it('two providers that never answer share one time limit, and basic mode replies', async () => {
+    const { service, primary, backup } = await setup({
+      primary: [{ hangs: true }],
+      backup: [{ hangs: true }],
+      totalTimeoutMs: 3_200,
+    });
+    const started = Date.now();
+    const { messages } = await service.sendEmployeeMessage(ANA, 'What are the service desk hours?');
+    expect(Date.now() - started).toBeLessThan(5_000);
+    const { trace } = agentReply(messages);
+    expect(trace?.engine).toBe('service desk rules (no AI)');
+    expect(trace?.steps.slice(0, 2).map((s) => s.detail)).toEqual([
+      'response timed out',
+      'no time left for another AI attempt',
+    ]);
+    expect(primary.prompts).toHaveLength(1);
+    expect(backup.prompts).toHaveLength(0);
   });
 
   it('if the model writes the answer as JSON in the text (gpt-oss on Groq), the decision is recovered', async () => {

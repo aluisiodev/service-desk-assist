@@ -7,9 +7,13 @@ import {
   type AgentResponder,
 } from './types';
 
+/** The longest an employee waits for the AI, whatever the number of providers and attempts. */
+export const AI_TOTAL_TIMEOUT_MS = 60_000;
+
 /**
  * Fallback chain: tries each responder in order (e.g. Gemini → Groq → basic mode).
- * A provider failure moves on to the next one and is recorded under "why?".
+ * A provider failure moves on to the next one and is recorded under "why?". The time is shared by
+ * the whole chain; basic mode, the last one, does not need it.
  */
 export class FallbackResponder implements AgentResponder {
   readonly name: string;
@@ -17,12 +21,14 @@ export class FallbackResponder implements AgentResponder {
   constructor(
     private readonly chain: readonly AgentResponder[],
     private readonly log: (message: string) => void = (m) => console.warn(`[agent] ${m}`),
+    private readonly totalTimeoutMs = AI_TOTAL_TIMEOUT_MS,
   ) {
     if (chain.length === 0) throw new Error('The responder chain is empty');
     this.name = chain[0]!.name;
   }
 
-  async respond(ctx: AgentContext, emit?: AgentEmitter): Promise<AgentReply> {
+  async respond(context: AgentContext, emit?: AgentEmitter): Promise<AgentReply> {
+    const ctx = { ...context, aiDeadline: Date.now() + this.totalTimeoutMs };
     const notes: AgentStep[] = [];
     for (let i = 0; i < this.chain.length; i++) {
       const responder = this.chain[i]!;

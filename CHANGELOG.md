@@ -5,6 +5,10 @@
 - Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
 - `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.
 - `npm run setup` asks how people sign in, and `npm run doctor` checks the provider.
+- Fix: if the app stopped right after the employee confirmed a draft, the draft stayed "confirmed" with no ticket. The app now finishes it by itself after a few minutes, and Confirm works again; there is never a second ticket.
+- When the ticket system does not answer a confirmation, the conversation keeps a record of it for the analyst.
+- `SLA_HANDOFF` sets how long an employee waits for an analyst in the chat (2 business hours by default), and a critical case now follows `SLA_CRITICAL`. Both were fixed before.
+- The employee waits at most one minute for the AI, whatever the number of providers and attempts; then basic mode replies.
 - The console shows which replies are in a ticket and which are only in the chat, and the analyst can save a forgotten one afterwards.
 - Basic mode understands "have an analyst call me", "can someone contact me" and "escalate this".
 - Fix: with a draft waiting, a message with a long code and several words froze the whole server.
