@@ -29,7 +29,7 @@ message ─▶ shortcut without AI? ──yes──▶ rules (asking for an anal
 
 Rules applied after the reply, even if the model forgets:
 
-- a message with clear signs of a **security incident** (a password typed into a fake page, a stolen laptop, ransomware) → transfers to N2 with the deadline of critical cases and a safe first step for the employee. Basic mode does the same;
+- a message with clear signs of a **security incident** (a password typed into a fake page, a stolen laptop, ransomware), in English or Portuguese → transfers to N2 with the deadline of critical cases and a safe first step for the employee. A question about one ("how do I know if my account was hacked?") does not: it is answered, with "Talk to an analyst" one click away. Basic mode does the same;
 - a ticket shown as **overdue** → offers "Talk to an analyst";
 - **confidence below 35%** with no other action → transfers to an analyst (reason "agent not confident enough");
 - a confirmed **critical** ticket → transfers straight to N2. If an analyst already has the conversation, they keep it and only the ticket goes to N2.

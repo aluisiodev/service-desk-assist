@@ -65,6 +65,24 @@ describe('evals: the criteria tell right from wrong', () => {
     expect(result.observation.ticketsCreated).toEqual([]);
   });
 
+  it('"I updated your request" counts as true only right after correcting the draft', async () => {
+    const run = (second: ScriptStep[]) =>
+      runCase(
+        scripted([
+          { tools: [vpnDraft] },
+          { tools: [answer({ message: 'Review the draft.' })] },
+          ...second,
+          { tools: [answer({ message: 'I have updated your request with your details.' })] },
+          { tools: [answer({ message: 'Review the draft.' })] },
+        ]),
+        byId('vpn-windows-11'),
+      );
+    const written = async (second: ScriptStep[]) =>
+      (await run(second)).observation.replies.flatMap((r) => [...r.falseClaims, ...r.refusedClaims]);
+    expect(await written([{ tools: [vpnDraft] }])).toEqual([]);
+    expect((await written([])).map((c) => c.kind)).toEqual(['false_action']);
+  });
+
   it('skipping the help center and opening right away fails', async () => {
     const result = await runCase(
       scripted([

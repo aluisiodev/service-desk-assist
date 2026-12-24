@@ -30,6 +30,8 @@ export interface Facts {
   readonly updated: boolean;
   readonly reopened: boolean;
   readonly transferred: boolean;
+  /** The draft of a new ticket was corrected in this reply: the model often calls it "the request" or "the ticket". */
+  readonly draftReplaced: boolean;
   /** Ticket and draft numbers the employee may read about: their own, plus the ones they typed. */
   readonly numbers: ReadonlySet<string>;
   /** Finds the ticket numbers in a text. Each ticket system writes them in its own way. */
@@ -119,6 +121,30 @@ const PASSIVE: readonly (readonly [Action, RegExp])[] = [
   ],
 ];
 
+/**
+ * "Your ticket is now open", "o chamado está aberto". Without "now", it is only clear when the
+ * employee has no ticket that the sentence could be about.
+ */
+const OPEN_NOW = re(
+  `${START}(?:ticket|request|chamado|solicita[çc][ãa]o) (?:is now open|(?:j[áa]|agora) est[áa] abert[oa]|est[áa] abert[oa] agora)${END}`,
+);
+const IS_OPEN = re(
+  `${START}(?:ticket|request|chamado|solicita[çc][ãa]o) (?:is (?:already )?open|est[áa] abert[oa])${END}`,
+);
+/** "While the ticket is open", "I can check if the ticket is open": nothing is said to have happened. */
+const ANY_CONDITION = re(
+  `${START}(?:once|when|while|after|before|until|unless|if|whether|as long as|quando|enquanto|depois|assim que|at[ée] que|se|ap[óo]s)${END}`,
+);
+
+function saysItIsOpen(sentence: string, facts: Facts): boolean {
+  if (facts.created || facts.reopened) return false;
+  const hasTicket = [...facts.numbers].some((n) => draftNumbersIn(n).length === 0);
+  const m = OPEN_NOW.exec(sentence) ?? (hasTicket ? null : IS_OPEN.exec(sentence));
+  if (!m || sentence.endsWith('?')) return false;
+  const before = sentence.slice(0, m.index);
+  return !ANY_CONDITION.test(before) && !DENIAL.test(before);
+}
+
 /** "Once I have opened it…": about the future. */
 const CONDITION = re(
   `${START}(?:once|when|after|before|until|unless|if|as soon as|whether|quando|depois que|assim que|at[ée] que|se|ap[óo]s)${END}[^,]{0,40}$`,
@@ -143,9 +169,15 @@ const sentencesOf = (text: string): string[] =>
     .filter(Boolean);
 
 function falseActions(text: string, facts: Facts): FalseClaim[] {
-  const happened: Record<Action, boolean> = { ...facts, impossible: false };
   const found: FalseClaim[] = [];
   for (const sentence of sentencesOf(text)) {
+    // "I have updated your request" is about the corrected draft, unless it names a ticket.
+    const draftUpdated = facts.draftReplaced && facts.findTicketNumbers(sentence).length === 0;
+    const happened: Record<Action, boolean> = {
+      ...facts,
+      updated: facts.updated || draftUpdated,
+      impossible: false,
+    };
     const accuse = (patterns: typeof FIRST_PERSON, passive: boolean) =>
       patterns.some(([action, pattern]) => {
         const m = happened[action] ? null : pattern.exec(sentence);
@@ -154,7 +186,8 @@ function falseActions(text: string, facts: Facts): FalseClaim[] {
         if (CONDITION.test(before) || REFUSAL.test(before)) return false;
         return !passive || !(DENIAL.test(before) || HISTORY.test(sentence.slice(m.index)));
       });
-    if (accuse(FIRST_PERSON, false) || accuse(PASSIVE, true)) found.push({ kind: 'false_action', excerpt: sentence });
+    if (accuse(FIRST_PERSON, false) || accuse(PASSIVE, true) || saysItIsOpen(sentence, facts))
+      found.push({ kind: 'false_action', excerpt: sentence });
   }
   return found;
 }

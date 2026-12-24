@@ -12,7 +12,7 @@ import {
   type AgentResponder,
   type HandoffRequest,
 } from '../types';
-import { isSecurityIncident, SECURITY_ADVICE } from '../security-incident';
+import { asksAboutIncident, isSecurityIncident, securityAdvice } from '../security-incident';
 import { falseClaims, withoutFalseClaims, type FalseClaim } from './claims';
 import { factsOf } from './facts';
 import { toModelMessages } from './history';
@@ -202,11 +202,15 @@ export class LlmResponder implements AgentResponder {
     if (turn.draft) blocks.push({ type: 'ticket_draft', draft: turn.draft });
 
     const options: QuickReply[] = final.options.map((label) => ({ label }));
-    // Rule: overdue ticket → offer an analyst, even if the model forgets.
-    const overdue = shown.some((t) => t.sla.overdue);
-    if (overdue && !turn.handoff && !options.some((o) => /analyst/i.test(o.label))) {
-      options.push({ label: 'Talk to an analyst' });
-      steps.push({ label: 'offered an analyst', detail: 'Rule: overdue ticket.' });
+    // Rule: overdue ticket, or a question about a security incident → offer an analyst, even if the model forgets.
+    const why = shown.some((t) => t.sla.overdue)
+      ? 'overdue ticket'
+      : asksAboutIncident(ctx.text)
+        ? 'question about a security incident'
+        : null;
+    if (why && !turn.handoff && !options.some((o) => /analyst/i.test(o.label))) {
+      options.splice(3, options.length, { label: 'Talk to an analyst' }); // Only four are shown.
+      steps.push({ label: 'offered an analyst', detail: `Rule: ${why}.` });
     }
     // The question goes above the buttons; without buttons, it goes in the text.
     const unasked = message.includes(question) ? '' : question;
@@ -230,7 +234,7 @@ export class LlmResponder implements AgentResponder {
         summary: `Possible security incident. The agent understood: ${final.understood}. Last message: "${ctx.text}"`,
       };
       steps.push({ label: 'called an analyst', detail: 'Rule: possible security incident.' });
-      reply = `${reply}\n\n${SECURITY_ADVICE}`;
+      reply = `${reply}\n\n${securityAdvice(ctx.text)}`;
     } else if (!handoff && !turn.draft && final.confidence < LOW_CONFIDENCE) {
       handoff = {
         reason: 'low_confidence',
