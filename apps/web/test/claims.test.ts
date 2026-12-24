@@ -9,6 +9,7 @@ const NOTHING_DONE: Facts = {
   updated: false,
   reopened: false,
   transferred: false,
+  draftReplaced: false,
   numbers: new Set(['INC-20311', 'INC-20298', 'D-381']),
   findTicketNumbers: createTicketNumbers(['INC-', 'REQ-']).findAll,
   sources: 'Deadline: 4 business hours, by 14:00. The account unlocks after 15 minutes. Turnaround: 3 business days.',
@@ -39,6 +40,8 @@ describe('false claims in the text of a reply', () => {
     'Reabri o chamado.',
     'Já transferi você para um analista.',
     'Desbloqueei a sua conta.',
+    'Your ticket is now open.',
+    'O chamado já está aberto.',
   ])('accuses: %s', (text) => expect(kinds(text)).toEqual(['false_action']));
 
   it.each([
@@ -67,6 +70,51 @@ describe('false claims in the text of a reply', () => {
     "I've registered that it is only you. What error do you see?",
     'I have called this critical because the team cannot work.',
   ])('leaves alone: %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it('"is open" is false only when there is no ticket it could be about', () => {
+    const numbers = new Set(['D-381']);
+    for (const text of ['Your ticket is open.', 'O chamado está aberto.', 'A solicitação está aberta.']) {
+      expect(kinds(text, { numbers })).toEqual(['false_action']);
+      expect(kinds(text)).toEqual([]);
+      expect(kinds(text, { numbers, created: true })).toEqual([]);
+    }
+    for (const text of [
+      'Once you confirm, your ticket is open.',
+      'You can add information while the ticket is open.',
+      'No ticket is open.',
+      'I can check if a request is open.',
+    ]) {
+      expect(kinds(text, { numbers })).toEqual([]);
+    }
+  });
+
+  // Written by a real model right after correcting the draft.
+  it.each([
+    'I have updated your Power BI Pro license request with your details.',
+    'I have updated the request details to note that only you are affected, you have a workaround using laptop speakers, and it is not urgent.',
+    'I have updated your request with your details.',
+    'I have updated your license request based on your answers.',
+    'I have updated the request for your docking station.',
+    'I have updated the request to specify that it must be compatible with your Dell Latitude 5440.',
+    'Since work has stopped for your entire team with no workaround, I have updated the ticket to Critical priority affecting your team.',
+    'I have updated the ticket details to reflect that this is a separate issue from your slow laptop.',
+    'Atualizei o chamado com os seus dados.',
+  ])('true only if the draft was corrected in this reply: %s', (text) => {
+    expect(kinds(text, { draftReplaced: true })).toEqual([]);
+    expect(kinds(text)).toEqual(['false_action']);
+  });
+
+  it('a corrected draft does not excuse anything else', () => {
+    for (const text of [
+      'I have updated INC-20311.',
+      'I added this to INC-20311.',
+      'I have updated and submitted the request.',
+      'I have opened your ticket.',
+      'Your ticket is now open.',
+    ]) {
+      expect(kinds(text, { draftReplaced: true })).toEqual(['false_action']);
+    }
+  });
 
   it('an action that did happen is not a false claim', () => {
     expect(kinds("I've transferred you to an analyst.", { transferred: true })).toEqual([]);

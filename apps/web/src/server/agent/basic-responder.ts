@@ -12,7 +12,7 @@ import type { DraftService } from '../drafts/service';
 import { isApproval } from '../drafts/text-replies';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { wantsAnalyst } from './analyst-request';
-import { isSecurityIncident, SECURITY_ADVICE } from './security-incident';
+import { asksAboutIncident, isSecurityIncident, securityAdvice } from './security-incident';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
@@ -38,6 +38,7 @@ const OUT_OF_SCOPE =
 type MakeTrace = (fields: Omit<AgentTrace, 'engine' | 'steps' | 'durationMs'>) => AgentTrace;
 
 const ANALYST_OPTIONS: QuickReply[] = [{ label: 'Talk to an analyst' }];
+const IF_IT_HAPPENED = 'If you think this happened to you, do not wait: talk to an analyst.';
 
 /**
  * Basic mode: replies by rules, with no LLM. It is plan C when no AI provider is
@@ -127,7 +128,7 @@ export class BasicResponder implements AgentResponder {
         return {
           messages: [
             {
-              text: SECURITY_ADVICE,
+              text: securityAdvice(ctx.text),
               trace: trace({
                 intent: 'security_incident',
                 understood: 'Reports something that may be a security incident.',
@@ -339,11 +340,12 @@ export class BasicResponder implements AgentResponder {
         detail: hits[0] ? `Best result: "${hits[0].title}" (relevance ${hits[0].score})` : 'No relevant article.',
       });
       const best = hits[0];
+      const asksIncident = asksAboutIncident(ctx.text);
       if (best) {
         return {
           messages: [
             {
-              text: 'I found this in the help center. See if it helps:',
+              text: `I found this in the help center. See if it helps:${asksIncident ? `\n\n${IF_IT_HAPPENED}` : ''}`,
               blocks: [
                 { type: 'article', id: best.id, title: best.title, body: best.body },
                 { type: 'quick_replies', options: [{ label: 'That solved it, thanks' }, ...ANALYST_OPTIONS] },
@@ -353,6 +355,22 @@ export class BasicResponder implements AgentResponder {
                 understood: 'Question or problem that may be answered in the help center.',
                 confidence: best.score,
                 reasoning: 'Without AI, I use term search; relevance is the term overlap.',
+              }),
+            },
+          ],
+        };
+      }
+      if (asksIncident) {
+        return {
+          messages: [
+            {
+              text: `I cannot answer this in basic mode (no AI). ${IF_IT_HAPPENED}`,
+              blocks: [{ type: 'quick_replies', options: ANALYST_OPTIONS }],
+              trace: trace({
+                intent: 'security_question',
+                understood: 'Asks about a security incident, without saying that it happened.',
+                confidence: 0.6,
+                reasoning: 'A question is not an incident: I offer an analyst instead of calling one.',
               }),
             },
           ],

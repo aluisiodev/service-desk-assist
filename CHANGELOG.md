@@ -26,11 +26,17 @@
 - New guide to run it day to day: `docs/operations.md`.
 - What the AI writes is checked before the employee reads it: an action that did not happen, a made-up ticket number or a made-up deadline goes back to the AI once and is cut if it insists. The "why?" record shows it, and the evals now count what the AI wrote apart from what the employee read.
 - Possible security incidents (phishing, malware, a leaked password, a lost or stolen device) go straight to N2, first in the queue and with the deadline of critical cases, with or without AI. A ticket about one has at least high priority.
+- Fix: asking about security ("how do I know if my account was hacked?") was treated as an incident and went to N2. It is now answered, with an analyst one click away.
+- Security incidents are also recognized in Portuguese, and the advice matches what happened: it no longer says to disconnect a device when only an account is involved.
+- Fix: "reset the password to Office365" lost the word "Office365", while "minha senha do email é Abc@123" and "password Abc123!" were kept as written.
+- Fix: "I have updated your request" was refused when the AI had really just corrected the draft, which cost one more call to the model.
+- The check of the AI's text also notices "your ticket is now open" when no ticket was opened.
 - The AI can no longer send a case to N2 only by calling it critical or overdue: it has to give the facts, and the code checks them. It also cannot open a similar ticket by saying "it is a different problem" before the employee has seen the open one.
 - Fix: a question the AI asked without quick options never reached the employee.
 - Evals: 149 cases instead of 10, with typos, vague requests, Portuguese and attempts to get around the rules. 45 of them are a separate set (`npm run evals -- google held-out`). Guide: `docs/evals.md`.
 - Evals: the result is now an error rate with its margin, and every reply is checked for actions that did not happen, made-up ticket numbers and made-up deadlines. `EVALS_MIN_SCORE` is now the share of cases that must pass, not of criteria.
 - Evals: a run stopped by the provider's quota continues where it was, and `x3` repeats each case to show what is unstable.
+- Fixes from the first run with a real AI: a license is a software request, a locked account is an incident, an article is shown instead of retold, and "my resolved tickets" brings all of them.
 - `TICKET_SYSTEM=glpi`: a ready-made connector for GLPI 10 or later, tested with real installations of GLPI 10, 11 and 12. Guide: `docs/glpi.md`. `npm run setup` asks for it and `npm run doctor` checks it.
 - Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
 - `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.

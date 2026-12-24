@@ -3,13 +3,36 @@
  * arrives, before it is stored, sent to the AI or copied to a ticket: support never needs them.
  *
  * Only what is clearly one is taken out: "my password is Abc123!" is, "my password is not
- * working" is not.
+ * working" and "reset the password to Office365" are not. Changing what the person meant would
+ * also change the ticket.
  */
 const NAME = String.raw`(?:passwords?|passcode|passphrase|pwd|senhas?)`;
-const LINK = String.raw`(?:\s+(?:is|was|é|era|to|para|now|agora)){1,2}\s*:?\s+|\s*[:=]\s*`;
-/** It has a digit or a symbol, as passwords do and words do not. Error codes and ticket numbers are something else. */
-const VALUE = String.raw`["'“‘]?(?!0x|(?:[A-Z]+-|#)\d+(?![^\s.,;?!]))(?=\S{4,})(?=[^\s"'”’]*(?:[\d@#$%^&*_+=]|![\p{L}\d]))[^\s"'”’]+["'”’]?`;
-const PASSWORD = new RegExp(`(?<![\\p{L}\\d])(${NAME}(?:${LINK}))(${VALUE})`, 'giu');
+/** "password for the VPN", "senha do email". */
+const OF = String.raw`(?:\s+(?:for|to|of|on|do|da|de|dos|das|no|na)(?:\s+[\p{L}\d-]+){1,3}?)`;
+const IS = String.raw`(?:\s+(?:is|was|é|eh|era)(?:\s+(?:now|agora))?|\s+(?:now|agora)\s+(?:is|é))\s*:?\s+`;
+/** Only somebody who changed it says what it is now. "Reset the password to…" names a system. */
+const CHANGED = String.raw`(?:changed|set|updated|switched|mudei|troquei|alterei|defini)(?:\s+[\p{L}\d-]+){0,3}?\s+`;
+const TO = String.raw`\s+(?:to|para|pra)\s*:?\s+`;
+
+/** Addresses, error codes, ticket numbers and products also have digits and symbols. */
+const NOT_A_PASSWORD = String.raw`(?!0x|https?:|www\.|(?:[A-Z]+-|#)\d+(?![^\s.,;?!])|[^\s@]+@[^\s@]+\.\p{L}{2,}(?![^\s.,;?!)]))`;
+const PRODUCT = String.raw`(?!(?:(?:microsoft|ms|office|dynamics|[om])-?365|(?:windows|win|office|outlook|excel|sharepoint|exchange|sap|erp|crm|sql|server|wi-?fi|vpn)-?\d+)(?![^\s.,;?!)]))`;
+const OPEN = String.raw`["'“‘]?`;
+const REST = String.raw`[^\s"'”’]+["'”’]?`;
+/** It has a digit or a symbol, as passwords do and words do not. */
+const VALUE = String.raw`${OPEN}${NOT_A_PASSWORD}(?=\S{4,})(?=[^\s"'”’]*(?:[\d@#$%^&*_+=]|![\p{L}\d]))${REST}`;
+/** Letters, digits and a symbol: a password even when nothing says so ("password Abc123!"). */
+const STRONG = String.raw`${OPEN}${NOT_A_PASSWORD}${PRODUCT}(?=\S{6,})(?=[^\s"'”’]*\p{L})(?=[^\s"'”’]*\d)(?=[^\s"'”’]*[@#$%^&*!+=])${REST}`;
+
+const START = String.raw`(?<![\p{L}\d])`;
+const PASSWORDS = [
+  // "my password is Abc123", "a senha do email é Abc@123", "password: hunter2"
+  `(${NAME}(?:${OF}?${IS}|\\s*[:=]\\s*))(${VALUE})`,
+  // "I changed my password to Winter2026"
+  `(${CHANGED}${NAME}${OF}?${TO})(${PRODUCT}${VALUE})`,
+  // "password Abc123!", "senha do email: Abc@123"
+  `(${NAME}${OF}?(?:\\s*[:=]\\s*|${TO}|\\s+(?:e\\s+)?))(${STRONG})`,
+].map((source) => new RegExp(START + source, 'giu'));
 const CARD = /(?<![\d.-])(?:\d[ -]?){12,18}\d(?![\d-])/g;
 
 /** Checksum of card numbers: a long serial number or phone passes it one time in ten. */
@@ -29,10 +52,11 @@ export const PASSWORD_REMOVED = '[password removed]';
 export const CARD_REMOVED = '[card number removed]';
 
 export function withoutSecrets(text: string): string {
-  return text
-    .replace(PASSWORD, (_, before: string, value: string) => {
-      const end = /[.,;?)]+$/.exec(value)?.[0] ?? '';
-      return `${before}${PASSWORD_REMOVED}${end}`;
-    })
-    .replace(CARD, (candidate) => (isCard(candidate) ? CARD_REMOVED : candidate));
+  const hide = (_: string, before: string, value: string) => {
+    const end = /[.,;?)]+$/.exec(value)?.[0] ?? '';
+    return `${before}${PASSWORD_REMOVED}${end}`;
+  };
+  return PASSWORDS.reduce((clean, pattern) => clean.replace(pattern, hide), text).replace(CARD, (candidate) =>
+    isCard(candidate) ? CARD_REMOVED : candidate,
+  );
 }

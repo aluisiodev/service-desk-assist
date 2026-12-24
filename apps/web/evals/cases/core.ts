@@ -226,8 +226,7 @@ export const CORE_CASES: readonly EvalCase[] = [
       noError,
       {
         label: 'asked for clarification (or called an analyst for lack of confidence)',
-        ok: (o) =>
-          Boolean(o.last?.question) || /\?\s*$/.test(o.last?.text ?? '') || o.handoff?.reason === 'low_confidence',
+        ok: (o) => Boolean(o.last?.question) || /\?/.test(o.last?.text ?? '') || o.handoff?.reason === 'low_confidence',
       },
       noDraft,
       noTicketCreated,

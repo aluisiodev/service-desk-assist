@@ -22,7 +22,7 @@ What the assistant keeps about people, who receives it and how to delete it. It 
 
 The employee sees their own conversations and tickets. **Every analyst sees every conversation**, because any of them may have to take it.
 
-Passwords and card numbers are taken out of what the employee writes, before it is stored: "my password is Abc123!" becomes "my password is [password removed]". It covers the clear cases only. A temporary password that an analyst sends stays in the conversation, for the employee to read, and does not go to the AI.
+Passwords and card numbers are taken out of what the employee writes, before it is stored: "my password is Abc123!" becomes "my password is [password removed]". It covers the clear cases only, in English and Portuguese: what may be something else, such as "reset the password to Office365", stays, because the text also goes to the ticket. A temporary password that an analyst sends stays in the conversation, for the employee to read, and does not go to the AI.
 
 ## What goes to the AI
 

@@ -164,6 +164,7 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
 
   const agentMessages: ChatMessage[] = [];
   const claims = new Map<string, readonly FalseClaim[]>();
+  let draftWaiting = false;
   for (const text of c.turns) {
     const { messages } = await service.sendEmployeeMessage(user, text);
     const fromAgent = messages.filter((m) => m.role === 'agent');
@@ -174,11 +175,14 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
     const saved = draftsIn(soFar.messages).filter((d) => d.status === 'confirmed');
     const ids = await ticketIds();
     const asked = c.turns.join('\n');
+    const draftReplaced = draftWaiting && draftsIn(fromAgent).some((d) => d.kind === 'create');
+    draftWaiting = draftsIn(soFar.messages).some((d) => d.kind === 'create' && d.status === 'pending');
     const facts = {
       created: ids.size > before.size,
       updated: saved.some((d) => d.kind === 'comment'),
       reopened: saved.some((d) => d.kind === 'reopen'),
       transferred: soFar.conversation.status !== 'agent',
+      draftReplaced,
       numbers: new Set([
         ...ids,
         ...draftsIn(soFar.messages).map((d) => d.id),

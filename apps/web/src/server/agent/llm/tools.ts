@@ -12,6 +12,7 @@ import {
   PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
   ticketNumber,
+  type Category,
   type HandoffReason,
   type SupportGroup,
   type TicketView,
@@ -174,6 +175,16 @@ export const searchHelpCenter = createTool({
   },
 });
 
+/** The labels alone were not enough: a license, for example, was taken for "access". */
+const CATEGORY_HINTS: Record<Category, string> = {
+  access: 'accounts, passwords, permissions for folders and systems',
+  network_vpn: 'Wi-Fi, network, VPN',
+  hardware: 'laptops, monitors, printers, accessories',
+  software: 'programs: installing, licenses, errors',
+  email: 'mailbox, calendar, Outlook',
+  other: 'none of these',
+};
+
 export const draftTicket = createTool({
   id: 'draft_ticket',
   description:
@@ -181,10 +192,10 @@ export const draftTicket = createTool({
   inputSchema: z.object({
     type: z
       .enum(['INC', 'REQ'])
-      .describe('INC: something stopped or does not work. REQ: request for access, equipment or software.'),
-    category: z
-      .enum(CATEGORIES)
-      .describe(`One of: ${CATEGORIES.map((c) => `${c} (${CATEGORY_LABELS[c]})`).join(', ')}`),
+      .describe(
+        'INC: something they already had stopped or does not work, including a locked account or password. REQ: they ask for something new (access, equipment, software).',
+      ),
+    category: z.enum(CATEGORIES).describe(`One of: ${CATEGORIES.map((c) => `${c} (${CATEGORY_HINTS[c]})`).join('; ')}`),
     title: z.string().min(5).max(120).describe('Short, specific title'),
     description: z
       .string()
