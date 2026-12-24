@@ -1,4 +1,5 @@
 import type { AgentStep } from '../../lib/chat';
+import { logger, type Logger } from '../log';
 import {
   ResponderUnavailableError,
   type AgentContext,
@@ -20,7 +21,7 @@ export class FallbackResponder implements AgentResponder {
 
   constructor(
     private readonly chain: readonly AgentResponder[],
-    private readonly log: (message: string) => void = (m) => console.warn(`[agent] ${m}`),
+    private readonly log: Logger = logger('agent'),
     private readonly totalTimeoutMs = AI_TOTAL_TIMEOUT_MS,
   ) {
     if (chain.length === 0) throw new Error('The responder chain is empty');
@@ -50,7 +51,11 @@ export class FallbackResponder implements AgentResponder {
         };
         notes.push(note);
         emit?.({ type: 'step', step: note });
-        this.log(`${responder.name} failed (${err.message}); trying ${next.name}`);
+        this.log.warn('AI failed, trying the next one', {
+          failed: responder.name,
+          reason: err.message,
+          next: next.name,
+        });
       }
     }
     throw new Error('unreachable');

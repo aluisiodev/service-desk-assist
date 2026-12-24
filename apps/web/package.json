@@ -9,6 +9,8 @@
     "build": "next build",
     "start": "next start",
     "db:reset": "tsx scripts/reset-db.ts",
+    "db:backup": "tsx scripts/backup.ts",
+    "db:restore": "tsx scripts/restore.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "agent:smoke": "tsx scripts/agent-smoke.ts",
     "agent:models": "tsx scripts/list-models.ts",

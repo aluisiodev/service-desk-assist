@@ -15,6 +15,7 @@ import { ConsoleService } from '@/server/console/service';
 import { ConversationService } from '@/server/conversations/service';
 import type { TicketDesk } from '@sda/ticket-desk';
 import { ANA, createConversationRepo, createServiceDesk, databaseOf, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
+import { silentLogger } from '@/server/log';
 
 /**
  * Analyst console: queue labels and filters (pure functions) and the
@@ -196,13 +197,13 @@ describe('ConsoleService', () => {
       serviceDesk: sd.access,
       drafts: draftsFor(repo),
       clock: () => NOW,
-      log: () => {},
+      log: silentLogger,
     });
     consoleService = consoleWith(desk);
   });
 
   const consoleWith = (serviceDesk: TicketDesk) =>
-    new ConsoleService({ repo, conversations, serviceDesk, clock: () => NOW, log: () => {} });
+    new ConsoleService({ repo, conversations, serviceDesk, clock: () => NOW, log: silentLogger });
 
   const transferAna = async () => {
     responder.next = {

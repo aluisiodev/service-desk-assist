@@ -13,6 +13,7 @@ import { EnvSchema } from '@/server/env';
 import { OperationLogRepository } from '@/server/tickets/operation-log';
 import { ticketSystemFrom } from '@/server/tickets/ticket-system';
 import { ANA, createConversationRepo, draftsFor, NOW } from './helpers';
+import { silentLogger } from '@/server/log';
 
 vi.mock('server-only', () => ({}));
 
@@ -93,7 +94,7 @@ describe('chat connected to the system of another company', () => {
       serviceDesk: access,
       drafts,
       clock: () => NOW,
-      log: () => {},
+      log: silentLogger,
     });
     const maria = { ...ANA, employeeId: '7', name: 'Maria Lopes', email: 'maria@acme.example' };
     const say = async (text: string) => {

@@ -16,12 +16,15 @@ import { DraftService } from './drafts/service';
 import { env, oidcSettingsFrom } from './env';
 import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
 import { startJobs } from './jobs';
+import { logger } from './log';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
 import { OperationLogRepository } from './tickets/operation-log';
 import { ticketSystemFrom } from './tickets/ticket-system';
 
 export interface Container {
+  /** Fails if the app database does not answer. */
+  readonly ping: () => Promise<void>;
   readonly sessions: SessionRepository;
   /** Only with the real sign-in (SIGN_IN=oidc). */
   readonly oidc: OidcSignIn | undefined;
@@ -53,12 +56,12 @@ async function build(): Promise<Container> {
     operations: new OperationLogRepository(db),
     policy: company().policy,
   });
-  console.log(`[tickets] connected to: ${serviceDesk.name}`);
+  logger('tickets').info(`connected to: ${serviceDesk.name}`);
   const serviceDeskAccess = agentAccess(serviceDesk);
 
   const oidcSettings = oidcSettingsFrom(e, process.env);
   const findEmployeeByEmail = (email: string) => serviceDesk.findEmployeeByEmail(email);
-  console.log(`[sign-in] ${oidcSettings ? `OpenID Connect: ${oidcSettings.issuer}` : 'demo: accepts any password'}`);
+  logger('sign-in').info(oidcSettings ? `OpenID Connect: ${oidcSettings.issuer}` : 'demo: accepts any password');
 
   const conversationRepo = new ConversationRepository(db);
   const drafts = new DraftService(new DraftRepository(db), conversationRepo);
@@ -72,9 +75,9 @@ async function build(): Promise<Container> {
     { serviceDesk: serviceDeskAccess, drafts },
     new AiBudget(db, e.AI_DAILY_CALL_LIMIT),
   );
-  console.log(`[agent] who replies, in order: ${chain.join(' → ')}`);
-  console.log(
-    `[limits] ${e.CHAT_RATE_LIMIT_PER_MINUTE || 'unlimited'} messages/min per employee · ` +
+  logger('agent').info(`who replies, in order: ${chain.join(' → ')}`);
+  logger('limits').info(
+    `${e.CHAT_RATE_LIMIT_PER_MINUTE || 'unlimited'} messages/min per employee · ` +
       `${e.AI_DAILY_CALL_LIMIT || 'unlimited'} AI replies/day`,
   );
 
@@ -90,6 +93,7 @@ async function build(): Promise<Container> {
   ]);
 
   return {
+    ping: async () => void (await db.execute('SELECT 1')),
     sessions: new SessionRepository(db, oidcSettings ? 'oidc:' : ''),
     oidc: oidcSettings && new OidcSignIn(oidcSettings, findEmployeeByEmail),
     accessCheck: oidcSettings && new AccessCheck(findEmployeeByEmail),

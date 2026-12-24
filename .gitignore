@@ -9,8 +9,9 @@ coverage/
 .env.*
 !.env.example
 
-# Local databases
+# Local databases and their copies
 data/
+backups/
 *.db
 *.db-journal
 *.db-wal

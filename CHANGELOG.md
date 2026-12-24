@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The app updates its own database between versions, one recorded step at a time, and an update that fails changes nothing.
+- `npm run db:backup` and `npm run db:restore` copy the databases, local or on Turso.
+- `GET /api/health` says whether the app can serve people. Docker and `render.yaml` use it instead of the sign-in page.
+- Every log line has the request and the conversation it belongs to, each reply is logged with who answered, the time and the tokens, and `LOG_FORMAT=json` is available. An unexpected error shows the person the code of its log line.
+- Fix: when an AI provider failed, its full error went to the log, with parts of the conversation.
+- New guide to run it day to day: `docs/operations.md`.
 - What the AI writes is checked before the employee reads it: an action that did not happen, a made-up ticket number or a made-up deadline goes back to the AI once and is cut if it insists. The "why?" record shows it, and the evals now count what the AI wrote apart from what the employee read.
 - Possible security incidents (phishing, malware, a leaked password, a lost or stolen device) go straight to N2, first in the queue and with the deadline of critical cases, with or without AI. A ticket about one has at least high priority.
 - The AI can no longer send a case to N2 only by calling it critical or overdue: it has to give the facts, and the code checks them. It also cannot open a similar ticket by saying "it is a different problem" before the employee has seen the open one.
@@ -48,7 +54,7 @@
 - Fix: after emptying only the app database, a new ticket could return an old one instead of being created.
 - MIT license.
 - The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
-- Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Deploying" in the README).
+- Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Starting over" in `docs/operations.md`).
 - Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.
 - Daily robot in Google Apps Script: sends pending responses again, updates the Dashboard sheet and emails a summary to the analysts (`REPORT_RECIPIENTS` property).
 - Benchmark of the integration with simulated outages (`npm run benchmark:workspace`).

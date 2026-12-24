@@ -24,6 +24,8 @@
     "build:web": "npm run build -w @sda/web",
     "start:web": "npm run start -w @sda/web",
     "start:service-desk": "npm run start -w @sda/service-desk",
+    "db:backup": "npm run db:backup -s -w @sda/web --",
+    "db:restore": "npm run db:restore -s -w @sda/web --",
     "db:seed": "npm run db:seed -w @sda/service-desk",
     "db:reset": "npm run db:reset:service-desk && npm run db:reset:app",
     "db:reset:service-desk": "npm run db:reset -w @sda/service-desk",

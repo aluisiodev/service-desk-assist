@@ -63,6 +63,7 @@ export const EnvSchema = z
         .pipe(z.array(z.string()).min(1, 'give at least one prefix'))
         .default(['#']),
     ),
+    LOG_FORMAT: opt(z.enum(['text', 'json']).default('text')),
     APP_DATABASE_URL: opt(z.string().default('file:data/app.db')),
     APP_DATABASE_AUTH_TOKEN: opt(z.string().optional()),
 

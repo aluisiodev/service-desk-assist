@@ -1,3 +1,5 @@
+import { logger, type Logger } from './log';
+
 /** Work that the app does by itself, without a request. */
 export interface Job {
   readonly name: string;
@@ -9,10 +11,7 @@ export interface Job {
  * Runs each job now and then at its interval, never twice at the same time. A failure is logged
  * and tried again at the next turn. Returns a function that stops them.
  */
-export function startJobs(
-  jobs: readonly Job[],
-  log: (message: string, extra?: unknown) => void = (m, e) => console.warn(`[jobs] ${m}`, e ?? ''),
-): () => void {
+export function startJobs(jobs: readonly Job[], log: Logger = logger('jobs')): () => void {
   const timers = jobs.map((job) => {
     let running = false;
     const turn = async () => {
@@ -21,7 +20,7 @@ export function startJobs(
       try {
         await job.run();
       } catch (err) {
-        log(`${job.name} failed`, err);
+        log.warn('job failed', { job: job.name }, err);
       } finally {
         running = false;
       }

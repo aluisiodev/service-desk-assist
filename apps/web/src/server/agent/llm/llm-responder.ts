@@ -1,6 +1,8 @@
 import { Agent } from '@mastra/core/agent';
+import { noopLogger } from '@mastra/core/logger';
 import { RequestContext } from '@mastra/core/request-context';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../../lib/chat';
+import { logger } from '../../log';
 import { toTicketSummary } from '../ticket-summary';
 import {
   ResponderUnavailableError,
@@ -17,6 +19,8 @@ import { toModelMessages } from './history';
 import { buildInstructions } from './instructions';
 import { AGENT_TOOLS, answerText, ReplyInputSchema, toFinalAnswer, TURN_KEY } from './tools';
 import { TurnState, type TurnDeps } from './turn';
+
+const log = logger('agent');
 
 type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
 
@@ -68,6 +72,8 @@ export class LlmResponder implements AgentResponder {
       model: opts.model,
       tools: AGENT_TOOLS,
     });
+    // Mastra would log the errors of the provider in full, with parts of the conversation.
+    this.agent.__setLogger(noopLogger);
   }
 
   /**
@@ -264,7 +270,7 @@ export class LlmResponder implements AgentResponder {
     if (!turn.draft) return;
     await this.deps.drafts
       .discard(turn.draft.id, turn.ctx.pendingDraft ?? null, turn.ctx.now)
-      .catch((err: unknown) => console.warn('[agent] could not undo the draft', turn.draft?.id, err));
+      .catch((err: unknown) => log.warn('could not undo the draft', { draft: turn.draft?.id }, err));
   }
 }
 

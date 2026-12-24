@@ -1,16 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { startJobs } from '@/server/jobs';
+import { silentLogger } from '@/server/log';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 it('runs at once and at every interval, and a failure does not stop the next turn', async () => {
-  const log = vi.fn();
+  const log = { ...silentLogger, warn: vi.fn() };
   const run = vi.fn<() => Promise<void>>().mockRejectedValueOnce(new Error('down')).mockResolvedValue();
   const stop = startJobs([{ name: 'cleaning', everyMs: 1000, run }], log);
   await vi.advanceTimersByTimeAsync(0);
   expect(run).toHaveBeenCalledTimes(1);
-  expect(log).toHaveBeenCalledWith('cleaning failed', expect.any(Error));
+  expect(log.warn).toHaveBeenCalledWith('job failed', { job: 'cleaning' }, expect.any(Error));
   await vi.advanceTimersByTimeAsync(2000);
   expect(run).toHaveBeenCalledTimes(3);
   stop();

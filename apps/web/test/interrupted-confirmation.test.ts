@@ -5,6 +5,7 @@ import { ConversationService } from '@/server/conversations/service';
 import type { DraftService } from '@/server/drafts/service';
 import type { ActorTicketDesk } from '@sda/ticket-desk';
 import { ANA, createConversationRepo, createServiceDesk, databaseOf, draftsFor, NOW } from './helpers';
+import { silentLogger } from '@/server/log';
 
 /**
  * The process stops (deploy, crash) between the employee's Confirm and the reply. A step that
@@ -35,7 +36,7 @@ const app = (over: { repo?: ConversationRepository; serviceDesk?: ServiceDeskAcc
     responder,
     drafts,
     clock: () => new Date(NOW.getTime() + minutesLater * MINUTE),
-    log: () => {},
+    log: silentLogger,
     ...over,
   });
 

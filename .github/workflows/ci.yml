@@ -63,5 +63,6 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose up -d --build --wait --wait-timeout 120
       - run: curl --fail --silent --show-error --output /dev/null http://localhost:3000/login
+      - run: docker compose exec -T app npm run db:backup -- /data/backups
       - run: docker compose logs
         if: failure()

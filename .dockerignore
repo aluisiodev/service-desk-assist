@@ -6,6 +6,7 @@
 **/node_modules
 **/.next
 **/data
+backups
 **/*.db*
 docs
 e2e/.*

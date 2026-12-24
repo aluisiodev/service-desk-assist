@@ -25,6 +25,7 @@ import { ConversationService } from '../src/server/conversations/service';
 import { openAppDatabase } from '../src/server/db/open';
 import { DraftRepository } from '../src/server/drafts/repository';
 import { DraftService } from '../src/server/drafts/service';
+import { silentLogger } from '../src/server/log';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
@@ -72,7 +73,7 @@ async function buildService(ai: NonNullable<ReturnType<typeof providerOptions>>)
   const repo = new ConversationRepository(appDb);
   const drafts = new DraftService(new DraftRepository(appDb), repo);
   const responder = new LlmResponder({ ...ai, deps: { serviceDesk, drafts } });
-  return new ConversationService({ repo, responder, serviceDesk, drafts, log: () => {} });
+  return new ConversationService({ repo, responder, serviceDesk, drafts, log: silentLogger });
 }
 
 const printed = new Set<string>();

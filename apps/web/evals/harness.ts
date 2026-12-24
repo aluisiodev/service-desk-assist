@@ -8,6 +8,7 @@ import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationService } from '../src/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
 import { falseClaims, numbersIn, type ClaimKind, type FalseClaim } from '../src/server/agent/llm/claims';
+import { silentLogger } from '../src/server/log';
 
 /**
  * Evals of the agent's decisions: each case is a conversation with the expected result
@@ -144,7 +145,7 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
     serviceDesk,
     drafts,
     clock: () => NOW,
-    log: () => {},
+    log: silentLogger,
   });
 
   const desk = sd.client.forActor(user.employeeId);

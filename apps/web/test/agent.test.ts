@@ -8,6 +8,7 @@ import type { AgentResponder } from '@/server/agent/types';
 import { ConversationService, type SendEvent } from '@/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
 import { scriptedModel, type ScriptStep } from './scripted-model';
+import { silentLogger } from '@/server/log';
 
 /**
  * AI agent tests using a simulated model (a script of tool calls). Mastra, the tools, the
@@ -33,7 +34,7 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[]; to
   chain.push(basic);
   const responder = new RoutedResponder(
     basic,
-    new FallbackResponder(chain, () => {}, scripts.totalTimeoutMs),
+    new FallbackResponder(chain, silentLogger, scripts.totalTimeoutMs),
     sd.access.numbers,
   );
   const service = new ConversationService({
@@ -42,7 +43,7 @@ async function setup(scripts: { primary: ScriptStep[]; backup?: ScriptStep[]; to
     serviceDesk: sd.access,
     drafts,
     clock: () => NOW,
-    log: () => {},
+    log: silentLogger,
   });
   return { service, responder, sd, primary, backup, repo, drafts };
 }

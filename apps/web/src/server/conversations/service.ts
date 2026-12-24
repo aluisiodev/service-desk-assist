@@ -27,6 +27,7 @@ import { company } from '../company';
 import { toTicketSummary } from '../agent/ticket-summary';
 import type { AgentEmitter, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from '../agent/types';
 import type { SessionUser } from '../auth/sessions';
+import { logger, withLogFields, type Logger } from '../log';
 import type { Draft } from '../drafts/repository';
 import type { DraftService } from '../drafts/service';
 import { isApproval, isCancellation } from '../drafts/text-replies';
@@ -59,7 +60,7 @@ export interface ConversationServiceDeps {
   readonly serviceDesk: ServiceDeskAccess;
   readonly drafts: DraftService;
   readonly clock?: () => Date;
-  readonly log?: (message: string, extra?: unknown) => void;
+  readonly log?: Logger;
 }
 
 /** Progress events of a message (for streaming in the route). */
@@ -86,7 +87,7 @@ export class ConversationService {
   private readonly serviceDesk: ServiceDeskAccess;
   private readonly drafts: DraftService;
   private readonly clock: () => Date;
-  private readonly log: (message: string, extra?: unknown) => void;
+  private readonly log: Logger;
 
   constructor(deps: ConversationServiceDeps) {
     this.repo = deps.repo;
@@ -94,7 +95,7 @@ export class ConversationService {
     this.serviceDesk = deps.serviceDesk;
     this.drafts = deps.drafts;
     this.clock = deps.clock ?? (() => new Date());
-    this.log = deps.log ?? ((m, e) => console.warn(`[conversations] ${m}`, e ?? ''));
+    this.log = deps.log ?? logger('conversations');
   }
 
   toView(c: Conversation): ConversationView {
@@ -153,7 +154,17 @@ export class ConversationService {
     text: string,
     onEvent?: (e: SendEvent) => void,
   ): Promise<ChatActionResult> {
-    let conversation = await this.getOrStart(user);
+    const conversation = await this.getOrStart(user);
+    return withLogFields({ conversation: conversation.id }, () => this.receive(user, conversation, text, onEvent));
+  }
+
+  private async receive(
+    user: SessionUser,
+    start: Conversation,
+    text: string,
+    onEvent?: (e: SendEvent) => void,
+  ): Promise<ChatActionResult> {
+    let conversation = start;
     if (!employeeCanSend(conversation.status).ok) {
       throw new ConversationError('closed', 'This conversation has been closed.', 409);
     }
@@ -253,7 +264,7 @@ export class ConversationService {
       );
       const draftIds = (m.blocks ?? []).flatMap((b) => (b.type === 'ticket_draft' ? [b.draft.id] : []));
       if (!saved) {
-        this.log(`conversation ${conversationId} left the assistant while it was replying; reply dropped`);
+        this.log.info('reply dropped: the conversation left the assistant meanwhile');
         for (const id of draftIds) await this.drafts.discard(id, previousDraft?.view ?? null, this.clock());
         return out;
       }
@@ -311,7 +322,7 @@ export class ConversationService {
         );
       } catch (err) {
         // The conversation is already in the queue; the analyst can transfer the ticket later.
-        this.log(`could not transfer ticket ${request.ticketId}`, err);
+        this.log.warn('could not transfer the ticket', { ticket: request.ticketId }, err);
       }
     }
 
@@ -391,7 +402,9 @@ export class ConversationService {
     const conversation = await this.mustFind(draft.conversationId);
     if (conversation.status === 'closed')
       throw new ConversationError('closed', 'This conversation has been closed.', 409);
-    const messages = await this.settleDraft(user, conversation, draft, action);
+    const messages = await withLogFields({ conversation: conversation.id }, () =>
+      this.settleDraft(user, conversation, draft, action),
+    );
     return { conversation: this.toView(await this.mustFind(conversation.id)), messages };
   }
 
@@ -447,12 +460,19 @@ export class ConversationService {
     for (const draft of await this.drafts.drafts.findUnfinished(new Date(now.getTime() - RESUME_WINDOW_MS), until)) {
       if (!(await this.drafts.drafts.takeOver(draft.view.id, until, now))) continue;
       try {
-        await this.finishConfirmation(draft);
+        await withLogFields({ conversation: draft.conversationId }, () => this.finishConfirmation(draft));
         resumed++;
-        this.log(`finished the interrupted confirmation of ${draft.view.id} in ${draft.conversationId}`);
+        this.log.info('finished an interrupted confirmation', {
+          conversation: draft.conversationId,
+          draft: draft.view.id,
+        });
       } catch (err) {
         // The draft is waiting again and the conversation says why.
-        this.log(`could not finish the confirmation of ${draft.view.id} in ${draft.conversationId}`, err);
+        this.log.warn(
+          'could not finish a confirmation',
+          { conversation: draft.conversationId, draft: draft.view.id },
+          err,
+        );
       }
     }
     return resumed;
@@ -661,7 +681,7 @@ export class ConversationService {
           `critical-${conversationId}-${ticket.id}`,
         );
     } catch (err) {
-      this.log(`could not transfer ticket ${ticket.id}`, err);
+      this.log.warn('could not transfer the ticket', { ticket: ticket.id }, err);
       text = `${ticket.id} is critical, but I could not send it to N2 support. The analyst needs to transfer it.`;
     }
     return [await this.appendSystem(conversationId, text)];
@@ -745,9 +765,19 @@ export class ConversationService {
   private async safeRespond(ctx: Parameters<AgentResponder['respond']>[0], emit?: AgentEmitter) {
     const started = Date.now();
     try {
-      return await this.responder.respond(ctx, emit);
+      const reply = await this.responder.respond(ctx, emit);
+      const trace = reply.messages.at(-1)?.trace;
+      this.log.info('replied', {
+        by: trace?.engine,
+        intent: trace?.intent,
+        confidence: trace?.confidence,
+        handoff: reply.handoff?.reason,
+        ms: Date.now() - started,
+        tokens: trace?.tokens,
+      });
+      return reply;
     } catch (err) {
-      this.log('failed to generate a reply', err);
+      this.log.error('failed to generate a reply', {}, err);
       const trace: AgentTrace = {
         engine: this.responder.name,
         intent: 'error',

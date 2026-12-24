@@ -10,7 +10,7 @@ services:
     region: virginia
     buildCommand: npm ci && npm run build
     startCommand: npm start
-    healthCheckPath: /login
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: '22'

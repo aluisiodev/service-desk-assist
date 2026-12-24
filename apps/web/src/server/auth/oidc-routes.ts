@@ -2,10 +2,13 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { apiError } from '../api-error';
 import { container } from '../container';
+import { logger } from '../log';
 import { appOrigin } from '../origin';
 import { SignInError } from './oidc';
 import { homeFor } from './session';
 import { startSession } from './session-cookie';
+
+const log = logger('sign-in');
 
 const FLOW_COOKIE = 'sda_sign_in';
 const FLOW_PATH = '/api/auth';
@@ -20,8 +23,8 @@ const goTo = (url: string | URL): Response =>
 
 function refused(err: unknown): Response {
   if (!(err instanceof SignInError)) throw err;
-  const cause = err.cause instanceof Error ? ` (${err.cause.message})` : '';
-  console.warn(`[sign-in] ${err.message}${cause}`);
+  const cause = err.cause instanceof Error ? err.cause.message : undefined;
+  log.warn(err.message, { cause });
   return goTo(`/login?problem=${err.problem}`);
 }
 

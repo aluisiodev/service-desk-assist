@@ -8,6 +8,7 @@ import { ConversationService } from '@/server/conversations/service';
 import type { NewDraft } from '@/server/drafts/repository';
 import type { DraftService } from '@/server/drafts/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
+import { silentLogger } from '@/server/log';
 
 /**
  * Where the conversation, the draft and the analyst meet: casual sentences that must not
@@ -59,7 +60,7 @@ beforeEach(async () => {
     serviceDesk: sd.access,
     drafts,
     clock: () => NOW,
-    log: () => {},
+    log: silentLogger,
   });
 });
 

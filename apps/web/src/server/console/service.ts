@@ -25,6 +25,7 @@ import { company } from '../company';
 import type { SessionUser } from '../auth/sessions';
 import { replyOperation, type Conversation, type ConversationRepository } from '../conversations/repository';
 import { ConversationError, type ConversationService } from '../conversations/service';
+import { logger, type Logger } from '../log';
 
 export interface ConsoleServiceDeps {
   readonly repo: ConversationRepository;
@@ -32,7 +33,7 @@ export interface ConsoleServiceDeps {
   /** The ticket desk itself, not the assistant's access: the queries are made by the analyst. */
   readonly serviceDesk: TicketDesk;
   readonly clock?: () => Date;
-  readonly log?: (message: string, extra?: unknown) => void;
+  readonly log?: Logger;
 }
 
 /** Conversations closed up to 24 h ago stay in the queue ("All"), for reference. */
@@ -49,14 +50,14 @@ export class ConsoleService {
   private readonly conversations: ConversationService;
   private readonly serviceDesk: TicketDesk;
   private readonly clock: () => Date;
-  private readonly log: (message: string, extra?: unknown) => void;
+  private readonly log: Logger;
 
   constructor(deps: ConsoleServiceDeps) {
     this.repo = deps.repo;
     this.conversations = deps.conversations;
     this.serviceDesk = deps.serviceDesk;
     this.clock = deps.clock ?? (() => new Date());
-    this.log = deps.log ?? ((m, e) => console.warn(`[console] ${m}`, e ?? ''));
+    this.log = deps.log ?? logger('console');
   }
 
   async queue(): Promise<Queue> {
@@ -108,7 +109,8 @@ export class ConsoleService {
     try {
       return { message, savedTo: await this.saveToTicket(analyst, employeeId, message, ticketId), ticketWarning: null };
     } catch (err) {
-      this.log(`could not save reply ${message.id} to ticket ${ticketId}`, err);
+      const fields = { conversation: conversationId, message: message.id, ticket: ticketId };
+      this.log.warn('could not save a reply to the ticket', fields, err);
       const refused = err instanceof ServiceDeskError && (err.kind === 'conflict' || err.kind === 'not_found');
       const why = refused
         ? `it was not saved to ${ticketId}. ${err.message}`

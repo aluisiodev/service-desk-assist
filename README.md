@@ -85,6 +85,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run typecheck` | Strict type checking in every package |
 | `npm run format` | Formats the code (Prettier) |
 | `npm run db:reset` | Recreates the service desk database with the sample data and empties the app database |
+| `npm run db:backup` and `npm run db:restore` | Copy the databases to a folder, and put a copy back: [how](docs/operations.md#backup-and-restore) |
 
 ## Connecting your ticket system
 
@@ -111,18 +112,7 @@ Setup, permissions and decisions: [integrations/google-workspace](integrations/g
 
 `render.yaml` describes the deployment on Render (one web service runs both processes), and both databases live on Turso (libSQL).
 
-**Databases created before the English version:** the sample data and the internal values (status, priority, category) changed, so both databases must be recreated right after the new version is deployed. Locally, run `npm run db:reset`. On Turso, run the same command pointing to the remote databases. **It deletes every ticket and conversation** and recreates the sample data:
-
-```powershell
-# Windows (PowerShell), in the project root
-$env:SERVICE_DESK_DATABASE_URL = "libsql://SERVICE-DESK-DATABASE.turso.io"
-$env:SERVICE_DESK_DATABASE_AUTH_TOKEN = "SERVICE-DESK-TOKEN"
-$env:APP_DATABASE_URL = "libsql://APP-DATABASE.turso.io"
-$env:APP_DATABASE_AUTH_TOKEN = "APP-TOKEN"
-npm run db:reset
-```
-
-The output shows which database was reset (the Turso address or "local file"). Close that terminal when you are done, so the next commands use the local databases again.
+The [operations guide](docs/operations.md) has the health check (`/api/health`), what the logs say and how to follow one conversation in them, backup and restore, and how the database is updated between versions.
 
 ## Architecture
 
