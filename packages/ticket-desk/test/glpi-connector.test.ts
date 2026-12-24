@@ -200,6 +200,126 @@ describe('GLPI connector', () => {
   });
 });
 
+describe('GLPI: the deadline', () => {
+  const day = (d: number) => new Date(`2026-11-${String(d).padStart(2, '0')}T13:00:00Z`);
+  /** A ticket opened on November 2, a Monday, and a way to look at it as time goes by. */
+  async function opened(fake: FakeGlpiOptions = {}, more: Partial<GlpiOptions> = {}) {
+    const all = setup(fake, more);
+    all.glpi.setNow(day(2));
+    const { id } = await all.maria.createTicket(TICKET, 'draft-1');
+    const on = (d: number) => all.glpi.setNow(day(d));
+    const start = async () => (await all.connector.getTicket(call, id)).slaReferenceAt;
+    return { ...all, id, on, start };
+  }
+
+  it('restarts when an analyst answers in GLPI, and the ticket is no longer overdue', async () => {
+    const { glpi, id, on, maria, ivo } = await opened();
+    on(4);
+    expect((await maria.getTicket(id)).sla.overdue).toBe(true);
+    glpi.write(id, 'followups', 9);
+    expect((await maria.getTicket(id)).sla.overdue).toBe(false);
+    expect((await ivo.listTickets()).map((t) => t.sla.overdue)).toEqual([false]);
+    on(6);
+    expect((await maria.getTicket(id)).sla.overdue).toBe(true);
+  });
+
+  it('restarts when the analyst answers from the console', async () => {
+    const { id, on, start, ivo } = await opened();
+    on(4);
+    await ivo.addComment(id, { body: 'We ordered a new part.' }, 'k');
+    expect(await start()).toBe(day(4).toISOString());
+  });
+
+  it('a public task counts; private notes, other employees and the requester do not', async () => {
+    const { glpi, id, on, start } = await opened();
+    on(3);
+    glpi.write(id, 'followups', 9, { is_private: 1 });
+    glpi.write(id, 'tasks', 9, { is_private: 1 });
+    glpi.write(id, 'followups', 7);
+    glpi.write(id, 'followups', 8);
+    expect(await start()).toBe(day(2).toISOString());
+    on(4);
+    glpi.write(id, 'tasks', 9);
+    expect(await start()).toBe(day(4).toISOString());
+  });
+
+  it("an analyst's note on their own request is not a support reply", async () => {
+    const { glpi, id, on, start } = await opened();
+    glpi.tickets.get(Number(id))!.requesters = [7, 9];
+    on(3);
+    glpi.write(id, 'followups', 9);
+    expect(await start()).toBe(day(2).toISOString());
+  });
+
+  it('a reply still counts after the analyst leaves the company', async () => {
+    const { glpi, id, on, start } = await opened();
+    on(3);
+    glpi.write(id, 'followups', 20);
+    expect(await start()).toBe(day(3).toISOString());
+  });
+
+  it('taking the ticket counts, but the assistant sending it to a group does not', async () => {
+    const { glpi, id, on, start, maria } = await opened({}, SETTINGS);
+    on(3);
+    await maria.transferTicket(id, { group: 'N2', summary: 'Printer, second floor.' }, 'k');
+    expect(await start()).toBe(day(2).toISOString());
+    on(4);
+    glpi.setStatus(id, 3, 'Prado Ivo (9)');
+    expect(await start()).toBe(day(4).toISOString());
+  });
+
+  it('stops while the ticket is pending, and restarts when the employee answers in the chat', async () => {
+    const { glpi, id, on, start, maria } = await opened();
+    on(3);
+    glpi.setStatus(id, 4, 'Prado Ivo (9)');
+    on(10);
+    expect((await maria.getTicket(id)).sla).toMatchObject({ paused: true, overdue: false });
+    const answered = await maria.addComment(id, { body: 'It is the model X200.' }, 'k');
+    expect(answered).toMatchObject({ status: 'awaiting_analyst', sla: { paused: false, overdue: false } });
+    expect(await start()).toBe(day(10).toISOString());
+  });
+
+  it("an analyst's comment leaves a pending ticket pending", async () => {
+    const { glpi, id, ivo } = await opened();
+    glpi.setStatus(id, 4, 'Prado Ivo (9)');
+    expect((await ivo.addComment(id, { body: 'Still waiting for you.' }, 'k')).status).toBe('awaiting_user');
+  });
+
+  it('restarts when the ticket is reopened', async () => {
+    const { id, on, start, maria, ivo } = await opened();
+    on(3);
+    await ivo.resolveTicket(id, {}, 'k-1');
+    on(5);
+    await maria.reopenTicket(id, { reason: 'Blank pages again.' }, 'k-2');
+    expect(await start()).toBe(day(5).toISOString());
+  });
+
+  it('without the right to see the history, the replies still count', async () => {
+    const { glpi, id, on, start } = await opened({ seesLog: false });
+    on(3);
+    glpi.setStatus(id, 2, 'Prado Ivo (9)');
+    expect(await start()).toBe(day(2).toISOString());
+    glpi.write(id, 'followups', 9);
+    expect(await start()).toBe(day(3).toISOString());
+  });
+
+  it('a ticket that did not change is not looked up again', async () => {
+    const { glpi, id, on, start } = await opened();
+    const lookups = () => glpi.requests.filter((r) => r.path.endsWith('/Log')).length;
+    on(3);
+    await start();
+    const before = lookups();
+    await start();
+    expect(lookups()).toBe(before);
+    glpi.write(id, 'followups', 9);
+    expect(await start()).toBe(day(3).toISOString());
+    // It changed this second and may change again without looking different.
+    glpi.write(id, 'followups', 9);
+    await start();
+    expect(lookups()).toBe(before + 2);
+  });
+});
+
 describe('GLPI: who can sign in', () => {
   it('only an active account, with that exact email and nobody else using it', async () => {
     const { people } = setup();
