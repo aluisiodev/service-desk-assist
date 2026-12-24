@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: with a draft waiting, a message with a long code and several words froze the whole server.
 - The analyst's reply is also saved to the ticket behind the handoff, in the analyst's name. In the console, "Also save to" changes the ticket or turns it off.
 - The analyst resolves a ticket from the console, saying how it was solved. The employee is told in the chat.
 - New optional connector operation, `resolveTicket` (`resolve` in `TICKET_API_FEATURES`). Without it, the console has no Resolve button.
