@@ -53,6 +53,25 @@ const block = <T extends MessageBlock['type']>(m: ChatMessage, type: T) =>
   m.blocks.find((b): b is Extract<MessageBlock, { type: T }> => b.type === type);
 const labels = (m: ChatMessage) => m.trace?.steps.map((s) => s.label) ?? [];
 
+describe('AI agent (help center)', () => {
+  it('a search with no article tells the AI to try other words, and never to use its own knowledge', async () => {
+    const search = (query: string) => ({ tools: [{ name: 'search_help_center', args: { query } }] });
+    const { service, primary } = await setup({
+      primary: [
+        search('instalar programa notebook'),
+        search('install program laptop'),
+        { tools: [answer({ message: 'Use the software portal.', show_article: 'kb-install-software' })] },
+      ],
+    });
+    const { messages } = await service.sendEmployeeMessage(ANA, 'Como faço para instalar um programa?');
+    const [first, second, third] = primary.prompts.map((p) => JSON.stringify(p));
+    expect(first).not.toMatch(/No article has these words/);
+    expect(second).toMatch(/No article has these words.*do not give steps/);
+    expect(third).toMatch(/Approved programs are in the software portal/);
+    expect(block(agentReply(messages), 'article')?.id).toBe('kb-install-software');
+  });
+});
+
 describe('AI agent (opening a ticket)', () => {
   it('checks, asks who is affected, prepares the draft with the priority from the code and only creates after confirmation', async () => {
     const { service, sd } = await setup({

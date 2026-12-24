@@ -158,7 +158,14 @@ export const searchHelpCenter = createTool({
   id: 'search_help_center',
   description:
     'Searches articles in the IT help center. Use it for questions and before opening a ticket: if an article solves it, do not open a ticket. Mind the conditions in the article (e.g. applies to Windows 10 only).',
-  inputSchema: z.object({ query: z.string().min(2).describe('Keywords of the problem, e.g. "vpn error 809"') }),
+  inputSchema: z.object({
+    query: z
+      .string()
+      .min(2)
+      .describe(
+        'Keywords of the problem in English, the language of the articles, even if the employee writes in another one. E.g. "vpn error 809"',
+      ),
+  }),
   execute: async ({ query }, context) => {
     const turn = turnOf(context);
     try {
@@ -168,6 +175,13 @@ export const searchHelpCenter = createTool({
         label: 'searched the help center',
         detail: hits[0] ? `Best result: "${hits[0].title}" (relevance ${hits[0].score}).` : 'No relevant article.',
       });
+      if (hits.length === 0) {
+        return {
+          articles: [],
+          guidance:
+            'No article has these words. Search once more with other keywords, in English. If there is still nothing, say that you found no article and offer to open a ticket: do not give steps or name tools from your own knowledge.',
+        };
+      }
       return { articles: hits.map((h) => ({ id: h.id, title: h.title, text: h.body, relevance: h.score })) };
     } catch (err) {
       return failure(turn, 'could not search the help center', err);
@@ -177,10 +191,10 @@ export const searchHelpCenter = createTool({
 
 /** The labels alone were not enough: a license, for example, was taken for "access". */
 const CATEGORY_HINTS: Record<Category, string> = {
-  access: 'accounts, passwords, permissions for folders and systems',
+  access: 'accounts, passwords, permissions for folders and systems; never a license',
   network_vpn: 'Wi-Fi, network, VPN',
   hardware: 'laptops, monitors, printers, accessories',
-  software: 'programs: installing, licenses, errors',
+  software: 'programs: installing, buying a license, errors',
   email: 'mailbox, calendar, Outlook',
   other: 'none of these',
 };
