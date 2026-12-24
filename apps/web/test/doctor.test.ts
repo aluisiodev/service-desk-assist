@@ -1,6 +1,7 @@
-import { createHttpApi } from '@sda/ticket-desk';
+import { createGlpi, createHttpApi } from '@sda/ticket-desk';
 import { describe, expect, it } from 'vitest';
 import { createFakeTicketApi } from '../../../packages/ticket-desk/test/fake-ticket-api';
+import { createFakeGlpi } from '../../../packages/ticket-desk/test/fake-glpi';
 import { CLIENT, startFakeProvider } from './fake-oidc';
 import { llmSettingsFrom } from '@/server/agent/llm/providers';
 import { checkAi, checkSignIn, checkTickets } from '@/server/doctor/checks';
@@ -103,5 +104,16 @@ describe('doctor: ticket system', () => {
     const { api, system } = await setup();
     api.tickets.get('1000')!['status'] = 'Doing';
     expect(await last(system)).toMatchObject({ status: 'problem', fix: expect.stringContaining('docs/connectors.md') });
+  });
+
+  it('GLPI: says what to change there', async () => {
+    const check = async (fake: object, more: object = {}) => {
+      const glpi = createFakeGlpi(fake);
+      return checkTickets({ ...createGlpi({ ...glpi.options, ...more }), helpCenter: undefined }, 'ivo@acme.example');
+    };
+    expect((await check({})).at(-1)?.text).toContain('Ivo Prado (analyst) can sign in');
+    expect((await check({}, { userToken: 'wrong' })).at(-1)?.fix).toContain('GLPI_USER_TOKEN');
+    expect((await check({ rights: 1024 })).at(-1)?.text).toContain('"Change the priority"');
+    expect((await check({}, { categories: { email: 99 } })).at(-1)?.fix).toContain('GLPI_CATEGORIES');
   });
 });

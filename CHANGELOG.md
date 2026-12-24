@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `TICKET_SYSTEM=glpi`: a ready-made connector for GLPI 10 or later, tested with real installations of GLPI 10, 11 and 12. Guide: `docs/glpi.md`. `npm run setup` asks for it and `npm run doctor` checks it.
 - Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
 - `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.
 - `npm run setup` asks how people sign in, and `npm run doctor` checks the provider.

@@ -24,9 +24,17 @@ export interface JsonHttpOptions {
   readonly baseDelayMs?: number;
   /** Maximum wait between attempts (including one coming from Retry-After). */
   readonly maxDelayMs?: number;
+  /** Finds the code and the message in an error body. Without it, `{ error: { code, message } }`. */
+  readonly readError?: (body: unknown) => HttpErrorBody | undefined;
   readonly fetch?: typeof fetch;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
+}
+
+export interface HttpErrorBody {
+  readonly code: string;
+  readonly message: string;
+  readonly details?: unknown;
 }
 
 export interface JsonRequest {
@@ -39,7 +47,7 @@ export interface JsonRequest {
 
 export type SendJson = <S extends z.ZodType>(
   schema: S,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   path: string,
   request?: JsonRequest,
 ) => Promise<z.output<S>>;
@@ -50,12 +58,14 @@ const ErrorBodySchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
 });
 
+const readStandardError = (body: unknown): HttpErrorBody | undefined => ErrorBodySchema.safeParse(body).data?.error;
+
 /**
  * JSON over HTTP for unstable ticket systems, shared by the connectors.
  *
  * - Per-attempt timeout and retry with exponential backoff + jitter on 502/503/504,
  *   timeouts and network errors, honoring Retry-After.
- * - GET can always be repeated. POST is only repeated with an Idempotency-Key, so a connector
+ * - GET can always be repeated. A write is only repeated with an Idempotency-Key, so a connector
  *   must only send one to a system that uses it to avoid running the same operation twice.
  * - Every response is validated against the contract (zod) before it reaches the agent.
  */
@@ -65,6 +75,7 @@ export function createJsonHttp(options: JsonHttpOptions): SendJson {
   const maxRetries = options.maxRetries ?? 3;
   const baseDelayMs = options.baseDelayMs ?? 300;
   const maxDelayMs = options.maxDelayMs ?? 4_000;
+  const readError = options.readError ?? readStandardError;
   const doFetch = options.fetch ?? fetch;
   const sleep = options.sleep ?? defaultSleep;
   const random = options.random ?? Math.random;
@@ -124,12 +135,11 @@ export function createJsonHttp(options: JsonHttpOptions): SendJson {
 
       const payload: unknown = await response.json().catch(() => undefined);
       if (!response.ok) {
-        const parsed = ErrorBodySchema.safeParse(payload);
-        const message = parsed.success ? parsed.data.error.message : `HTTP ${response.status}`;
-        throw new ServiceDeskError(kindFromStatus(response.status), message, {
+        const error = readError(payload);
+        throw new ServiceDeskError(kindFromStatus(response.status), error?.message ?? `HTTP ${response.status}`, {
           status: response.status,
           attempts: attempt,
-          ...(parsed.success ? { code: parsed.data.error.code, details: parsed.data.error.details } : {}),
+          ...(error ? { code: error.code, details: error.details } : {}),
         });
       }
 
