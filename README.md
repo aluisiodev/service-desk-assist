@@ -91,6 +91,7 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 The assistant is not tied to the sample service desk: `TICKET_SYSTEM` in `.env` chooses the system it is connected to, and the rules (privacy, duplicates, deadlines, no double tickets) stay the same for all of them.
 
 - `builtin` (default): the sample service desk that comes with the project.
+- `glpi`: [GLPI 10 or later](docs/glpi.md), with nothing to install there.
 - `http`: your company's own system, through a small HTTP API with five kinds of request.
 
 The [connection guide](docs/connectors.md) has the API, the settings and how to write a connector for another system.
