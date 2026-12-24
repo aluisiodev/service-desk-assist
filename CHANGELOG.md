@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: with GLPI, the deadline counted from the opening even after an analyst answered, so attended tickets looked overdue. It now restarts with each public reply or task of an analyst and each change of status.
+- Fix: with GLPI, a ticket stayed _Pending_ after the employee answered in the chat.
 - Fix: on a phone, the message field left the screen as soon as the conversation was longer than it, and the employee could not write anymore.
 - Fix: the demo sign-in asked for the network password, although it does not check any. It now says not to type a real one. "Forgot my password" and "Privacy and data use" did nothing: the first is gone and the second is a link when `PRIVACY_URL` is set.
 - Fix: a ticket number made up by the AI was only noticed in the INC and REQ formats. It now works with the numbers of the connected system, such as #1234 in GLPI.

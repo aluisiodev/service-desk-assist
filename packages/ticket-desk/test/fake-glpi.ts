@@ -20,6 +20,8 @@ interface FakeTicket {
   groups: Link[];
   followups: Json[];
   solutions: Json[];
+  tasks: Json[];
+  log: Json[];
 }
 
 const user = (id: number, firstname: string, realname: string, profile: string, more: Json = {}) => ({
@@ -36,10 +38,17 @@ export interface FakeGlpiOptions {
   /** Minutes between the clock of the server and UTC. */
   readonly offsetMinutes?: number;
   readonly rights?: number;
+  /** The right to see the history of a ticket. */
+  readonly seesLog?: boolean;
 }
 
 /** The part of apirest.php the connector uses, answering like the real GLPI 10, 11 and 12 did. */
-export function createFakeGlpi({ version = 11, offsetMinutes = 0, rights = 523295 }: FakeGlpiOptions = {}) {
+export function createFakeGlpi({
+  version = 11,
+  offsetMinutes = 0,
+  rights = 523295,
+  seesLog = true,
+}: FakeGlpiOptions = {}) {
   const people = [
     user(7, 'Maria', 'Lopes', 'Self-Service'),
     user(8, 'Paulo', 'Reis', 'Self-Service'),
@@ -98,12 +107,20 @@ export function createFakeGlpi({ version = 11, offsetMinutes = 0, rights = 52329
     }));
   }
 
+  /** Everything done through the API is done by the account of the assistant. */
+  function changeStatus(ticket: FakeTicket, status: number, by = 'Assistant (10)') {
+    if (ticket.status === status) return;
+    const change = { old_value: String(ticket.status), new_value: String(status), user_name: by };
+    ticket.log.push({ ...change, id_search_option: 12, date_mod: local() });
+    Object.assign(ticket, { status, updatedAt: local(), solvedAt: status === 5 ? local() : null });
+  }
+
   function add(type: string, input: Json): number | null {
     const id = next++;
     if (type === 'Ticket') {
       const at = local();
       const requesters = [Number(input['_users_id_requester'])];
-      const empty = { groups: [], followups: [], solutions: [] };
+      const empty = { groups: [], followups: [], solutions: [], tasks: [], log: [] };
       tickets.set(id, { id, input, status: 1, requesters, openedAt: at, updatedAt: at, solvedAt: null, ...empty });
       return id;
     }
@@ -113,18 +130,19 @@ export function createFakeGlpi({ version = 11, offsetMinutes = 0, rights = 52329
     if (type === 'Group_Ticket') {
       if (ticket.groups.some((g) => g.groups_id === input['groups_id'])) return null;
       ticket.groups.push({ id, groups_id: Number(input['groups_id']), type: Number(input['type']) });
-      ticket.status = 2;
+      if (ticket.status === 1) changeStatus(ticket, 2);
       return id;
     }
     const item = { id, users_id: input['users_id'], content: stored(input['content']), date_creation: local() };
     if (type === 'ITILFollowup') {
       ticket.followups.push({ ...item, date: local(), is_private: input['is_private'] ?? 0 });
-      if (input['add_reopen']) Object.assign(ticket, { status: ticket.groups.length ? 2 : 1, solvedAt: null });
+      // Only a pending, solved or closed ticket goes back.
+      if (input['add_reopen'] && ticket.status >= 4) changeStatus(ticket, ticket.groups.length ? 2 : 1);
       return id;
     }
     if (type === 'ITILSolution') {
       ticket.solutions.push(item);
-      Object.assign(ticket, { status: 5, solvedAt: local() });
+      changeStatus(ticket, 5);
       return id;
     }
     throw new Error(`${type} is not simulated`);
@@ -143,7 +161,11 @@ export function createFakeGlpi({ version = 11, offsetMinutes = 0, rights = 52329
       }
       const token = `session-${requests.length}`;
       sessions.add(token);
-      const session = { glpi_currenttime: local(), glpiactiveprofile: { name: 'Supervisor', ticket: rights } };
+      const session = {
+        glpiID: 10,
+        glpi_currenttime: local(),
+        glpiactiveprofile: { name: 'Supervisor', ticket: rights },
+      };
       return json(200, { session_token: token, session });
     }
     if (!sessions.has(request.headers.get('session-token') ?? '')) {
@@ -198,6 +220,8 @@ export function createFakeGlpi({ version = 11, offsetMinutes = 0, rights = 52329
     if (type !== 'Ticket' || !ticket) return missing();
     if (sub === 'ITILFollowup') return json(200, ticket.followups);
     if (sub === 'ITILSolution') return json(200, ticket.solutions);
+    if (sub === 'TicketTask') return json(200, ticket.tasks);
+    if (sub === 'Log') return seesLog ? json(200, ticket.log) : error(403, 'ERROR_RIGHT_MISSING');
     if (sub === 'Group_Ticket') return json(200, ticket.groups);
     return missing();
   };
@@ -219,5 +243,12 @@ export function createFakeGlpi({ version = 11, offsetMinutes = 0, rights = 52329
     hideTickets: (hidden: boolean) => (hidesTickets = hidden),
     endSessions: () => sessions.clear(),
     setNow: (date: Date) => (now = date),
+    /** Somebody changes the ticket on the screens of GLPI. */
+    setStatus: (id: string, status: number, by: string) => changeStatus(tickets.get(Number(id))!, status, by),
+    write: (id: string, type: 'followups' | 'tasks', users_id: number, more: Json = {}) => {
+      const ticket = tickets.get(Number(id))!;
+      ticket[type].push({ id: next++, users_id, content: 'x', date: local(), is_private: 0, ...more });
+      ticket.updatedAt = local();
+    },
   };
 }

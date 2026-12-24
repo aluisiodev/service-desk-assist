@@ -104,6 +104,7 @@ const SearchAnswer = z.object({ data: z.array(z.record(z.string(), Values)).defa
 const SessionAnswer = z.object({
   session_token: z.string().min(1),
   session: z.object({
+    glpiID: z.coerce.number(),
     glpi_currenttime: z.string(),
     glpiactiveprofile: z.object({ name: z.string(), ticket: z.coerce.number().default(0) }),
   }),
@@ -135,6 +136,14 @@ const TimelineItem = z.object({
   is_private: Flag,
 });
 
+/** A change of status in the history of the ticket. */
+const StatusChange = z.object({
+  date_mod: z.string(),
+  /** "Name (id)" */
+  user_name: z.string().nullish(),
+  old_value: z.string().nullish(),
+});
+
 /** ["ERROR_CODE", "message"] */
 const readError = (body: unknown) =>
   Array.isArray(body) && typeof body[0] === 'string'
@@ -147,6 +156,14 @@ const isKind = (err: unknown, ...kinds: string[]): err is ServiceDeskError =>
 const sessionEnded = (err: unknown): boolean =>
   err instanceof ServiceDeskError &&
   (err.code === 'ERROR_SESSION_TOKEN_INVALID' || err.code === 'ERROR_SESSION_TOKEN_MISSING');
+
+/** Statuses in which the deadline is running. */
+const isRunning = (status: TicketStatus) => status === 'awaiting_analyst' || status === 'in_progress';
+/** GLPI dates have seconds: a ticket this recent can change again without looking different. */
+const SETTLED_MS = 5_000;
+const ROLE_TTL_MS = 5 * 60_000;
+/** Tickets whose deadline is looked up at the same time. */
+const PARALLEL = 8;
 
 const isId = (id: string): boolean => /^[1-9]\d{0,9}$/.test(id);
 
@@ -173,6 +190,8 @@ function dateReader(glpiNow: string, now: Date, timeZone: string): (text: string
 // ─── Connector ───────────────────────────────────────────────────────────────
 
 interface Session {
+  /** The account of the assistant. */
+  readonly accountId: number;
   readonly token: string;
   readonly toIso: (text: string) => string;
 }
@@ -217,7 +236,11 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
         { code: 'missing_right' },
       );
     }
-    return { token: session_token, toIso: dateReader(session.glpi_currenttime, clock(), timeZone) };
+    return {
+      token: session_token,
+      accountId: session.glpiID,
+      toIso: dateReader(session.glpi_currenttime, clock(), timeZone),
+    };
   }
   function session(): Promise<Session> {
     if (current) return current;
@@ -308,6 +331,80 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
     return (await api(SearchAnswer, 'GET', `/search/${type}`, { ...more, query })).data;
   }
 
+  const analysts = new Set(analystProfiles.map((name) => name.trim().toLowerCase()));
+  /** By profile only: a reply still counts after its author leaves the company. */
+  async function hasAnalystProfile(id: string): Promise<boolean> {
+    const profiles = await api(Profiles, 'GET', `/User/${id}/Profile_User`, {
+      query: { get_hateoas: 'false', expand_dropdowns: 'true', range: '0-999' },
+    });
+    return profiles.some((p) => analysts.has(decodeStored(p.profiles_id).toLowerCase()));
+  }
+  const authors = new Map<string, { readonly analyst: Promise<boolean>; readonly until: number }>();
+  function isAnalyst(id: string): Promise<boolean> {
+    const now = clock().getTime();
+    const known = authors.get(id);
+    if (known && known.until > now) return known.analyst;
+    const analyst = hasAnalystProfile(id).catch((err: unknown) => {
+      if (isKind(err, 'not_found', 'forbidden')) return false;
+      authors.delete(id);
+      throw err;
+    });
+    authors.set(id, { analyst, until: now + ROLE_TTL_MS });
+    return analyst;
+  }
+
+  /** The newest first. Empty if the profile of the account cannot see this part of the ticket. */
+  async function latest<S extends z.ZodType>(item: S, id: string, type: string, filter = {}): Promise<z.output<S>[]> {
+    try {
+      const query = { range: '0-49', sort: 'id', order: 'DESC', get_hateoas: 'false', ...filter };
+      return await api(z.array(item), 'GET', `/Ticket/${id}/${type}`, { query });
+    } catch (err) {
+      if (isKind(err, 'forbidden')) return [];
+      throw err;
+    }
+  }
+
+  /**
+   * When the current deadline started: the opening, the last public reply or task of an analyst, or the
+   * last change of status, which includes the employee answering a pending ticket and reopening it.
+   */
+  async function readDeadlineStart(ticket: Ticket, requesters: readonly string[]): Promise<string> {
+    const [followups, tasks, changes, { toIso, accountId }] = await Promise.all([
+      latest(TimelineItem, ticket.id, 'ITILFollowup'),
+      latest(TimelineItem, ticket.id, 'TicketTask'),
+      latest(StatusChange, ticket.id, 'Log', { 'searchText[id_search_option]': `^${TICKET.status}$` }),
+      session(),
+    ]);
+    const starts = [ticket.createdAt];
+    for (const change of changes) {
+      // "New" also ends when the assistant sends the ticket to a group, and that is not an answer.
+      const byAssistant = change.user_name?.endsWith(`(${accountId})`);
+      if (!(byAssistant && change.old_value === '1')) starts.push(toIso(change.date_mod));
+    }
+    for (const item of [...followups, ...tasks]) {
+      const author = String(item.users_id);
+      const written = item.date ?? item.date_creation;
+      if (item.is_private || !item.users_id || !written || requesters.includes(author)) continue;
+      if (await isAnalyst(author)) starts.push(toIso(written));
+    }
+    return starts.reduce((a, b) => (a > b ? a : b));
+  }
+
+  /** Reading it takes several requests, so it is kept until the ticket changes. */
+  const deadlineStarts = new Map<string, { readonly updatedAt: string; readonly start: string }>();
+  async function withDeadlineStart(ticket: Ticket, requesters: readonly string[]): Promise<Ticket> {
+    // Nothing happened since the opening, or no deadline is running.
+    if (ticket.updatedAt === ticket.createdAt || !isRunning(ticket.status)) return ticket;
+    const known = deadlineStarts.get(ticket.id);
+    if (known?.updatedAt === ticket.updatedAt) return { ...ticket, slaReferenceAt: known.start };
+    const start = await readDeadlineStart(ticket, requesters);
+    if (clock().getTime() - Date.parse(ticket.updatedAt) > SETTLED_MS) {
+      if (deadlineStarts.size >= 1_000) deadlineStarts.clear();
+      deadlineStarts.set(ticket.id, { updatedAt: ticket.updatedAt, start });
+    }
+    return { ...ticket, slaReferenceAt: start };
+  }
+
   async function findTickets(
     call: ConnectorCall,
     criteria: Parameters<typeof search>[1],
@@ -322,7 +419,7 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
       knownNames(),
       session(),
     ]);
-    return rows.map((row): Ticket => {
+    const found = rows.map((row) => {
       const all = (field: number) => row[field] ?? [];
       const [title, id, priority, impact, status, type, openedAt, updatedAt, solvedAt, content, category] = [
         ...[TICKET.title, TICKET.id, TICKET.priority, TICKET.impact, TICKET.status, TICKET.type],
@@ -337,7 +434,7 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
       const assigned = all(TICKET.group).map((name) => known.group.get(name));
       const name = title ? decodeStored(title) : `Ticket ${id}`;
       const createdAt = toIso(opened);
-      return {
+      const ticket: Ticket = {
         id,
         title: name,
         description: htmlToText(content ?? '') || name,
@@ -357,7 +454,14 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
         slaReferenceAt: createdAt,
         resolvedAt: solvedAt ? toIso(solvedAt) : null,
       };
+      return { ticket, requesters };
     });
+    const tickets: Ticket[] = [];
+    for (let i = 0; i < found.length; i += PARALLEL) {
+      const some = found.slice(i, i + PARALLEL);
+      tickets.push(...(await Promise.all(some.map((f) => withDeadlineStart(f.ticket, f.requesters)))));
+    }
+    return tickets;
   }
 
   async function getTicket(call: ConnectorCall, id: string): Promise<Ticket> {
@@ -399,8 +503,14 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
     content: text && textToHtml(text),
     ...author(call),
   });
-  const comment = (call: ConnectorCall, id: string, body: string, more = {}) =>
+  const followup = (call: ConnectorCall, id: string, body: string, more = {}) =>
     add('/ITILFollowup', { ...timelineItem(call, id, body), ...more });
+  /** The answer of the employee takes the ticket out of "pending", as it does on the GLPI screens. */
+  async function comment(call: ConnectorCall, id: string, body: string) {
+    const { status, requesterId } = await getTicket(call, id);
+    const answers = status === 'awaiting_user' && requesterId === call.actorId;
+    return followup(call, id, body, answers ? { add_reopen: 1 } : {});
+  }
 
   async function createTicket(call: ConnectorCall, ticket: NewTicket): Promise<Ticket> {
     if (!isId(ticket.requesterId)) throw new ServiceDeskError('validation', 'The requester is not a GLPI user.');
@@ -443,7 +553,7 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
       return savedThen(() => getTicket(call, id));
     },
     reopenTicket: async (call, id, reason) => {
-      await comment(call, id, reason, { add_reopen: 1 });
+      await followup(call, id, reason, { add_reopen: 1 });
       return savedThen(() => getTicket(call, id));
     },
     resolveTicket: async (call, id, note) => {
@@ -481,19 +591,15 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
 
   // ─── People ────────────────────────────────────────────────────────────────
 
-  const analysts = new Set(analystProfiles.map((name) => name.trim().toLowerCase()));
-
   /** Someone who can sign in now: active, not in the bin and within the dates of the account. */
   async function findPerson(id: string, wantedEmail?: string): Promise<Employee | null> {
     if (!isId(id)) return null;
     try {
       const plain = { query: { get_hateoas: 'false' } };
-      const [user, emails, profiles, { toIso }] = await Promise.all([
+      const [user, emails, analyst, { toIso }] = await Promise.all([
         api(UserAnswer, 'GET', `/User/${id}`, plain),
         api(Emails, 'GET', `/User/${id}/UserEmail`, plain),
-        api(Profiles, 'GET', `/User/${id}/Profile_User`, {
-          query: { get_hateoas: 'false', expand_dropdowns: 'true', range: '0-999' },
-        }),
+        hasAnalystProfile(id),
         session(),
       ]);
       const now = clock().toISOString();
@@ -514,7 +620,7 @@ export function createGlpi(options: GlpiOptions): GlpiSystem {
         name: decodeStored(fullName || user.name),
         email: chosen.email,
         department: 'Not informed',
-        role: profiles.some((p) => analysts.has(decodeStored(p.profiles_id).toLowerCase())) ? 'analyst' : 'employee',
+        role: analyst ? 'analyst' : 'employee',
         supportGroup: null,
       };
     } catch (err) {
