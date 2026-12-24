@@ -209,12 +209,65 @@ describe('basic mode (no AI)', () => {
     'I gave my password to someone on the phone',
     'Someone logged into my account',
     'I left my laptop in a taxi',
+    'What should I do? My laptop was stolen',
+    'My laptop was stolen, what should I do if they have my password?',
+    'I do not know if this is the right place but my laptop was stolen',
+    'How do I report that my laptop was stolen?',
+    'It looks as if someone logged into my account',
+    "I don't know if my account was hacked, but there are emails I did not send",
+    'What should I do after I clicked a link in a suspicious email?',
+    'Cliquei num link suspeito',
+    'cliquei em um link que veio num e-mail estranho',
+    'Roubaram meu notebook',
+    'Meu celular foi furtado ontem',
+    'Perdi o notebook da empresa no ônibus',
+    'Fui assaltado hoje cedo e levaram meu celular',
+    'Digitei minha senha num site falso',
+    'Caí em um golpe',
+    'Minha conta foi hackeada!',
+    'Alguém entrou na minha conta',
+    'Os arquivos foram criptografados e estão pedindo resgate',
+    'Passei minha senha para um desconhecido',
+    'Não sei se meu e-mail foi invadido',
+    'O que eu faço? Meu notebook foi roubado',
   ])('"%s" is a possible security incident: goes straight to N2, with advice', async (text) => {
     const { r } = await responder();
     const reply = await r.respond(ctx(text));
     expect(reply.handoff).toMatchObject({ reason: 'security', group: 'N2' });
     expect(reply.handoff?.summary).toContain(text);
-    expect(reply.messages[0]!.text).toMatch(/disconnect it from the network/);
+    expect(reply.messages[0]!.text).toMatch(/do not type your password anywhere/);
+  });
+
+  it.each([
+    ['I opened a suspicious attachment', /disconnect the device/],
+    ['Abri um anexo suspeito', /disconnect the device/],
+    ['I clicked a link in a strange email and typed my password there', /disconnect the device/],
+    ['My account was hacked', /Meanwhile, do not type your password/],
+    ['Minha senha vazou', /Meanwhile, do not type your password/],
+    ['My laptop was stolen', /do not try to get the device back/],
+  ])('the advice for "%s" is about what happened', async (text, advice) => {
+    const { r } = await responder();
+    expect((await r.respond(ctx(text))).messages[0]!.text).toMatch(advice);
+  });
+
+  it.each([
+    'How do I know if my account was hacked?',
+    'how can I tell my computer is infected',
+    'What should I do if my laptop is stolen',
+    'What should I do when my phone is stolen?',
+    'If my laptop was stolen or my account was hacked, who do I call?',
+    'What happens if someone in my team clicked a link in a suspicious email?',
+    'Can you check whether my password was leaked?',
+    'Como sei se minha conta foi hackeada?',
+    'O que fazer se meu notebook foi roubado?',
+    'O que acontece se alguém entrou na minha conta?',
+    'Como saber se meu computador está infectado',
+  ])('"%s" only asks: offers an analyst instead of calling one', async (text) => {
+    const { r } = await responder();
+    const reply = await r.respond(ctx(text));
+    expect(reply.handoff).toBeUndefined();
+    expect(reply.messages[0]!.text).toMatch(/If you think this happened to you, do not wait/);
+    expect(JSON.stringify(reply.messages[0]!.blocks)).toContain('Talk to an analyst');
   });
 
   it.each([
@@ -236,6 +289,18 @@ describe('basic mode (no AI)', () => {
     'The network is down',
     'What happens if I click a phishing link?',
     'I shared my login screen with a new person',
+    'I never typed my password into a fake page',
+    'Nobody stole my laptop',
+    'Recebi um e-mail suspeito, o que faço?',
+    'Não cliquei no link suspeito',
+    'Quase cliquei em um link suspeito',
+    'Perdi o carregador do notebook',
+    'Perdi a senha do computador',
+    'Abri o Excel e apareceu uma mensagem estranha',
+    'Abri um chamado sobre um e-mail suspeito',
+    'Deixei meu notebook em casa',
+    'A internet cai no meu notebook',
+    'Ninguém roubou meu notebook',
   ])('"%s" is not a security incident', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).handoff).toBeUndefined();

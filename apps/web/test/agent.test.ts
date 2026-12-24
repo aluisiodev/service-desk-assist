@@ -461,6 +461,15 @@ describe('facts the AI has to give', () => {
     expect(stored).toMatchObject({ handoffReason: 'security', handoffGroup: 'N2' });
   });
 
+  it('a question about an incident stays with the AI, with an analyst one click away', async () => {
+    const { conversation, reply } = await send(
+      [{ tools: [answer({ message: 'Look for sign-ins that you do not recognize.' })] }],
+      'How do I know if my account was hacked?',
+    );
+    expect(conversation.status).toBe('agent');
+    expect(JSON.stringify(reply.blocks)).toContain('Talk to an analyst');
+  });
+
   it('the AI can call it one too, and a draft about it has high priority', async () => {
     const { service } = await send(
       [transfer('security_incident'), { tools: [answer({ message: 'I called an analyst.' })] }],

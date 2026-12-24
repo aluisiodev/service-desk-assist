@@ -65,7 +65,7 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 ## How far it has been tested
 
-977 unit and integration tests and 21 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
+1,052 unit and integration tests and 21 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
 
 **The current version has no score with a real AI yet.** The 149 test conversations are ready, and the result will be in [docs/evals.md](docs/evals.md#results).
 

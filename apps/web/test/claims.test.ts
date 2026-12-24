@@ -39,6 +39,8 @@ describe('false claims in the text of a reply', () => {
     'Reabri o chamado.',
     'Já transferi você para um analista.',
     'Desbloqueei a sua conta.',
+    'Your ticket is now open.',
+    'O chamado já está aberto.',
   ])('accuses: %s', (text) => expect(kinds(text)).toEqual(['false_action']));
 
   it.each([
@@ -67,6 +69,23 @@ describe('false claims in the text of a reply', () => {
     "I've registered that it is only you. What error do you see?",
     'I have called this critical because the team cannot work.',
   ])('leaves alone: %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it('"is open" is false only when there is no ticket it could be about', () => {
+    const numbers = new Set(['D-381']);
+    for (const text of ['Your ticket is open.', 'O chamado está aberto.', 'A solicitação está aberta.']) {
+      expect(kinds(text, { numbers })).toEqual(['false_action']);
+      expect(kinds(text)).toEqual([]);
+      expect(kinds(text, { numbers, created: true })).toEqual([]);
+    }
+    for (const text of [
+      'Once you confirm, your ticket is open.',
+      'You can add information while the ticket is open.',
+      'No ticket is open.',
+      'I can check if a request is open.',
+    ]) {
+      expect(kinds(text, { numbers })).toEqual([]);
+    }
+  });
 
   it('an action that did happen is not a false claim', () => {
     expect(kinds("I've transferred you to an analyst.", { transferred: true })).toEqual([]);
