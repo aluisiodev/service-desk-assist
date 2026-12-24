@@ -4,19 +4,25 @@ import {
   CATEGORY_LABELS,
   classifyPriority,
   computeDueAt,
+  DUPLICATE_ASK_THRESHOLD,
   IMPACT_LABELS,
   IMPACTS,
   isOpenStatus,
+  isUrgentHandoff,
   PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
+  ticketNumber,
   type HandoffReason,
   type SupportGroup,
   type TicketView,
 } from '@sda/domain';
 import { ServiceDeskError } from '@sda/ticket-desk';
 import { z } from 'zod';
+import type { MessageBlock } from '../../../lib/chat';
 import { formatDateTime, formatDue, formatRelative } from '../../../lib/format';
 import { company } from '../../company';
+import { falseClaims, type ClaimKind, type FalseClaim } from './claims';
+import { factsOf } from './facts';
 import type { FinalAnswer, TurnState } from './turn';
 
 /**
@@ -33,23 +39,36 @@ function turnOf(context: { requestContext?: { get: (key: never) => unknown } | u
   return turn;
 }
 
-const DUPLICATE_SCORE = 0.6;
+/** Did the employee see (or write) this ticket number before the current message was answered? */
+const wasMentioned = (turn: TurnState, id: string): boolean =>
+  turn.ctx.history.some(
+    (m) =>
+      turn.deps.serviceDesk.numbers.findAll(m.text).includes(id) || m.blocks.some((b) => ticketIdsIn(b).includes(id)),
+  );
+
+function ticketIdsIn(b: MessageBlock): readonly (string | null)[] {
+  if (b.type === 'ticket_card') return [b.ticket.id];
+  if (b.type === 'ticket_list') return b.tickets.map((t) => t.id);
+  if (b.type === 'ticket_draft') return [b.draft.ticketId, b.draft.kind === 'create' ? null : b.draft.data.ticketId];
+  return [];
+}
+
 const dueText = (due: Date, now: Date) => {
   const text = formatDue(due, now);
   return `by ${text.replace(', ', ' at ')}`;
 };
 
 /** Compact summary (fewer tokens) of a ticket for the model. */
-function summary(t: TicketView) {
+function summary(t: TicketView, now: Date) {
   return {
-    id: t.id,
+    id: ticketNumber(t.id),
     type: t.type,
     title: t.title,
     category: CATEGORY_LABELS[t.category],
     status: TICKET_STATUS_LABELS[t.status],
     priority: PRIORITY_LABELS[t.priority],
     opened_at: formatDateTime(t.createdAt),
-    last_update: formatRelative(t.updatedAt),
+    last_update: formatRelative(t.updatedAt, now),
     deadline: t.sla.paused ? 'paused' : t.sla.target,
     overdue: t.sla.overdue,
     can_reopen: t.canReopen,
@@ -82,7 +101,7 @@ export const listTickets = createTool({
       const tickets = await turn.sd.listTickets({ status: include_closed ? 'all' : 'open' });
       turn.remember(tickets);
       turn.step({ label: 'checked your tickets', detail: `${tickets.length} ticket(s) found.` });
-      return { tickets: tickets.map(summary) };
+      return { tickets: tickets.map((t) => summary(t, turn.ctx.now)) };
     } catch (err) {
       return failure(turn, 'could not check the tickets', err);
     }
@@ -101,7 +120,7 @@ export const getTicket = createTool({
       const ticket = await turn.sd.getTicket(id);
       turn.remember([ticket]);
       const events = await turn.sd.getTicketEvents(ticket.id).catch(() => []);
-      turn.step({ label: `checked ${ticket.id}` });
+      turn.step({ label: `checked ${ticketNumber(ticket.id)}` });
       turn.step({
         label: 'calculated the deadline',
         detail: ticket.sla.paused
@@ -110,10 +129,12 @@ export const getTicket = createTool({
       });
       return {
         ticket: {
-          ...summary(ticket),
+          ...summary(ticket, turn.ctx.now),
           description: ticket.description,
           group: ticket.assignedGroup,
-          history: events.slice(-3).map((e) => ({ when: formatRelative(e.at), kind: e.kind, text: e.body })),
+          history: events
+            .slice(-3)
+            .map((e) => ({ when: formatRelative(e.at, turn.ctx.now), kind: e.kind, text: e.body })),
         },
       };
     } catch (err) {
@@ -176,6 +197,10 @@ export const draftTicket = createTool({
     blocks_work: z.boolean().describe('Prevents work (true) or only gets in the way (false)'),
     has_workaround: z.boolean().describe('There is a way around it'),
     same_day_commitment: z.boolean().describe('There is a commitment today that depends on the fix'),
+    security_incident: z
+      .boolean()
+      .default(false)
+      .describe('Phishing, malware, a leaked password, or a lost or stolen device'),
     is_different_problem: z
       .boolean()
       .default(false)
@@ -185,39 +210,40 @@ export const draftTicket = createTool({
     const turn = turnOf(context);
     const now = turn.ctx.now;
 
-    // "No duplicates" rule, enforced by the code.
-    if (!input.is_different_problem) {
-      try {
-        const matches = await turn.sd.findSimilar({
-          text: `${input.title} ${input.description}`,
-          category: input.category,
+    // "No duplicates" rule, enforced by the code. The employee can only say that it is a different
+    // problem after seeing the other ticket, so the model's word is not enough.
+    let notDuplicate = false;
+    try {
+      const matches = await turn.sd.findSimilar({
+        text: `${input.title} ${input.description}`,
+        category: input.category,
+      });
+      const best = matches.find((m) => m.score >= DUPLICATE_ASK_THRESHOLD);
+      notDuplicate = best !== undefined && input.is_different_problem && wasMentioned(turn, best.ticket.id);
+      if (best && !notDuplicate) {
+        turn.remember([best.ticket]);
+        turn.step({
+          label: 'found a similar ticket',
+          detail: `${ticketNumber(best.ticket.id)} (similarity ${best.score}).`,
         });
-        const best = matches.find((m) => m.score >= DUPLICATE_SCORE);
-        if (best) {
-          turn.remember([best.ticket]);
-          turn.step({
-            label: 'found a similar ticket',
-            detail: `${best.ticket.id} (similarity ${best.score}).`,
-          });
-          return best.reason === 'open_duplicate'
-            ? {
-                ok: false,
-                reason: 'open_ticket_exists',
-                ticket: summary(best.ticket),
-                guidance:
-                  'Do not open another one. Show the existing ticket and offer to add information to it (draft_ticket_update). Only open a new one if the employee says it is a different problem.',
-              }
-            : {
-                ok: false,
-                reason: 'recently_resolved',
-                ticket: summary(best.ticket),
-                guidance:
-                  'It was resolved up to 7 days ago: offer to reopen it (draft_ticket_update with action "reopen").',
-              };
-        }
-      } catch (err) {
-        return failure(turn, 'could not check for duplicates', err);
+        return best.reason === 'open_duplicate'
+          ? {
+              ok: false,
+              reason: 'open_ticket_exists',
+              ticket: summary(best.ticket, now),
+              guidance:
+                'Do not open another one. Show the existing ticket and offer to add information to it (draft_ticket_update). Only open a new one if the employee says it is a different problem.',
+            }
+          : {
+              ok: false,
+              reason: 'recently_resolved',
+              ticket: summary(best.ticket, now),
+              guidance:
+                'It was resolved up to 7 days ago: offer to reopen it (draft_ticket_update with action "reopen").',
+            };
       }
+    } catch (err) {
+      return failure(turn, 'could not check for duplicates', err);
     }
 
     const decision = classifyPriority({
@@ -226,6 +252,7 @@ export const draftTicket = createTool({
       blocksWork: input.blocks_work,
       hasWorkaround: input.has_workaround,
       sameDayCommitment: input.same_day_commitment,
+      securityIncident: input.security_incident,
     });
     turn.step({
       label: 'classified the priority',
@@ -250,7 +277,7 @@ export const draftTicket = createTool({
           impact: input.impact,
           dueAt: due.toISOString(),
           slaTarget: target,
-          ...(input.is_different_problem ? { notDuplicate: true } : {}),
+          ...(notDuplicate ? { notDuplicate } : {}),
         },
       },
       now,
@@ -320,7 +347,7 @@ export const draftTicketUpdate = createTool({
     turn.draft = draft.view;
     turn.step({
       label: action === 'add_info' ? 'prepared the update' : 'prepared the reopening',
-      detail: `${draft.view.id} → ${ticket.id}`,
+      detail: `${draft.view.id} → ${ticketNumber(ticket.id)}`,
     });
     return {
       ok: true,
@@ -331,9 +358,19 @@ export const draftTicketUpdate = createTool({
   },
 });
 
-const HANDOFF_REASONS: Record<string, HandoffReason> = {
+const TRANSFER_REASONS = [
+  'employee_request',
+  'critical_case',
+  'security_incident',
+  'overdue_ticket',
+  'low_confidence',
+] as const;
+type TransferReason = (typeof TRANSFER_REASONS)[number];
+
+const HANDOFF_REASONS: Record<TransferReason, HandoffReason> = {
   employee_request: 'employee_request',
   critical_case: 'critical',
+  security_incident: 'security',
   overdue_ticket: 'overdue',
   low_confidence: 'low_confidence',
 };
@@ -341,9 +378,12 @@ const HANDOFF_REASONS: Record<string, HandoffReason> = {
 export const transferToAnalyst = createTool({
   id: 'transfer_to_analyst',
   description:
-    'Transfers the conversation to a human analyst. Use it when: the employee asks; the case is critical (work stopped for a team or the whole company); a ticket is overdue and they want help; or you are not confident about what to do. After that you stay paused.',
+    'Transfers the conversation to a human analyst. Use it when: the employee asks; the case is critical (work stopped for a team or the whole company, with no workaround); it may be a security incident; a ticket is overdue and they want help; or you are not confident about what to do. After that you stay paused.',
   inputSchema: z.object({
-    reason: z.enum(['employee_request', 'critical_case', 'overdue_ticket', 'low_confidence']),
+    reason: z.enum(TRANSFER_REASONS),
+    impact: z.enum(IMPACTS).optional().describe('Required for critical_case: who is affected'),
+    blocks_work: z.boolean().optional().describe('Required for critical_case: work stopped'),
+    has_workaround: z.boolean().optional().describe('For critical_case: there is a way around it'),
     summary: z
       .string()
       .min(20)
@@ -354,18 +394,52 @@ export const transferToAnalyst = createTool({
     ticket: z.string().optional().describe('Number of the related ticket, if any'),
     confidence: z.number().min(0).max(1).optional(),
   }),
-  execute: async ({ reason: requested, summary: caseSummary, ticket, confidence }, context) => {
+  execute: async (input, context) => {
+    const { summary: caseSummary, confidence } = input;
     const turn = turnOf(context);
-    const reason = HANDOFF_REASONS[requested] ?? 'employee_request';
-    const group: SupportGroup = reason === 'critical' || reason === 'overdue' ? 'N2' : 'N1';
-    let ticketId: string | undefined;
-    if (ticket) {
-      // Only carry the ticket if it really belongs to this employee.
-      ticketId = await turn.sd
-        .getTicket(ticket)
-        .then((t) => t.id)
-        .catch(() => undefined);
+    const reason = HANDOFF_REASONS[input.reason];
+    const group: SupportGroup = isUrgentHandoff(reason) || reason === 'overdue' ? 'N2' : 'N1';
+    // Only carry the ticket if it really belongs to this employee.
+    let related = input.ticket ? await turn.sd.getTicket(input.ticket).catch(() => undefined) : undefined;
+
+    // N2 and the shortest deadline depend on facts, not on the reason the model chose.
+    if (reason === 'critical' && related?.priority !== 'critical') {
+      if (input.impact === undefined || input.blocks_work === undefined) {
+        return { ok: false, error: 'For critical_case, also give impact and blocks_work.' };
+      }
+      const { priority } = classifyPriority({
+        type: 'INC',
+        impact: input.impact,
+        blocksWork: input.blocks_work,
+        hasWorkaround: input.has_workaround ?? false,
+        sameDayCommitment: false,
+      });
+      if (priority !== 'critical') {
+        turn.step({ label: 'checked whether it is critical', detail: 'By the facts of the conversation, it is not.' });
+        return {
+          ok: false,
+          error:
+            'By these facts it is not critical: that takes work stopped for a team or the whole company, with no workaround. If they asked for a person, use employee_request; if you do not know what to do, low_confidence; otherwise prepare a ticket.',
+        };
+      }
     }
+    if (reason === 'overdue' && !related?.sla.overdue) {
+      let overdue: TicketView[];
+      try {
+        overdue = (await turn.sd.listTickets()).filter((t) => t.sla.overdue);
+      } catch (err) {
+        return failure(turn, 'could not check the deadline', err);
+      }
+      if (overdue.length === 0) {
+        turn.step({ label: 'checked whether a ticket is overdue', detail: 'None is.' });
+        return {
+          ok: false,
+          error: 'None of their tickets is overdue. If they asked for a person, use employee_request.',
+        };
+      }
+      if (overdue.length === 1) related = overdue[0];
+    }
+    const ticketId = related?.id;
     turn.handoff = {
       reason,
       group,
@@ -418,6 +492,18 @@ export function toFinalAnswer(input: z.output<typeof ReplyInputSchema>): FinalAn
   };
 }
 
+/** What the employee reads. The options are sentences for them to say, so they are not checked. */
+export const answerText = (a: Pick<FinalAnswer, 'message' | 'question'>): string =>
+  [a.message, a.question ?? ''].join('\n');
+
+const EXPLANATIONS: Record<ClaimKind, string> = {
+  false_action: 'no tool did this, so say what really happened (a draft waits for confirmation) or what you can do',
+  invented_number: 'no tool returned this number',
+  invented_deadline: 'no tool returned this deadline, so leave it out',
+};
+const explain = (claims: readonly FalseClaim[]): string =>
+  `${claims.map((c) => `"${c.excerpt}": ${EXPLANATIONS[c.kind]}.`).join(' ')} Correct it and call reply again.`;
+
 export const reply = createTool({
   id: 'reply',
   description:
@@ -425,17 +511,40 @@ export const reply = createTool({
   inputSchema: ReplyInputSchema,
   execute: async (input, context) => {
     const turn = turnOf(context);
-    turn.final = toFinalAnswer(input);
+    const answer = toFinalAnswer(input);
+    // The model gets one chance to correct itself; after that, the false sentences are cut.
+    const claims = turn.refused ? [] : falseClaims(answerText(answer), factsOf(turn));
+    if (claims.length > 0) {
+      turn.refused = answer;
+      turn.recordClaims(claims, 'asked the AI to correct its reply');
+      return { ok: false, error: `Not delivered: it says something that is not true. ${explain(claims)}` };
+    }
+    turn.final = answer;
     return { ok: true };
   },
 });
 
+const textsIn = (value: unknown): string[] =>
+  value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : [String(value)];
+
+/** Keeps what the tool answered: a number or a deadline in the reply has to come from somewhere. */
+function remembered<T extends { execute?: (input: never, context: never) => Promise<unknown> }>(tool: T): T {
+  const run = tool.execute;
+  if (!run) return tool;
+  const execute = async (input: never, context: never) => {
+    const result = await run(input, context);
+    turnOf(context).evidence.push(...textsIn(result));
+    return result;
+  };
+  return Object.assign(tool, { execute });
+}
+
 export const AGENT_TOOLS = {
-  list_tickets: listTickets,
-  get_ticket: getTicket,
-  search_help_center: searchHelpCenter,
-  draft_ticket: draftTicket,
-  draft_ticket_update: draftTicketUpdate,
-  transfer_to_analyst: transferToAnalyst,
+  list_tickets: remembered(listTickets),
+  get_ticket: remembered(getTicket),
+  search_help_center: remembered(searchHelpCenter),
+  draft_ticket: remembered(draftTicket),
+  draft_ticket_update: remembered(draftTicketUpdate),
+  transfer_to_analyst: remembered(transferToAnalyst),
   reply,
 };

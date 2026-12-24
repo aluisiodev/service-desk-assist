@@ -1,7 +1,10 @@
 import { ServiceDeskError } from '@sda/ticket-desk';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ConversationError } from './conversations/service';
+import { ConversationError } from './conversations/errors';
+import { logger, requestId } from './log';
+
+const log = logger('api');
 
 /**
  * Error format of the /api routes. It is separate from `http.ts` (which depends on the browser
@@ -29,8 +32,13 @@ export function describeError(err: unknown): ApiError {
       message: 'The ticket system is unavailable. Try again shortly.',
     };
   }
-  console.error('[api] unexpected error', err);
-  return { status: 500, code: 'internal_error', message: 'Something went wrong on our side. Please try again.' };
+  log.error('unexpected error', {}, err);
+  const id = requestId();
+  return {
+    status: 500,
+    code: 'internal_error',
+    message: `Something went wrong on our side. Please try again.${id ? ` If it keeps happening, give support this code: ${id}.` : ''}`,
+  };
 }
 
 export async function readJson(req: Request): Promise<unknown> {

@@ -20,6 +20,8 @@ export interface AgentContext {
   readonly now: Date;
   /** Draft waiting for confirmation in this conversation, if any. */
   readonly pendingDraft?: DraftView | null;
+  /** Moment (ms) when the AI has to be done, so that slow providers in a row do not add up. */
+  readonly aiDeadline?: number;
 }
 
 /** Progress sent to the browser while the reply is generated. */

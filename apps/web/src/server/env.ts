@@ -96,6 +96,17 @@ export const EnvSchema = z
         })
         .optional(),
     ),
+    // Days until a finished conversation is deleted (docs/privacy.md). 0 keeps everything.
+    RETENTION_DAYS: opt(
+      z.coerce
+        .number()
+        .int()
+        .refine((d) => d === 0 || d >= 7, 'use 0 to keep everything, or at least 7 days')
+        .default(0),
+    ),
+    // Page of the company that explains how personal data is used, linked in the chat.
+    PRIVACY_URL: opt(z.url({ protocol: /^https?$/, message: 'must be an address such as https://…' }).optional()),
+    LOG_FORMAT: opt(z.enum(['text', 'json']).default('text')),
     APP_DATABASE_URL: opt(z.string().default('file:data/app.db')),
     APP_DATABASE_AUTH_TOKEN: opt(z.string().optional()),
 

@@ -3,6 +3,7 @@ import type { TicketSummary } from '@/lib/chat';
 import {
   allowedActions,
   compareQueueItems,
+  leftNothingInTicket,
   matchesFilter,
   queueBadge,
   replyTicket,
@@ -13,7 +14,8 @@ import type { AgentReply, AgentResponder } from '@/server/agent/types';
 import { ConsoleService } from '@/server/console/service';
 import { ConversationService } from '@/server/conversations/service';
 import type { TicketDesk } from '@sda/ticket-desk';
-import { ANA, createConversationRepo, createServiceDesk, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
+import { ANA, createConversationRepo, createServiceDesk, databaseOf, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
+import { silentLogger } from '@/server/log';
 
 /**
  * Analyst console: queue labels and filters (pure functions) and the
@@ -63,6 +65,9 @@ describe('queue: status labels', () => {
     expect(
       queueBadge(item({ status: 'waiting_analyst', handoff: handoff({ reason: 'critical' }) }), RAFAEL_VIEW).tone,
     ).toBe('danger');
+    expect(
+      queueBadge(item({ status: 'waiting_analyst', handoff: handoff({ reason: 'security' }) }), RAFAEL_VIEW),
+    ).toEqual({ label: 'Transferred · security incident', tone: 'danger' });
   });
 
   it('with you / with another analyst, with the agent and closed', () => {
@@ -102,16 +107,21 @@ describe('queue: filters, order and allowed actions', () => {
     expect(all.filter((i) => matchesFilter(i, 'all', RAFAEL_VIEW))).toHaveLength(4);
   });
 
-  it('critical first, then the shortest deadline; closed ones last', () => {
+  it('critical and security first, then the shortest deadline; closed ones last', () => {
     const later = item({
       id: 'later',
       status: 'waiting_analyst',
       handoff: handoff({ dueAt: new Date(NOW.getTime() + 5 * 3600_000).toISOString() }),
     });
     const critical = item({ id: 'crit', status: 'waiting_analyst', handoff: handoff({ reason: 'critical' }) });
+    const security = item({
+      id: 'sec',
+      status: 'waiting_analyst',
+      handoff: handoff({ reason: 'security', dueAt: new Date(NOW.getTime() + 3 * 3600_000).toISOString() }),
+    });
     const closed = item({ id: 'closed', status: 'closed', closedAt: NOW.toISOString() });
-    const sorted = [closed, agent, later, mine, waitingN1, critical].sort(compareQueueItems).map((i) => i.id);
-    expect(sorted).toEqual(['crit', 'w1', 'later', 'm', 'a', 'closed']);
+    const sorted = [closed, agent, later, security, mine, waitingN1, critical].sort(compareQueueItems).map((i) => i.id);
+    expect(sorted).toEqual(['crit', 'sec', 'w1', 'later', 'm', 'a', 'closed']);
   });
 
   it('only the analyst who took it replies; with another analyst, there are no actions', () => {
@@ -147,6 +157,20 @@ describe('ticket offered next to the reply', () => {
   });
 });
 
+describe('reminder that no reply is in a ticket', () => {
+  const mine = { id: 'm1', role: 'analyst', authorName: 'Juliana Costa' } as const;
+  const other = { id: 'm2', role: 'analyst', authorName: 'Rafael Lima' } as const;
+  const left = (messages: Parameters<typeof leftNothingInTicket>[0], saved = {}, open = 1) =>
+    leftNothingInTicket(messages, saved, 'Juliana Costa', open);
+
+  it('only for whoever answered, with an open ticket and nothing saved', () => {
+    expect(left([mine, other])).toBe(true);
+    expect(left([mine], {}, 0)).toBe(false);
+    expect(left([other])).toBe(false);
+    expect(left([mine, { ...mine, id: 'm3' }], { m3: 'INC-1' })).toBe(false);
+  });
+});
+
 describe('ConsoleService', () => {
   class Responder implements AgentResponder {
     readonly name = 'fake';
@@ -164,7 +188,7 @@ describe('ConsoleService', () => {
 
   beforeEach(async () => {
     repo = await createConversationRepo();
-    const sd = await createServiceDesk();
+    const sd = await createServiceDesk({ appDb: databaseOf(repo) });
     desk = sd.client;
     responder = new Responder();
     conversations = new ConversationService({
@@ -173,13 +197,13 @@ describe('ConsoleService', () => {
       serviceDesk: sd.access,
       drafts: draftsFor(repo),
       clock: () => NOW,
-      log: () => {},
+      log: silentLogger,
     });
     consoleService = consoleWith(desk);
   });
 
   const consoleWith = (serviceDesk: TicketDesk) =>
-    new ConsoleService({ repo, conversations, serviceDesk, clock: () => NOW, log: () => {} });
+    new ConsoleService({ repo, conversations, serviceDesk, clock: () => NOW, log: silentLogger });
 
   const transferAna = async () => {
     responder.next = {
@@ -296,6 +320,60 @@ describe('ConsoleService', () => {
     expect(wrong.ticketWarning).toMatch(/was not saved to INC-20330/);
     expect((await ticketEvents('INC-20330')).map((e) => e.body)).not.toContain('Second answer.');
     expect(await texts()).toEqual(['First answer.', 'Second answer.']);
+  });
+
+  it('a reply left only in the chat can be saved to a ticket later, once, even after closing', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const before = await ticketEvents('INC-20311');
+    const { message, savedTo } = await consoleService.reply(JULIANA, id, 'I replaced the battery.');
+    expect(savedTo).toBeNull();
+    const other = await consoleService.reply(JULIANA, id, 'One moment.', 'INC-20298');
+    expect(other.savedTo).toBe('INC-20298');
+
+    const { savedReplies } = await consoleService.act(JULIANA, id, 'close');
+    expect(savedReplies).toEqual({ [other.message.id]: 'INC-20298' });
+
+    const save = () => consoleService.saveReply(JULIANA, id, message.id, 'INC-20311');
+    await Promise.all([save(), save()]);
+    // Already in a ticket: choosing another one does not copy it there.
+    expect(await consoleService.saveReply(JULIANA, id, message.id, 'INC-20298')).toEqual({ ticketId: 'INC-20311' });
+
+    const events = await ticketEvents('INC-20311');
+    expect(events).toHaveLength(before.length + 1);
+    expect(events.at(-1)).toMatchObject({ body: 'I replaced the battery.', actorId: JULIANA.employeeId });
+    expect((await desk.forActor(ANA.employeeId).getTicket('INC-20311')).sla.overdue).toBe(false);
+    expect((await consoleService.snapshot(id)).savedReplies).toEqual({
+      [message.id]: 'INC-20311',
+      [other.message.id]: 'INC-20298',
+    });
+  });
+
+  it('only their own replies, and only to a ticket of the employee', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const { message } = await consoleService.reply(JULIANA, id, 'I replaced the battery.');
+    const notFound = { code: 'not_found', status: 404 };
+    await expect(consoleService.saveReply(RAFAEL, id, message.id, 'INC-20311')).rejects.toMatchObject(notFound);
+    // What Ana wrote is not a reply, and INC-20330 is Bruno's.
+    const [fromAna] = await repo.listMessages(id);
+    await expect(consoleService.saveReply(JULIANA, id, fromAna!.id, 'INC-20311')).rejects.toMatchObject(notFound);
+    await expect(consoleService.saveReply(JULIANA, id, message.id, 'INC-20330')).rejects.toMatchObject(notFound);
+    expect((await consoleService.snapshot(id)).savedReplies).toEqual({});
+  });
+
+  it('a reply that did not get to the ticket because the system was down can be saved again', async () => {
+    const id = await transferAna();
+    await consoleService.act(JULIANA, id, 'assume');
+    const before = await ticketEvents('INC-20311');
+    const down = consoleWith((await createServiceDesk({ down: true, appDb: databaseOf(repo) })).client);
+    const { message, savedTo } = await down.reply(JULIANA, id, 'I replaced the battery.', 'INC-20311');
+    expect(savedTo).toBeNull();
+    expect((await consoleService.snapshot(id)).savedReplies).toEqual({});
+
+    await consoleService.saveReply(JULIANA, id, message.id, 'INC-20311');
+    expect(await ticketEvents('INC-20311')).toHaveLength(before.length + 1);
+    expect((await consoleService.snapshot(id)).savedReplies).toEqual({ [message.id]: 'INC-20311' });
   });
 
   it('resolves a ticket once, with the note in the history and a notice to the employee', async () => {

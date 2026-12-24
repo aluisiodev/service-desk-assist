@@ -3,6 +3,7 @@ import {
   normalizeText,
   PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
+  ticketNumber,
   type SupportGroup,
   type TicketView,
 } from '@sda/domain';
@@ -11,6 +12,7 @@ import type { DraftService } from '../drafts/service';
 import { isApproval } from '../drafts/text-replies';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { wantsAnalyst } from './analyst-request';
+import { isSecurityIncident, SECURITY_ADVICE } from './security-incident';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
@@ -80,14 +82,14 @@ export class BasicResponder implements AgentResponder {
           return {
             messages: [
               {
-                text: `${ticket.id} is ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, so I cannot add information to it. An analyst can help you from here.`,
+                text: `${ticketNumber(ticket.id)} is ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, so I cannot add information to it. An analyst can help you from here.`,
                 blocks: [
                   { type: 'ticket_card', ticket: toTicketSummary(ticket) },
                   { type: 'quick_replies', options: ANALYST_OPTIONS },
                 ],
                 trace: trace({
                   intent: 'add_ticket_info',
-                  understood: `Wants to add information to ${ticket.id}.`,
+                  understood: `Wants to add information to ${ticketNumber(ticket.id)}.`,
                   confidence: 0.95,
                   reasoning: 'Information can only be added to an open ticket.',
                 }),
@@ -101,15 +103,15 @@ export class BasicResponder implements AgentResponder {
           { kind: 'comment', data: { ticketId: ticket.id, ticketTitle: ticket.title, text: comment.body } },
           ctx.now,
         );
-        steps.push({ label: 'prepared the update', detail: `${draft.view.id} → ${ticket.id}` });
+        steps.push({ label: 'prepared the update', detail: `${draft.view.id} → ${ticketNumber(ticket.id)}` });
         return {
           messages: [
             {
-              text: `I will add this to ${ticket.id} as soon as you confirm.`,
+              text: `I will add this to ${ticketNumber(ticket.id)} as soon as you confirm.`,
               blocks: [{ type: 'ticket_draft', draft: draft.view }],
               trace: trace({
                 intent: 'add_ticket_info',
-                understood: `Wants to add information to ${ticket.id}.`,
+                understood: `Wants to add information to ${ticketNumber(ticket.id)}.`,
                 confidence: 0.95,
                 reasoning:
                   'The message follows the format "ticket number: information". Nothing is saved before Confirm.',
@@ -119,7 +121,30 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 2) Asked for an analyst
+      // 2) Possible security incident: does not wait for a question or a button
+      if (isSecurityIncident(ctx.text)) {
+        steps.push({ label: 'prepared the summary for the analyst' });
+        return {
+          messages: [
+            {
+              text: SECURITY_ADVICE,
+              trace: trace({
+                intent: 'security_incident',
+                understood: 'Reports something that may be a security incident.',
+                confidence: 0.8,
+                reasoning: 'Rule: a possible security incident goes straight to N2.',
+              }),
+            },
+          ],
+          handoff: {
+            reason: 'security',
+            group: 'N2',
+            summary: `Possible security incident reported by ${ctx.user.name}: "${ctx.text}"`,
+          },
+        };
+      }
+
+      // 3) Asked for an analyst
       if (wantsAnalyst(ctx.text)) {
         const ticket = await this.lastTicketInContext(ctx, sd);
         const group: SupportGroup = ticket?.sla.overdue ? 'N2' : 'N1';
@@ -140,7 +165,7 @@ export class BasicResponder implements AgentResponder {
                 understood: 'Wants to talk to a person from the service desk.',
                 confidence: 0.95,
                 reasoning: ticket
-                  ? `Explicit request for an analyst. ${ticket.id} ${ticket.sla.overdue ? 'is overdue, so it goes to N2' : 'stays with N1'}.`
+                  ? `Explicit request for an analyst. ${ticketNumber(ticket.id)} ${ticket.sla.overdue ? 'is overdue, so it goes to N2' : 'stays with N1'}.`
                   : 'Explicit request for an analyst (handoff rule).',
               }),
             },
@@ -149,7 +174,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 3) How to add information to a ticket
+      // 4) How to add information to a ticket
       if (HOW_TO_COMMENT.test(t)) {
         const id = numbers.find(ctx.text);
         return {
@@ -166,7 +191,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 4) Wants to open a ticket (in basic mode, we do not open one through conversation)
+      // 5) Wants to open a ticket (in basic mode, we do not open one through conversation)
       if (WANTS_NEW_TICKET.test(t)) {
         return {
           messages: [
@@ -185,7 +210,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 5) Mentioned a specific ticket
+      // 6) Mentioned a specific ticket
       const id = numbers.find(ctx.text);
       if (id) {
         const ticket = await this.findTicket(sd, id);
@@ -194,7 +219,7 @@ export class BasicResponder implements AgentResponder {
         return { messages: [this.ticketStatusMessage(ticket, trace)] };
       }
 
-      // 6) Wants to know about their own tickets
+      // 7) Wants to know about their own tickets
       if (ASKS_STATUS.test(t) || /\btickets?\b/.test(t)) {
         const tickets = await sd.listTickets({ status: 'open' });
         steps.push({ label: 'checked your tickets', detail: `${tickets.length} open ticket(s).` });
@@ -234,7 +259,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 7) Thanks / decline
+      // 8) Thanks / decline
       const asks = ctx.text.includes('?');
       const wrapsUp = DECLINE.test(t) || THANKS.test(t) || (SOLVED.test(t) && !asks);
       if (ctx.pendingDraft && (wrapsUp || isApproval(ctx.text))) {
@@ -290,7 +315,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 8) Outside the IT scope
+      // 9) Outside the IT scope
       if (OUT_OF_SCOPE.test(t)) {
         return {
           messages: [
@@ -307,7 +332,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 9) Help center
+      // 10) Help center
       const hits = await this.serviceDesk.searchArticles(ctx.text, 1);
       steps.push({
         label: 'searched the help center',
@@ -388,15 +413,15 @@ export class BasicResponder implements AgentResponder {
 
   private ticketNotFound(id: string, steps: AgentStep[], trace: MakeTrace) {
     steps.push({
-      label: `looked for ${id}`,
+      label: `looked for ${ticketNumber(id)}`,
       detail: "It is not among this employee's tickets.",
       status: 'error',
     });
     return {
-      text: `I could not find ${id} among your tickets. For privacy, I can only show tickets opened by you.`,
+      text: `I could not find ${ticketNumber(id)} among your tickets. For privacy, I can only show tickets opened by you.`,
       trace: trace({
         intent: 'check_ticket',
-        understood: `Wants to know about ${id}.`,
+        understood: `Wants to know about ${ticketNumber(id)}.`,
         confidence: 0.9,
         reasoning: 'The service desk answered "not found" for this employee.',
       }),
@@ -419,7 +444,7 @@ export class BasicResponder implements AgentResponder {
           { label: 'Talk to an analyst' },
           {
             label: 'Add information',
-            value: `How do I add information to ${this.serviceDesk.numbers.written(ticket.id)}?`,
+            value: `How do I add information to ${ticketNumber(ticket.id)}?`,
           },
           { label: 'No, thanks' },
         ],
@@ -434,7 +459,7 @@ export class BasicResponder implements AgentResponder {
       blocks,
       trace: trace({
         intent: 'check_ticket',
-        understood: `Wants to know about ${ticket.id}.`,
+        understood: `Wants to know about ${ticketNumber(ticket.id)}.`,
         confidence: 0.9,
         reasoning: ticket.sla.overdue ? 'Overdue ticket: the rule is to offer a handoff.' : 'Ticket on time.',
       }),
@@ -465,7 +490,7 @@ export class BasicResponder implements AgentResponder {
       .map((m) => `"${m.text}"`)
       .join(' · ');
     const about = ticket
-      ? `${ticket.id} (${ticket.title}), ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority${ticket.sla.overdue ? ', overdue' : ''}. `
+      ? `${ticketNumber(ticket.id)} (${ticket.title}), ${TICKET_STATUS_LABELS[ticket.status].toLowerCase()}, ${PRIORITY_LABELS[ticket.priority].toLowerCase()} priority${ticket.sla.overdue ? ', overdue' : ''}. `
       : '';
     return `${ctx.user.name} asked to talk to an analyst. ${about}Last messages: ${recent}`;
   }

@@ -1,14 +1,15 @@
-import { Info, KeyRound, Lock } from 'lucide-react';
+import { KeyRound, Lock } from 'lucide-react';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { TopBar } from '@/components/top-bar';
-import { company } from '@/server/company';
 import { requireUser } from '@/server/auth/session';
+import { env, providerName } from '@/server/env';
 
 export const metadata: Metadata = { title: 'My profile' };
 
 export default async function ProfilePage() {
   const user = await requireUser('employee');
+  const e = env();
   return (
     <>
       <TopBar here="My profile" />
@@ -34,13 +35,13 @@ export default async function ProfilePage() {
               </span>
               <div className="flex flex-1 flex-col gap-0.5">
                 <h2 className="text-[14.5px] font-semibold text-ink">Password</h2>
-                <p className="text-[13.5px] text-ink-3">It is the same as your {company().name} network password.</p>
+                <p className="text-[13.5px] text-ink-3">
+                  {e.SIGN_IN === 'oidc'
+                    ? `You sign in with ${providerName(e)}. The password is changed there.`
+                    : 'This is a demonstration sign-in: it does not check the password.'}
+                </p>
               </div>
             </div>
-            <p className="flex items-center gap-2 border-t border-rule bg-desk px-6 py-3 text-[13px] text-ink-3">
-              <Info className="size-3.5 shrink-0" aria-hidden="true" />
-              To change it, ask Service-desk assist for help.
-            </p>
           </section>
         </div>
       </main>

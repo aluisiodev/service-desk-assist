@@ -66,6 +66,9 @@ export interface NewMessage {
   readonly countsTowardLimit?: boolean;
 }
 
+/** Prefix of the operation that saves an analyst's reply to a ticket: `reply-<message>-<ticket>`. */
+export const replyOperation = (messageId: string): string => `reply-${messageId}`;
+
 /** Fields changed in a state transition. */
 export type ConversationChanges = Partial<
   Pick<
@@ -276,6 +279,32 @@ export class ConversationRepository {
     const rs = await this.db.execute({ sql: 'SELECT * FROM messages WHERE id = ?', args: [id] });
     const row = rs.rows[0];
     return row ? toMessage(row) : null;
+  }
+
+  /** A reply that this analyst wrote in this conversation. */
+  async findOwnReply(conversationId: string, messageId: string, analystId: string): Promise<ChatMessage | null> {
+    const rs = await this.db.execute({
+      sql: `SELECT * FROM messages WHERE id = ? AND conversation_id = ? AND role = 'analyst' AND author_id = ?`,
+      args: [messageId, conversationId, analystId],
+    });
+    return rs.rows[0] ? toMessage(rs.rows[0]) : null;
+  }
+
+  /**
+   * Which analyst replies are in a ticket (message → ticket). It reads the log of ticket writes,
+   * which only says "done" after the ticket system confirmed.
+   */
+  async savedReplies(conversationId: string): Promise<Record<string, string>> {
+    const rs = await this.db.execute({
+      // The range is every key that starts with the prefix, alone or followed by "-<ticket>".
+      sql: `SELECT m.id, o.ticket_id FROM messages m
+            JOIN ticket_operations o
+              ON o.actor_id = m.author_id AND o.key >= ? || m.id AND o.key < ? || m.id || '.'
+            WHERE m.conversation_id = ? AND m.role = 'analyst' AND o.status = 'done' AND o.ticket_id IS NOT NULL
+            ORDER BY o.touched_at DESC`,
+      args: [replyOperation(''), replyOperation(''), conversationId],
+    });
+    return Object.fromEntries(rs.rows.map((row) => [text(row, 'id'), text(row, 'ticket_id')]));
   }
 
   /** The last thing the assistant or an analyst said (system notices do not count). */

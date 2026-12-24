@@ -15,12 +15,17 @@ import { DraftRepository } from './drafts/repository';
 import { DraftService } from './drafts/service';
 import { env, oidcSettingsFrom } from './env';
 import { createWorkspaceApi, type WorkspaceApi } from './integrations/workspace';
+import { startJobs } from './jobs';
+import { logger } from './log';
 import { AiBudget } from './limits/ai-budget';
 import { RateLimiter } from './limits/rate-limiter';
+import { PeopleData } from './privacy/people-data';
 import { OperationLogRepository } from './tickets/operation-log';
 import { ticketSystemFrom } from './tickets/ticket-system';
 
 export interface Container {
+  /** Fails if the app database does not answer. */
+  readonly ping: () => Promise<void>;
   readonly sessions: SessionRepository;
   /** Only with the real sign-in (SIGN_IN=oidc). */
   readonly oidc: OidcSignIn | undefined;
@@ -32,6 +37,8 @@ export interface Container {
   readonly serviceDesk: TicketDesk;
   readonly serviceDeskAccess: ServiceDeskAccess;
   readonly responder: AgentResponder;
+  /** AI services that receive what the employee writes. Empty in basic mode. */
+  readonly aiNames: readonly string[];
   /** Messages per minute per employee to the assistant (protects the AI quota). */
   readonly chatRateLimit: RateLimiter;
   /** Routes called by Google Apps Script (no browser session; authenticated by key). */
@@ -52,17 +59,17 @@ async function build(): Promise<Container> {
     operations: new OperationLogRepository(db),
     policy: company().policy,
   });
-  console.log(`[tickets] connected to: ${serviceDesk.name}`);
+  logger('tickets').info(`connected to: ${serviceDesk.name}`);
   const serviceDeskAccess = agentAccess(serviceDesk);
 
   const oidcSettings = oidcSettingsFrom(e, process.env);
   const findEmployeeByEmail = (email: string) => serviceDesk.findEmployeeByEmail(email);
-  console.log(`[sign-in] ${oidcSettings ? `OpenID Connect: ${oidcSettings.issuer}` : 'demo: accepts any password'}`);
+  logger('sign-in').info(oidcSettings ? `OpenID Connect: ${oidcSettings.issuer}` : 'demo: accepts any password');
 
   const conversationRepo = new ConversationRepository(db);
   const drafts = new DraftService(new DraftRepository(db), conversationRepo);
 
-  const { responder, chain } = buildResponder(
+  const { responder, chain, aiNames } = buildResponder(
     {
       provider: e.LLM_PROVIDER,
       fallbackProvider: e.LLM_FALLBACK_PROVIDER,
@@ -71,9 +78,9 @@ async function build(): Promise<Container> {
     { serviceDesk: serviceDeskAccess, drafts },
     new AiBudget(db, e.AI_DAILY_CALL_LIMIT),
   );
-  console.log(`[agent] who replies, in order: ${chain.join(' → ')}`);
-  console.log(
-    `[limits] ${e.CHAT_RATE_LIMIT_PER_MINUTE || 'unlimited'} messages/min per employee · ` +
+  logger('agent').info(`who replies, in order: ${chain.join(' → ')}`);
+  logger('limits').info(
+    `${e.CHAT_RATE_LIMIT_PER_MINUTE || 'unlimited'} messages/min per employee · ` +
       `${e.AI_DAILY_CALL_LIMIT || 'unlimited'} AI replies/day`,
   );
 
@@ -84,7 +91,21 @@ async function build(): Promise<Container> {
     drafts,
   });
 
+  const peopleData = new PeopleData(db);
+  startJobs([
+    {
+      name: 'deleting old conversations',
+      everyMs: 60 * 60_000,
+      run: async () => {
+        const deleted = await peopleData.deleteOld(e.RETENTION_DAYS, new Date());
+        if (deleted > 0) logger('privacy').info('deleted old conversations', { conversations: deleted });
+      },
+    },
+    { name: 'finishing interrupted confirmations', everyMs: 60_000, run: () => conversations.resumeConfirmations() },
+  ]);
+
   return {
+    ping: async () => void (await db.execute('SELECT 1')),
     sessions: new SessionRepository(db, oidcSettings ? 'oidc:' : ''),
     oidc: oidcSettings && new OidcSignIn(oidcSettings, findEmployeeByEmail),
     accessCheck: oidcSettings && new AccessCheck(findEmployeeByEmail),
@@ -94,6 +115,7 @@ async function build(): Promise<Container> {
     serviceDesk,
     serviceDeskAccess,
     responder,
+    aiNames,
     chatRateLimit: new RateLimiter(e.CHAT_RATE_LIMIT_PER_MINUTE),
     workspace: createWorkspaceApi({
       integrationKey: e.WORKSPACE_INTEGRATION_KEY,

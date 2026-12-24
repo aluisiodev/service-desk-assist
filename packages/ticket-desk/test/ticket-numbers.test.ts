@@ -41,10 +41,15 @@ describe('ticket numbers of each system', () => {
     expect(createTicketNumbers(['INC']).find('what about inc0012345?')).toBe('INC0012345');
   });
 
-  it('digits only: needs the # inside a sentence', () => {
+  it('digits only: needs the # or the word ticket inside a sentence', () => {
     const n = createTicketNumbers(['#']);
     expect(n.find('what about #1234?')).toBe('1234');
     expect(n.find('error 809 since 14:00')).toBeNull();
+    for (const text of ['any news on ticket 1234?', 'Ticket number 1234 please', 'o chamado 1234 parou'])
+      expect(n.find(text)).toBe('1234');
+    for (const text of ['I opened a ticket 2 days ago', 'ticket 14:00', 'ticket 1 of 3', 'since ticket 10-12'])
+      expect(n.find(text)).toBeNull();
+    expect(n.findAll('#12, ticket 34 and #12')).toEqual(['12', '34', '12']);
     expect(n.readComment('14:00 is when the meeting starts')).toBeNull();
     expect(n.isSelection('1234 · Laptop slow')).toBe(true);
     expect(n.normalize('#1234')).toBe('1234');

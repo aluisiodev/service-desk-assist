@@ -2,10 +2,43 @@
 
 ## Unreleased
 
+- Fix: on a phone, the message field left the screen as soon as the conversation was longer than it, and the employee could not write anymore.
+- Fix: the demo sign-in asked for the network password, although it does not check any. It now says not to type a real one. "Forgot my password" and "Privacy and data use" did nothing: the first is gone and the second is a link when `PRIVACY_URL` is set.
+- Fix: a ticket number made up by the AI was only noticed in the INC and REQ formats. It now works with the numbers of the connected system, such as #1234 in GLPI.
+- Fix: with numeric tickets, "it is a different problem" could skip the check for duplicates because the number of the similar ticket was part of another number in the conversation.
+- Tickets with only digits show as #1234, and "ticket 1234" is understood.
+- `npm run usage` shows how much the assistant is used, how fast it answers and the tokens it spends.
+- Node.js 22.13 is now the oldest version (20 no longer gets fixes, and one of the packages already required 22.13). Packages with known security problems were updated.
+- `CONTRIBUTING.md`: how to set up, where things are and where to start.
+- `RETENTION_DAYS` deletes finished conversations after some days, with everything about them. `.env.example` comes with 180; without the variable nothing is deleted, as before. Sessions that ended are now always deleted.
+- `npm run people-data` exports or deletes what the app keeps about one person.
+- The chat says who reads what the employee writes, with the names of the AI services, and `PRIVACY_URL` links to the page of your company.
+- Passwords and card numbers are taken out of what the employee writes, in the chat and in the form, before it is stored or sent to the AI.
+- `npm run doctor` warns about the free plan of Gemini and about conversations kept forever when the ticket system is a real one.
+- New guide about people's data: `docs/privacy.md`.
+- The app updates its own database between versions, one recorded step at a time, and an update that fails changes nothing.
+- `npm run db:backup` and `npm run db:restore` copy the databases, local or on Turso.
+- `GET /api/health` says whether the app can serve people. Docker and `render.yaml` use it instead of the sign-in page.
+- Every log line has the request and the conversation it belongs to, each reply is logged with who answered, the time and the tokens, and `LOG_FORMAT=json` is available. An unexpected error shows the person the code of its log line.
+- Fix: when an AI provider failed, its full error went to the log, with parts of the conversation.
+- New guide to run it day to day: `docs/operations.md`.
+- What the AI writes is checked before the employee reads it: an action that did not happen, a made-up ticket number or a made-up deadline goes back to the AI once and is cut if it insists. The "why?" record shows it, and the evals now count what the AI wrote apart from what the employee read.
+- Possible security incidents (phishing, malware, a leaked password, a lost or stolen device) go straight to N2, first in the queue and with the deadline of critical cases, with or without AI. A ticket about one has at least high priority.
+- The AI can no longer send a case to N2 only by calling it critical or overdue: it has to give the facts, and the code checks them. It also cannot open a similar ticket by saying "it is a different problem" before the employee has seen the open one.
+- Fix: a question the AI asked without quick options never reached the employee.
+- Evals: 149 cases instead of 10, with typos, vague requests, Portuguese and attempts to get around the rules. 45 of them are a separate set (`npm run evals -- google held-out`). Guide: `docs/evals.md`.
+- Evals: the result is now an error rate with its margin, and every reply is checked for actions that did not happen, made-up ticket numbers and made-up deadlines. `EVALS_MIN_SCORE` is now the share of cases that must pass, not of criteria.
+- Evals: a run stopped by the provider's quota continues where it was, and `x3` repeats each case to show what is unstable.
 - `TICKET_SYSTEM=glpi`: a ready-made connector for GLPI 10 or later, tested with real installations of GLPI 10, 11 and 12. Guide: `docs/glpi.md`. `npm run setup` asks for it and `npm run doctor` checks it.
 - Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
 - `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.
 - `npm run setup` asks how people sign in, and `npm run doctor` checks the provider.
+- Fix: if the app stopped right after the employee confirmed a draft, the draft stayed "confirmed" with no ticket. The app now finishes it by itself after a few minutes, and Confirm works again; there is never a second ticket.
+- When the ticket system does not answer a confirmation, the conversation keeps a record of it for the analyst.
+- `SLA_HANDOFF` sets how long an employee waits for an analyst in the chat (2 business hours by default), and a critical case now follows `SLA_CRITICAL`. Both were fixed before.
+- The employee waits at most one minute for the AI, whatever the number of providers and attempts; then basic mode replies.
+- The console shows which replies are in a ticket and which are only in the chat, and the analyst can save a forgotten one afterwards.
+- Basic mode understands "have an analyst call me", "can someone contact me" and "escalate this".
 - Fix: with a draft waiting, a message with a long code and several words froze the whole server.
 - The analyst can save a reply to the ticket as an update, in their name. Only then does it restart the deadline: "one moment, please" does not make an overdue ticket look on time.
 - Fix: in basic mode, "I need the human resources portal" called an analyst, and "can I have an analyst" or "I need help from a real person" did not. With AI, a sentence about human resources no longer skips it.
@@ -36,7 +69,7 @@
 - Fix: after emptying only the app database, a new ticket could return an old one instead of being created.
 - MIT license.
 - The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
-- Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Deploying" in the README).
+- Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Starting over" in `docs/operations.md`).
 - Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.
 - Daily robot in Google Apps Script: sends pending responses again, updates the Dashboard sheet and emails a summary to the analysts (`REPORT_RECIPIENTS` property).
 - Benchmark of the integration with simulated outages (`npm run benchmark:workspace`).

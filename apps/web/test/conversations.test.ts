@@ -4,6 +4,7 @@ import type { ConversationRepository } from '@/server/conversations/repository';
 import { ConversationService } from '@/server/conversations/service';
 import { resetAppDatabase } from '@/server/db/open';
 import { ANA, createConversationRepo, createServiceDesk, databaseOf, draftsFor, JULIANA, NOW, RAFAEL } from './helpers';
+import { silentLogger } from '@/server/log';
 
 /** Test responder: returns whatever we set and records the calls. */
 class FakeResponder implements AgentResponder {
@@ -31,7 +32,7 @@ beforeEach(async () => {
     serviceDesk: sd.access,
     drafts: draftsFor(repo),
     clock: () => NOW,
-    log: () => {},
+    log: silentLogger,
   });
 });
 
@@ -133,7 +134,7 @@ describe('handoff and support by the analyst', () => {
       serviceDesk: sd.access,
       drafts: draftsFor(repo),
       clock: () => NOW,
-      log: () => {},
+      log: silentLogger,
     });
     responder.next = handoffReply;
     await service.sendEmployeeMessage(ANA, 'I want to talk to an analyst');

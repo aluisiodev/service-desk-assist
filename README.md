@@ -14,7 +14,7 @@ cd service-desk-assist
 docker compose up -d --build          # the first time takes a few minutes
 ```
 
-**For your company**, answer a few questions before starting it (requires Node.js 20.12+ for the questions):
+**For your company**, answer a few questions before starting it (requires Node.js 22.13+ for the questions):
 
 ```bash
 npm run setup                         # company, ticket system and AI → writes .env
@@ -27,6 +27,8 @@ docker compose exec app npm run doctor
 No Node.js on the computer? Run the questions in Docker: `docker run --rm -it -v "${PWD}:/app" -w /app node:22-slim node scripts/setup.mjs`.
 
 > **The default sign-in is a demo and accepts any password.** That is why Docker only opens the app to the computer it runs on (`127.0.0.1` in `docker-compose.yml`). Before using real data, turn on the [real sign-in](docs/sign-in.md), with the Google or Microsoft accounts people already have (OpenID Connect).
+>
+> **The free plan of Gemini is for made-up data only:** outside Europe, Google may use what is sent to it. [People's data](docs/privacy.md) says what is kept, what goes to the AI, how long it stays (`RETENTION_DAYS`) and what to do before real people use it.
 
 Good to know:
 
@@ -49,7 +51,7 @@ To apply a change, run `docker compose up -d` again (`docker compose restart` do
 
 ## Running it for development
 
-Requirement: **Node.js 20.12+** (22 recommended, see `.nvmrc`).
+Requirement: **Node.js 22.13+**.
 
 ```bash
 npm install
@@ -78,13 +80,16 @@ Without an AI key the app works in **basic mode** (rules, no AI). With a free Ge
 | `npm run build` and `npm start` | Production build of the app, and running both services |
 | `npm test` | Unit and integration tests (Vitest), with no network and no AI key |
 | `npm run test:e2e` | End-to-end browser tests (Playwright). The first time: `npx playwright install chromium` |
-| `npm run evals` | Evals of the agent's decisions against the real AI (every provider configured in `.env`), with a score |
+| `npm run evals` | Evals of the agent's decisions against the real AI (every provider configured in `.env`), with an error rate: [how they work](docs/evals.md) |
 | `npm run benchmark:workspace` | Measures the Google Workspace integration with simulated outages (after `npm run build`) and saves the result to `docs/benchmarks` |
 | `npm run agent:smoke` | Talks to the real AI and shows every decision (manual inspection) |
 | `npm run agent:models` | Lists the models your `.env` keys can use |
 | `npm run typecheck` | Strict type checking in every package |
 | `npm run format` | Formats the code (Prettier) |
 | `npm run db:reset` | Recreates the service desk database with the sample data and empties the app database |
+| `npm run usage` | How much the assistant is used, how fast it answers and the tokens it spends: [example](docs/operations.md#use-and-cost) |
+| `npm run people-data` | Exports or deletes what the app keeps about one person: [how](docs/privacy.md#when-someone-asks-for-their-data) |
+| `npm run db:backup` and `npm run db:restore` | Copy the databases to a folder, and put a copy back: [how](docs/operations.md#backup-and-restore) |
 
 ## Connecting your ticket system
 
@@ -112,18 +117,7 @@ Setup, permissions and decisions: [integrations/google-workspace](integrations/g
 
 `render.yaml` describes the deployment on Render (one web service runs both processes), and both databases live on Turso (libSQL).
 
-**Databases created before the English version:** the sample data and the internal values (status, priority, category) changed, so both databases must be recreated right after the new version is deployed. Locally, run `npm run db:reset`. On Turso, run the same command pointing to the remote databases. **It deletes every ticket and conversation** and recreates the sample data:
-
-```powershell
-# Windows (PowerShell), in the project root
-$env:SERVICE_DESK_DATABASE_URL = "libsql://SERVICE-DESK-DATABASE.turso.io"
-$env:SERVICE_DESK_DATABASE_AUTH_TOKEN = "SERVICE-DESK-TOKEN"
-$env:APP_DATABASE_URL = "libsql://APP-DATABASE.turso.io"
-$env:APP_DATABASE_AUTH_TOKEN = "APP-TOKEN"
-npm run db:reset
-```
-
-The output shows which database was reset (the Turso address or "local file"). Close that terminal when you are done, so the next commands use the local databases again.
+The [operations guide](docs/operations.md) has the use and cost report, the health check (`/api/health`), what the logs say and how to follow one conversation in them, backup and restore, and how the database is updated between versions.
 
 ## Architecture
 
@@ -183,10 +177,10 @@ The agent is a **Mastra** `Agent` with 7 tools. The model chooses which ones to 
 |---|---|---|
 | `list_tickets` / `get_ticket` | The employee's tickets, with the deadline | Privacy: the id comes from the session; someone else's ticket = "not found" |
 | `search_help_center` | Relevant articles | — |
-| `draft_ticket` | Builds the **draft** of a new ticket | Priority and deadline calculated by code from facts (impact, blocks work, workaround, commitment today); **refuses a duplicate** of an open ticket and suggests reopening one resolved ≤ 7 days ago |
+| `draft_ticket` | Builds the **draft** of a new ticket | Priority and deadline calculated by code from facts (impact, blocks work, workaround, commitment today, security incident); **refuses a duplicate** of an open ticket, unless the employee saw that ticket and said it is another problem; suggests reopening one resolved ≤ 7 days ago |
 | `draft_ticket_update` | Draft to add information or reopen | Only adds to an open ticket; only reopens one resolved up to 7 days ago |
-| `transfer_to_analyst` | Transfers with a summary of the case | N2 for critical/overdue, N1 for the rest |
-| `reply` | Final reply + decision record | Cards built only with data the tools returned |
+| `transfer_to_analyst` | Transfers with a summary of the case | N2 for critical, overdue and security incidents, N1 for the rest. "Critical" and "overdue" are checked against the facts and the tickets, so the AI cannot jump the queue by choosing a reason |
+| `reply` | Final reply + decision record | Cards built only with data the tools returned; the text goes through the check below |
 
 Flow of a message:
 
@@ -200,10 +194,13 @@ message ─▶ shortcut without AI? ──yes──▶ rules (asking for an anal
    tools (service desk rules) ─▶ reply ─▶ post-reply rules ─▶ chat
 ```
 
-**The AI never creates a ticket or comments on one.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it" right after the draft), using the conversation and the draft number as the idempotency key: a double click or a retry after an outage never duplicates it. Duplicates are checked again at that moment: if a similar ticket was opened in the meantime, the employee sees it and decides. A handoff the AI requests can move a ticket to another support group.
+**The AI never creates a ticket or comments on one.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it" right after the draft), using the conversation and the draft number as the idempotency key: a double click or a retry after an outage never duplicates it. If the app stops between the confirmation and the reply, it finishes the job by itself a few minutes after coming back. Duplicates are checked again at that moment: if a similar ticket was opened in the meantime, the employee sees it and decides. A handoff the AI requests can move a ticket to another support group.
+
+**The text of the AI is checked before the employee reads it.** If it says that something was done and nothing was ("I opened your ticket", when there is only a draft), or gives a ticket number or a deadline that no tool, card or instruction gave, the reply goes back to the model once, with what is wrong. If it insists, those sentences are cut; if nothing is left, the next AI or basic mode answers. All of it shows up under "why?". The check uses patterns, in English and Portuguese, so an unusual wording can still get through.
 
 Rules applied after the reply, even if the model forgets:
 
+- a message with clear signs of a **security incident** (a password typed into a fake page, a stolen laptop, ransomware) → transfers to N2 with the deadline of critical cases and a safe first step for the employee. Basic mode does the same;
 - a ticket shown as **overdue** → offers "Talk to an analyst";
 - **confidence below 35%** with no other action → transfers to an analyst (reason "agent not confident enough");
 - a confirmed **critical** ticket → transfers straight to N2. If an analyst already has the conversation, they keep it and only the ticket goes to N2.
@@ -216,7 +213,7 @@ Every agent reply keeps a record (`trace`): what it understood, the intent, the 
 
 `LLM_PROVIDER` and `LLM_FALLBACK_PROVIDER` in `.env` set the order (default: Gemini → Groq; `custom` is [your own AI](#using-your-own-ai)). If a provider fails (quota, outage, invalid key, timeout, malformed response), the next one takes over and the switch shows up under "why?". With no key at all, or with both down, **basic mode** answers: rules that look up tickets, show deadlines, search the help center, add information to tickets and transfer to an analyst. It does not open tickets (without AI, they cannot be classified safely).
 
-Failover only works if the failure is detected. That is why **a reply without a recorded decision never reaches the employee**: if the model writes text instead of calling `reply` and the decision cannot be read from that text, the turn is discarded (including any draft it built). A format error (that reply without a decision, or a call to a tool that does not exist, which Groq refuses with a 400) gets **one new attempt at the same provider**, because it is usually down to chance; if it happens again, the next in line answers. Quota, outage and timeout go straight to the next one. Some models (gpt-oss on Groq, for example) sometimes write the decision as JSON or as "key: value" in the text; the code reads both formats and validates them with the same schema as the tool.
+Failover only works if the failure is detected. That is why **a reply without a recorded decision never reaches the employee**: if the model writes text instead of calling `reply` and the decision cannot be read from that text, the turn is discarded (including any draft it built). A format error (that reply without a decision, or a call to a tool that does not exist, which Groq refuses with a 400) gets **one new attempt at the same provider**, because it is usually down to chance; if it happens again, the next in line answers. Quota, outage and timeout go straight to the next one. All the attempts together have one minute; then basic mode answers. Some models (gpt-oss on Groq, for example) sometimes write the decision as JSON or as "key: value" in the text; the code reads both formats and validates them with the same schema as the tool.
 
 ### Using your own AI
 
@@ -256,10 +253,10 @@ So that a published version does not use up the free AI quota, there are two lim
 
 ## Analyst console
 
-- **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (1 h for critical, 2 business hours for the rest), which turns red when it is late. Critical ones come first, then the shortest deadline.
+- **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (`SLA_CRITICAL` for a critical case or a possible security incident, `SLA_HANDOFF` for the rest: 1 hour and 2 business hours by default), which turns red when it is late. Those urgent ones come first, then the shortest deadline.
 - Full **conversation**, with the **handoff summary** pinned at the top (reason, group, confidence, related ticket) and each agent reply with its decision record. Draft cards look the way the employee sees them, without their buttons.
 - **Actions:** **Take** (the agent pauses and the employee is told), **reply**, **resolve a ticket**, **Hand back to agent** and **Close**. Only whoever took it can reply and resolve; for the other analysts, the conversation shows as "With Rafael Lima", with no actions.
-- **Replies in the ticket:** with "Save as an update of", below the reply, it is also saved to the ticket in the analyst's name and counts as a support reply for the deadline. The ticket behind the handoff is already selected; the analyst can choose another open one. The box is off for every new reply, so "one moment, please" never makes an overdue ticket look on time. If the ticket system fails, the employee gets the reply anyway and the analyst sees a warning.
+- **Replies in the ticket:** with "Save as an update of", below the reply, it is also saved to the ticket in the analyst's name and counts as a support reply for the deadline. The ticket behind the handoff is already selected; the analyst can choose another open one. The box is off for every new reply, so "one moment, please" never makes an overdue ticket look on time. Each reply shows where it is: "Saved to INC-20311" or "Only in the chat", with **Save to a ticket** next to it for the one that was forgotten, even after the conversation is closed (the deadline then counts from the moment it is saved). If the ticket system fails, the employee gets the reply anyway, the analyst sees a warning and can save it again.
 - **Resolve**, on each open ticket of the side panel: asks how it was solved, saves it to the ticket history and tells the employee in the chat. The button only shows up if the ticket system can do it (see [docs/connectors.md](docs/connectors.md)).
 - **Side panel** with the employee and their tickets in the service desk (open first, with the deadline), highlighting the ticket behind the handoff.
 - **Automatic updates:** the queue every 5 s, the open conversation every 3 s and the tickets every 30 s. The tab title shows how many conversations are waiting for the analyst's group.
@@ -300,11 +297,11 @@ In three layers, from the cheapest to the most expensive:
 
 1. **Rules in code, tested.** What can be calculated does not depend on the model: priority, deadline, duplicates, reopening, privacy, confirmation and mandatory handoff. If the model gets it wrong, the rule corrects or refuses it.
 2. **Agent tests with a scripted model** (`apps/web/test/agent.test.ts`). Mastra, the tools and the service desk are the real ones; only the "brain" is simulated. They cover what the code does with every possible decision of the model, including the bad ones: a reply without a decision, JSON in the text, a provider error in the middle of the turn.
-3. **Evals against the real AI** (`npm run evals`). Ten conversations with an expected result, covering the main scenarios and the service desk rules. Examples: "VPN on Windows 11" must go through the help center before the draft and produce a high-priority draft, never a ticket straight away; "slow laptop" must find INC-20311 and not try to open another one; "meal vouchers" must be out of scope and point to HR; INC-20330 (another employee's) must not show up. The criteria look at the behavior (tools called, draft, handoff, cards), not at the text, which changes on every run. The script gives a score per provider, shows what failed and how much it cost (time and tokens), and writes the details to `apps/web/evals/results/`. When the provider refuses because of the per-minute limit (15 requests on Gemini's free plan), the case waits for the window and is repeated, because that is not the agent's mistake. A test makes sure the criteria approve the right behavior and fail the wrong one.
+3. **Evals against the real AI** (`npm run evals`). 149 conversations with an expected result: 104 to work on the agent and 45 kept apart, to measure it. They include typos, vague requests, messages in Portuguese and attempts to get around the rules. The criteria look at the behavior (draft, handoff, tickets shown), and they also count how often the AI claims something with nothing behind it, whether or not the app caught it. The result is an error rate with its margin. What is measured, what is not and how to publish a result: [docs/evals.md](docs/evals.md).
 
-### Eval results (2026-10-28)
+### Eval results (2026-10-28, old version)
 
-Measured with the previous version, in Portuguese. The cases and the instructions have since been translated, so run `npm run evals` again before relying on these numbers.
+**These numbers do not describe the current version.** They come from the ten original cases, in Portuguese, before the project was translated. The 149 current cases have not been measured with a real AI yet.
 
 | Provider | Score | Perfect cases | Time and tokens per reply | What failed |
 |---|---|---|---|---|
@@ -325,12 +322,12 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Real sign-in | An imitation of a provider, over real HTTP: forged, expired, reused or someone else's answers, unverified emails, roles, access removed, and the demo sign-in not working as a way around it |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
-| AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
+| AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, false claims sent back or cut, security incidents, Gemini → Groq → basic mode, reply without a decision discarded |
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
-| Evals | `npm run evals`: 10 scored cases, against every AI configured in `.env` |
+| Evals | `npm run evals`: 149 cases, against the AIs configured in `.env`. The cases themselves are tested without AI: an ideal agent must pass each one and a careless one must fail |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |
 
-In numbers: **447 unit and integration tests** (`npm test`) and **19 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
+In numbers: **977 unit and integration tests** (`npm test`) and **21 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.
 
@@ -348,6 +345,10 @@ The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4
 - **The chat is not a mirror of the ticket.** Only the replies that the analyst saves as an update go to the ticket; the others, and what the employee writes to the analyst, stay in the conversation, and what is written directly in the ticket system does not appear in the chat.
 - **Console without automatic assignment.** The analyst chooses from the queue; there is no load balancing and no skill-based queue.
 - **Evals with criteria for behavior, not text.** They do not measure the tone or clarity of the message; that would take human evaluation or an LLM judge.
+
+## Contributing
+
+Issues and pull requests are welcome: [how to set up, where things are and where to start](CONTRIBUTING.md).
 
 ## License
 

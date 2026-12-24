@@ -48,7 +48,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               <p className="text-[15.5px] leading-normal text-ink-3">
                 {e.SIGN_IN === 'oidc'
                   ? `Use the account you already have at ${name}.`
-                  : `Use your corporate email and your ${name} network password.`}
+                  : 'This is a demonstration sign-in: it does not check the password, so do not type a real one.'}
               </p>
             </div>
             {e.SIGN_IN === 'oidc' ? (
@@ -63,7 +63,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <span>
             © {new Date().getFullYear()} {name} · IT service desk
           </span>
-          <span>Privacy and data use</span>
+          {e.PRIVACY_URL && (
+            <a href={e.PRIVACY_URL} target="_blank" rel="noreferrer" className="hover:underline">
+              Privacy and data use
+            </a>
+          )}
         </footer>
       </section>
     </main>

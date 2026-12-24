@@ -23,7 +23,7 @@ export function buildResponder(
   config: ResponderConfig,
   deps: TurnDeps,
   budget?: AiBudget,
-): { responder: AgentResponder; chain: string[] } {
+): { responder: AgentResponder; chain: string[]; aiNames: string[] } {
   const basic = new BasicResponder(deps.serviceDesk, deps.drafts);
   const make = (p: LlmProvider | 'none'): AgentResponder | null => {
     const options = p === 'none' ? null : providerOptions(p, config.llm);
@@ -33,7 +33,7 @@ export function buildResponder(
   const ais = [...new Set([config.provider, config.fallbackProvider])]
     .map(make)
     .filter((r): r is AgentResponder => r !== null);
-  if (ais.length === 0) return { responder: basic, chain: [basic.name] };
+  if (ais.length === 0) return { responder: basic, chain: [basic.name], aiNames: [] };
 
   const chain = new FallbackResponder([...ais, basic]);
   // The quota only counts replies that go through the AI; rule shortcuts cost nothing.
@@ -41,5 +41,7 @@ export function buildResponder(
   return {
     responder: new RoutedResponder(basic, ai, deps.serviceDesk.numbers),
     chain: [...ais.map((a) => a.name), basic.name],
+    // The people who write want to know the company, not the model: "Gemini (gemini-flash…)".
+    aiNames: ais.map((a) => a.name.replace(/ \(.*\)$/, '')),
   };
 }

@@ -1,0 +1,21 @@
+# One pull request a month with the small updates together. CI tests them like any other change.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+    ignore:
+      # Major versions are updated by hand, one at a time.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

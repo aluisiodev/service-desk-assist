@@ -11,7 +11,9 @@ type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
 export type ScriptStep =
   | { readonly tools: readonly { readonly name: string; readonly args: Record<string, unknown> }[] }
   | { readonly text: string }
-  | { readonly error: Error; readonly once?: boolean };
+  | { readonly error: Error; readonly once?: boolean }
+  /** The provider accepts the request and never answers. */
+  | { readonly hangs: true };
 
 const usage = {
   inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
@@ -33,6 +35,7 @@ export function scriptedModel(script: readonly ScriptStep[]) {
         if (step.once) steps.shift();
         throw step.error;
       }
+      if ('hangs' in step) return new Promise<never>(() => {});
       steps.shift();
       const parts: unknown[] = [{ type: 'stream-start', warnings: [] }];
       if ('text' in step) {

@@ -1,8 +1,16 @@
 'use client';
 
+import { ticketNumber } from '@sda/domain';
+import { CircleCheck, LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatMessage } from '@/lib/chat';
 import { formatTime, initials } from '@/lib/format';
 import { MessageItem } from '../chat/message-item';
+
+/** Saves a reply to a ticket and returns what went wrong, or null. */
+export type OnSaveReply = (messageId: string, ticketId: string) => Promise<string | null>;
+
+type OpenTickets = readonly { readonly id: string; readonly title: string | null }[];
 
 const bubbleText = 'whitespace-pre-wrap break-words text-[14.5px] leading-normal';
 const noop = () => {};
@@ -16,10 +24,19 @@ export function ConsoleMessage({
   message: m,
   viewerName,
   expandTraces,
+  savedTo,
+  openTickets,
+  suggestedTicket,
+  onSave,
 }: {
   message: ChatMessage;
   viewerName: string;
   expandTraces: boolean;
+  /** Ticket that has this reply, if any. */
+  savedTo: string | undefined;
+  openTickets: OpenTickets;
+  suggestedTicket: string | null;
+  onSave: OnSaveReply;
 }) {
   if (m.role === 'employee') {
     return (
@@ -58,10 +75,119 @@ export function ConsoleMessage({
         >
           {m.text}
         </p>
+        {savedTo ? (
+          <p className="flex items-center gap-1 text-[12px] text-ink-3">
+            <CircleCheck className="size-3.5 text-success-text" aria-hidden="true" />
+            Saved to {ticketNumber(savedTo)}
+          </p>
+        ) : (
+          mine &&
+          openTickets.length > 0 && (
+            <OnlyInChat
+              tickets={openTickets}
+              suggested={suggestedTicket}
+              onSave={(ticketId) => onSave(m.id, ticketId)}
+            />
+          )
+        )}
       </div>
     );
   }
 
   // Agent and system notices: same as the employee's chat, with no interaction.
   return <MessageItem message={m} isLast={false} onSend={noop} expandTraces={expandTraces} />;
+}
+
+/** A reply that no ticket has: says so and lets the analyst save it now. */
+function OnlyInChat({
+  tickets,
+  suggested,
+  onSave,
+}: {
+  tickets: OpenTickets;
+  suggested: string | null;
+  onSave: (ticketId: string) => Promise<string | null>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState(suggested ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Under the last reply, the form opens below the visible part of the conversation.
+  useEffect(() => {
+    if (open) formRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
+
+  if (!open) {
+    return (
+      <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
+        Only in the chat
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="font-medium text-primary-text underline-offset-2 hover:underline"
+        >
+          Save to a ticket
+        </button>
+      </p>
+    );
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(await onSave(chosen));
+    setBusy(false);
+  };
+  return (
+    <form
+      ref={formRef}
+      onSubmit={(e) => void submit(e)}
+      className="flex max-w-full flex-col items-end gap-1 text-[12px] text-ink-3"
+    >
+      <div className="flex max-w-full items-center gap-1.5">
+        <select
+          aria-label="Ticket for this reply"
+          value={chosen}
+          onChange={(e) => setChosen(e.target.value)}
+          required
+          autoFocus
+          className="h-7 min-w-0 max-w-[300px] truncate rounded-md border border-ink/12 bg-paper px-1.5 text-[12px] font-medium text-ink-2"
+        >
+          <option value="" disabled>
+            choose a ticket
+          </option>
+          {tickets.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.title ? `${ticketNumber(t.id)} · ${t.title}` : ticketNumber(t.id)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={busy || chosen === ''}
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-cta px-2.5 font-semibold text-white hover:bg-cta-hover disabled:opacity-60"
+        >
+          {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          disabled={busy}
+          className="h-7 shrink-0 rounded-md px-2 font-medium hover:bg-desk disabled:opacity-60"
+        >
+          Cancel
+        </button>
+      </div>
+      {error ? (
+        <span role="alert" className="text-danger-text">
+          {error}
+        </span>
+      ) : (
+        <span>Counts as a support reply for the deadline, from now.</span>
+      )}
+    </form>
+  );
 }

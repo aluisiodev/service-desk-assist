@@ -1,7 +1,12 @@
-import { normalizeText } from '@sda/domain';
+import { normalizeText, ticketNumber } from '@sda/domain';
 
 /** Prefix of systems whose ticket number is only digits: written "#1234" in the chat. */
 const DIGITS_ONLY = '#';
+
+/**
+ * "ticket 1234" in those systems. Not "a ticket 2 days ago", nor "ticket 14:00".
+ */
+const AFTER_THE_WORD = String.raw`\b(?:ticket|chamado)(?: (?:number|id|no\.?|n[ºo°]\.?))?:? (\d{1,10})\b(?![:/.,-]\d)(?! (?:min|minutes?|h|hours?|days?|weeks?|months?|years?|times?|of|am|pm|minutos?|horas?|dias?|semanas?|m[eê]s|meses|vezes|de)\b)`;
 
 export const NUMBER_PREFIX_PATTERN = /^(#|[A-Za-z][A-Za-z0-9_]*-?)$/;
 
@@ -24,6 +29,8 @@ export interface TicketNumbers {
   readonly example: string;
   /** First ticket number mentioned in the text, already normalized. */
   find(text: string): string | null;
+  /** Every ticket number mentioned in the text, already normalized. */
+  findAll(text: string): string[];
   /** "INC-20311: new information". Null if it only asks ("INC-20311: any news?"). */
   readComment(text: string): { readonly id: string; readonly body: string } | null;
   /** Choice made in the ticket list: "INC-20311 · Laptop slow…". */
@@ -48,10 +55,10 @@ export function createTicketNumbers(prefixes: readonly string[]): TicketNumbers 
   // A hyphen makes it clear that it is a ticket; without it, "INC 5" could be anything.
   if (words.length > 0) alternatives.push(`\\b(${[...canonical.keys()].join('|')})(?:-(\\d+)|\\s?(\\d{3,}))\\b`);
   const digitsOnly = prefixes.includes(DIGITS_ONLY);
-  if (digitsOnly) alternatives.push('(?<![\\w#])#(\\d+)\\b');
+  if (digitsOnly) alternatives.push('(?<![\\w#])#(\\d+)\\b', AFTER_THE_WORD);
   const number = alternatives.join('|');
 
-  const anywhere = new RegExp(number, 'i');
+  const anywhere = new RegExp(number, 'gi');
   const whole = new RegExp(`^(?:${number})$`, 'i');
   const comment = new RegExp(`^\\s*(${number})\\s*[:\\-–]\\s*(.{10,})$`, 'is');
   const selection = /^(\S+) · /;
@@ -59,10 +66,10 @@ export function createTicketNumbers(prefixes: readonly string[]): TicketNumbers 
   const toId = (written: string): string | null => {
     const digits = /\d+$/.exec(written)?.[0];
     if (!digits) return null;
-    if (written.startsWith(DIGITS_ONLY)) return digits;
     const word = written.slice(0, -digits.length).replace(/[-\s]/g, '').toLowerCase();
     const prefix = canonical.get(word);
-    return prefix ? prefix + digits : null;
+    if (prefix) return prefix + digits;
+    return digitsOnly ? digits : null;
   };
 
   const normalize = (id: string): string | null => {
@@ -70,14 +77,12 @@ export function createTicketNumbers(prefixes: readonly string[]): TicketNumbers 
     if (whole.test(text)) return toId(text);
     return SAFE_ID.test(text) ? text : null;
   };
-  const written = (id: string) => (digitsOnly && /^\d+$/.test(id) ? DIGITS_ONLY + id : id);
+  const findAll = (text: string) => [...text.matchAll(anywhere)].flatMap((m) => toId(m[0]) ?? []);
 
   return {
     example: `${first}20311`,
-    find(text) {
-      const match = anywhere.exec(text)?.[0];
-      return match ? toId(match) : null;
-    },
+    find: (text) => findAll(text)[0] ?? null,
+    findAll,
     readComment(text) {
       const match = comment.exec(text);
       const id = match?.[1] ? toId(match[1]) : null;
@@ -86,9 +91,9 @@ export function createTicketNumbers(prefixes: readonly string[]): TicketNumbers 
     },
     isSelection(text) {
       const id = selection.exec(text)?.[1];
-      return id !== undefined && whole.test(written(id));
+      return id !== undefined && whole.test(ticketNumber(id));
     },
     normalize,
-    written,
+    written: ticketNumber,
   };
 }

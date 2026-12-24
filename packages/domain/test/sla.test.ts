@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReopen, computeDueAt, computeSla } from '../src';
+import { canReopen, computeDueAt, computeSla, DEFAULT_CALENDAR, supportPolicy } from '../src';
 
 const sp = (isoLocal: string): Date => new Date(`${isoLocal}-03:00`);
 
@@ -37,6 +37,29 @@ describe('computeSla', () => {
       const sla = computeSla({ ...base, status }, sp('2026-10-27T10:00:00'));
       expect(sla).toMatchObject({ paused: true, overdue: false, dueAt: null });
     }
+  });
+});
+
+describe('a ticket across a holiday', () => {
+  // Monday 2 November is a holiday; the deadline of "high" is 4 business hours.
+  const policy = supportPolicy({ ...DEFAULT_CALENDAR, holidays: ['2026-11-02'] });
+  const friday = { priority: 'high' as const, slaReferenceAt: sp('2026-10-30T16:00:00').toISOString() };
+
+  it('nobody is late because of the weekend and the holiday', () => {
+    const sla = computeSla({ ...friday, status: 'awaiting_analyst' }, sp('2026-11-02T15:00:00'), policy);
+    expect(sla).toMatchObject({ overdue: false, dueAt: sp('2026-11-03T10:00:00').toISOString() });
+    expect(computeSla({ ...friday, status: 'awaiting_analyst' }, sp('2026-11-03T10:01:00'), policy).overdue).toBe(true);
+  });
+
+  it('an answer from the employee on the holiday starts the clock at the next opening', () => {
+    expect(computeSla({ ...friday, status: 'awaiting_user' }, sp('2026-11-02T15:00:00'), policy).paused).toBe(true);
+    const answered = { ...friday, slaReferenceAt: sp('2026-11-02T15:00:00').toISOString() };
+    const sla = computeSla({ ...answered, status: 'in_progress' }, sp('2026-11-02T15:00:00'), policy);
+    expect(sla.dueAt).toBe(sp('2026-11-03T12:00:00').toISOString());
+  });
+
+  it('critical does not stop for holidays', () => {
+    expect(computeDueAt('critical', sp('2026-11-02T15:00:00'), policy)).toEqual(sp('2026-11-02T16:00:00'));
   });
 });
 

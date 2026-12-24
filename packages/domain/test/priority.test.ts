@@ -27,6 +27,13 @@ describe('classifyPriority', () => {
     expect(d.reason).toMatch(/commitment today/);
   });
 
+  it('high: a possible security incident, even if the person can still work', () => {
+    const incident = { securityIncident: true, hasWorkaround: true };
+    expect(classifyPriority(facts(incident))).toMatchObject({ priority: 'high', rule: 'high_security_incident' });
+    const everybody = facts({ securityIncident: true, impact: 'company', blocksWork: true });
+    expect(classifyPriority(everybody).priority).toBe('critical');
+  });
+
   it('medium: gets in the way, but there is a workaround', () => {
     expect(classifyPriority(facts({ blocksWork: true, hasWorkaround: true })).priority).toBe('medium');
     expect(classifyPriority(facts({ impact: 'team', hasWorkaround: true })).priority).toBe('medium');

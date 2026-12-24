@@ -11,7 +11,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22.13"
   },
   "scripts": {
     "setup": "node scripts/setup.mjs",
@@ -24,6 +24,10 @@
     "build:web": "npm run build -w @sda/web",
     "start:web": "npm run start -w @sda/web",
     "start:service-desk": "npm run start -w @sda/service-desk",
+    "usage": "npm run usage -s -w @sda/web --",
+    "people-data": "npm run people-data -s -w @sda/web --",
+    "db:backup": "npm run db:backup -s -w @sda/web --",
+    "db:restore": "npm run db:restore -s -w @sda/web --",
     "db:seed": "npm run db:seed -w @sda/service-desk",
     "db:reset": "npm run db:reset:service-desk && npm run db:reset:app",
     "db:reset:service-desk": "npm run db:reset -w @sda/service-desk",
@@ -46,6 +50,6 @@
     "prettier": "^3.9.10",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   }
 }

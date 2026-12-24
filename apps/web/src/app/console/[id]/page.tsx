@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ConsoleView } from '@/components/console/console-view';
 import { requireUser } from '@/server/auth/session';
 import { container } from '@/server/container';
-import { ConversationError } from '@/server/conversations/service';
+import { ConversationError } from '@/server/conversations/errors';
 
 export const metadata: Metadata = { title: 'Analyst console' };
 

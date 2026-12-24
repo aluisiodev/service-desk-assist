@@ -4,10 +4,16 @@ import type { SupportPolicy } from './sla';
 import { toTicketView } from './ticket-view';
 import { isOpenStatus, type SimilarTicket, type Ticket } from './types';
 
-/** Above this, a new ticket is considered a duplicate of an open one. */
-export const DUPLICATE_BLOCK_THRESHOLD = 0.8;
-/** Above this, the ticket shows up as a candidate for duplicate/reopening. */
+/*
+ * How alike two problems are, from 0 to 1, and what happens from each point on. The assistant asks
+ * earlier than the ticket desk refuses, because asking costs one message and refusing blocks a ticket.
+ */
+/** The ticket shows up as a candidate for duplicate/reopening. */
 export const SIMILAR_SUGGEST_THRESHOLD = 0.4;
+/** The assistant shows the existing ticket and asks, instead of preparing a draft. */
+export const DUPLICATE_ASK_THRESHOLD = 0.6;
+/** The ticket desk refuses the new ticket, unless the employee said that it is a different problem. */
+export const DUPLICATE_BLOCK_THRESHOLD = 0.8;
 const CATEGORY_BONUS = 0.15;
 const MAX_MATCHES = 5;
 

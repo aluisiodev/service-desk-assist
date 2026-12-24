@@ -91,7 +91,7 @@ Use 400 or 422 for invalid data, 401 and 403 for access, 404 for "does not exist
 | --- | --- | --- |
 | `SD-42` | `SD-` | SD-42, sd-42 |
 | `INC0012345` | `INC` | INC0012345, inc 0012345 |
-| `1042` | `"#"` (default) | #1042 |
+| `1042` | `"#"` (default) | #1042, ticket 1042 |
 
 Keep the quotes around `"#"`: in a `.env` file, a bare `#` starts a comment.
 

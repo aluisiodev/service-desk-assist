@@ -1,6 +1,6 @@
 'use client';
 
-import { HANDOFF_REASON_LABELS } from '@sda/domain';
+import { HANDOFF_REASON_LABELS, ticketNumber } from '@sda/domain';
 import {
   ArrowLeft,
   Bot,
@@ -16,6 +16,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 import type { ChatMessage, TicketSummary } from '@/lib/chat';
 import {
   allowedActions,
+  leftNothingInTicket,
   queueBadge,
   replyTicket,
   replyTicketOptions,
@@ -26,12 +27,14 @@ import {
 import { formatTime, initials } from '@/lib/format';
 import { ChatActionsContext, type ChatActions } from '../chat/chat-actions';
 import { StatusBadge } from './badge';
-import { ConsoleMessage } from './console-message';
+import { ConsoleMessage, type OnSaveReply } from './console-message';
 import { HandoffDue } from './handoff-due';
 
 interface Props {
   readonly conversation: QueueItem;
   readonly messages: readonly ChatMessage[];
+  /** Analyst replies that are in a ticket: message → ticket. */
+  readonly savedReplies: Readonly<Record<string, string>>;
   /** Tickets of the employee; null while they are not loaded. */
   readonly tickets: readonly TicketSummary[] | null;
   readonly viewer: Viewer & { readonly name: string };
@@ -40,6 +43,7 @@ interface Props {
   readonly error: string | null;
   readonly onAction: (action: ConsoleAction) => void;
   readonly onReply: (text: string, ticketId: string | null) => Promise<boolean>;
+  readonly onSaveReply: OnSaveReply;
   readonly onBack: () => void;
   readonly onTogglePanel: () => void;
 }
@@ -57,6 +61,7 @@ const READ_ONLY_ACTIONS: ChatActions = {
 export function ConversationPane({
   conversation: c,
   messages,
+  savedReplies,
   tickets,
   viewer,
   now,
@@ -64,6 +69,7 @@ export function ConversationPane({
   error,
   onAction,
   onReply,
+  onSaveReply,
   onBack,
   onTogglePanel,
 }: Props) {
@@ -72,9 +78,13 @@ export function ConversationPane({
   const allowed = allowedActions(c, viewer);
   const pinnedSummary = c.handoff !== null && (c.status === 'waiting_analyst' || c.status === 'with_analyst');
 
+  const openTickets = replyTicketOptions(c, tickets, undefined);
+  const nothingSaved = leftNothingInTicket(messages, savedReplies, viewer.name, openTickets.length);
+
+  // The reply box takes some of the space when the analyst takes the conversation and when the tickets arrive.
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [c.id, messages.length]);
+  }, [c.id, messages.length, c.status, openTickets.length]);
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={`Conversation with ${c.employee.name}`}>
@@ -165,7 +175,16 @@ export function ConversationPane({
           {c.handoff && c.status === 'closed' && <HandoffSummary conversation={c} now={now} />}
           <ChatActionsContext.Provider value={READ_ONLY_ACTIONS}>
             {messages.map((m) => (
-              <ConsoleMessage key={m.id} message={m} viewerName={viewer.name} expandTraces={expandTraces} />
+              <ConsoleMessage
+                key={m.id}
+                message={m}
+                viewerName={viewer.name}
+                expandTraces={expandTraces}
+                savedTo={savedReplies[m.id]}
+                openTickets={openTickets}
+                suggestedTicket={replyTicket(c, openTickets, undefined)}
+                onSave={onSaveReply}
+              />
             ))}
           </ChatActionsContext.Provider>
           <div ref={endRef} />
@@ -179,6 +198,7 @@ export function ConversationPane({
         tickets={tickets}
         viewer={viewer}
         allowedReply={allowed.reply}
+        nothingSaved={nothingSaved}
         busy={busy}
         error={error}
         onReply={onReply}
@@ -264,7 +284,7 @@ function HandoffSummary({
         {h.ticketId && (
           <>
             <dt className="text-ink-3">Ticket</dt>
-            <dd className="font-data text-[12.5px] font-medium text-ink">{h.ticketId}</dd>
+            <dd className="font-data text-[12.5px] font-medium text-ink">{ticketNumber(h.ticketId)}</dd>
           </>
         )}
         <dt className="text-ink-3">Case</dt>
@@ -292,6 +312,7 @@ function Composer({
   tickets,
   viewer,
   allowedReply,
+  nothingSaved,
   busy,
   error,
   onReply,
@@ -300,6 +321,7 @@ function Composer({
   tickets: readonly TicketSummary[] | null;
   viewer: Viewer & { readonly name: string };
   allowedReply: boolean;
+  nothingSaved: boolean;
   busy: ConsoleAction | 'reply' | null;
   error: string | null;
   onReply: (text: string, ticketId: string | null) => Promise<boolean>;
@@ -411,7 +433,7 @@ function Composer({
                   {ticketId === null && <option value="">choose a ticket</option>}
                   {options.map((o) => (
                     <option key={o.id} value={o.id}>
-                      {o.title ? `${o.id} · ${o.title}` : o.id}
+                      {o.title ? `${ticketNumber(o.id)} · ${o.title}` : ticketNumber(o.id)}
                     </option>
                   ))}
                 </select>
@@ -423,7 +445,15 @@ function Composer({
       ) : (
         notice && (
           <div className="flex min-h-12 flex-wrap items-center gap-3 rounded-xl border border-dashed border-ink/15 bg-paper px-4 py-2 text-[13px] text-ink-3">
-            <span className="flex-1">{notice}</span>
+            <span className="flex-1">
+              {notice}
+              {nothingSaved && (
+                <span className="font-medium text-warning-text">
+                  {' '}
+                  None of your replies is in a ticket. You can still save one above.
+                </span>
+              )}
+            </span>
           </div>
         )
       )}

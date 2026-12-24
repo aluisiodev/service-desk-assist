@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORY_LABELS, IMPACT_LABELS, PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
+import { CATEGORY_LABELS, IMPACT_LABELS, PRIORITY_LABELS, TICKET_STATUS_LABELS, ticketNumber } from '@sda/domain';
 import { BookOpen, LoaderCircle } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { DraftView, MessageBlock, QuickReply, TicketSummary } from '@/lib/chat';
@@ -93,11 +93,11 @@ function TicketSelector({
           <button
             type="button"
             disabled={!interactive}
-            onClick={() => onSend(`${t.id} · ${t.title}`)}
+            onClick={() => onSend(`${ticketNumber(t.id)} · ${t.title}`)}
             className="flex min-h-[46px] w-full items-center gap-3.5 px-4 py-2 text-left transition-colors enabled:hover:bg-cta/[0.04] disabled:cursor-default"
           >
             <span className="size-4 shrink-0 rounded-full border-[1.5px] border-ink/20 bg-paper" aria-hidden="true" />
-            <span className="w-[74px] shrink-0 text-[12.5px] font-medium text-ink-3">{t.id}</span>
+            <span className="w-[74px] shrink-0 text-[12.5px] font-medium text-ink-3">{ticketNumber(t.id)}</span>
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-ink">{t.title}</span>
             <span className="hidden items-center gap-1.5 text-[12.5px] text-ink-3 sm:flex">
               <span className={`size-1.5 rounded-full ${t.overdue ? 'bg-danger' : TICKET_STATUS_DOT[t.status]}`} />
@@ -113,12 +113,12 @@ function TicketSelector({
 
 export function TicketCard({ ticket: t }: { ticket: TicketSummary }) {
   return (
-    <article className={cardClass} aria-label={`Ticket ${t.id}`}>
+    <article className={cardClass} aria-label={`Ticket ${ticketNumber(t.id)}`}>
       <div className="flex flex-col gap-1.5 px-[18px] pb-3.5 pt-4">
         <div className="flex items-center gap-2 pb-0.5 text-[12.5px] text-ink-3">
           <span className="font-medium">Ticket</span>
           <span className="size-[3px] rounded-full bg-rule" />
-          <span>{t.id}</span>
+          <span>{ticketNumber(t.id)}</span>
           <span className="flex-1" />
           <span className={`flex items-center gap-1.5 font-medium ${TICKET_STATUS_TEXT[t.status]}`}>
             <span className={`size-1.5 rounded-full ${TICKET_STATUS_DOT[t.status]}`} />
@@ -198,7 +198,7 @@ function DraftCard({ draft }: { draft: DraftView }) {
           <span className={`flex items-center gap-1.5 font-medium ${state.text}`}>
             <span className={`size-1.5 rounded-full ${state.dot}`} />
             {state.label}
-            {draft.status === 'confirmed' && draft.ticketId ? ` · ${draft.ticketId}` : ''}
+            {draft.status === 'confirmed' && draft.ticketId ? ` · ${ticketNumber(draft.ticketId)}` : ''}
           </span>
         </div>
         {draft.kind === 'create' ? (
@@ -209,7 +209,7 @@ function DraftCard({ draft }: { draft: DraftView }) {
         ) : (
           <>
             <h3 className="text-lg font-semibold leading-tight tracking-[-0.2px] text-ink">
-              {draft.data.ticketId} · {draft.data.ticketTitle}
+              {ticketNumber(draft.data.ticketId)} · {draft.data.ticketTitle}
             </h3>
             <p className="border-l-2 border-rule pl-3 text-[13.5px] leading-normal text-ink-2">{draft.data.text}</p>
           </>

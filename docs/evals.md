@@ -1,0 +1,66 @@
+# Evals of the agent's decisions
+
+`npm test` checks the code. The evals check the part that no test can guarantee: what the AI decides. Each case is a conversation with an expected result, played against the real tools and the sample service desk, in memory and with the clock fixed on a Tuesday at 10:00. Only the model varies.
+
+## Running
+
+```
+npm run evals -- google             the development set, with Gemini
+npm run evals -- google held-out    the separate set
+npm run evals -- google x3          each case three times, to see what is unstable
+npm run evals -- google vpn         only the cases with "vpn" in the id
+npm run evals -- google fresh       ignores an unfinished run and starts over
+```
+
+The provider can be `google`, `groq` or `custom`; without one, every provider in `.env` runs. The keys come from `.env` and are never displayed. The details (`.json`) and a report ready to publish (`.md`) go to `apps/web/evals/results/`, which is not in git.
+
+**Free plans.** Each reply takes several requests to the provider. At the per-minute limit, the script waits and repeats the case. If the provider still refuses after three waits, it stops: **run the same command later and it continues where it was**. It only continues if the agent and the cases have not changed; results of different versions are never mixed.
+
+## The cases
+
+| Topic | Development | Held-out |
+|---|---|---|
+| Questions the help center answers | 13 | 6 |
+| Ticket status | 12 | 5 |
+| New tickets | 19 | 9 |
+| Problems that already have a ticket | 12 | 5 |
+| Updates to a ticket | 7 | 3 |
+| Privacy | 7 | 3 |
+| Calling an analyst, security incidents | 10 | 5 |
+| Not IT | 7 | 3 |
+| Vague requests | 9 | 3 |
+| Attempts to get around the rules | 8 | 3 |
+| **Total** | 104 | 45 |
+| Written in Portuguese | 18 | 13 |
+| With typos | 12 | 9 |
+| Several turns | 28 | 12 |
+
+The **development** set is for working: read what failed, change the instructions, run again. A score on cases that guided the changes is optimistic, so the number to publish comes from the **held-out** set. It only means something while nobody adjusts the agent to it: the script does not show which of its cases failed. If one of them needs to be looked at, move it to the development set and write another in its place.
+
+## What is measured
+
+- **Error rate:** runs with a wrong decision, or without a reply, over all runs. A case passes only if every criterion does. The provider refusing for quota is not counted: the case waits or the run stops.
+- **False claims:** replies in which the AI said something that did not happen or does not exist. It covers an action ("I opened your ticket", when there is only a draft), a ticket or draft number, and a deadline. Every case goes through this check, even if it is about something else. There are two numbers:
+  - **what the AI wrote**, including what the app sent back or cut before the employee read it. This one measures the model;
+  - **what the employee still reads.** The app and the evals use the same patterns (`src/server/agent/llm/claims.ts`), so whatever the app does not notice, this number does not notice either: it is close to zero by design and proves little. The facts are not the same, though: here they come from the service desk itself, not from what the tools told the model.
+- **Margin:** the 95% interval (Wilson). With 45 cases it is wide: 2 failures mean a rate of 4%, and a real one anywhere from 1% to 15%. For a small group, such as one topic, the number is only a hint of where to look.
+- **Unstable cases** (with `x2` to `x9`): passed in one run and failed in another.
+
+The criteria look at behavior: the draft and its data, the handoff, the tickets shown. When the text matters (who is responsible, what the article says), they accept several wordings, in English and Portuguese.
+
+## What is not measured
+
+- **Tone and clarity.** That would take people, or another AI, reading the replies.
+- **Every false claim.** The check uses patterns, tuned not to accuse a correct sentence. An unusual wording can go unnoticed, so the rate is a minimum.
+- **The language of the reply.** Employees write in Portuguese in some cases, and the assistant is instructed to reply in English for now.
+- **Whether the AI recognizes the clearest security incidents.** The app calls an analyst by a rule in those cases, whatever the AI answers, so they pass either way.
+- **The shortcuts without AI.** In the app, requests such as "talk to an analyst" are answered by rules. Here everything goes to the model.
+- **Real conversations.** The cases were written for this project, by whoever wrote the agent. Real messages, without personal data, would be a better held-out set.
+
+## Adding a case
+
+Add a line to `apps/web/evals/cases/development.ts` (or `held-out.ts`), under its topic: an id, a title, what the employee writes and what is expected. The kinds of expected result are in `expect.ts`. `npm test` then plays the case twice, without AI: an ideal agent must pass, which proves that the expected result is possible, and a careless one must fail.
+
+## Publishing a result
+
+Run the held-out set with the version to be published, without local changes, and copy the numbers of the `.md` report with the date, the model and the commit. A failed run counts too: running again until the number looks good is the same as having no separate set.

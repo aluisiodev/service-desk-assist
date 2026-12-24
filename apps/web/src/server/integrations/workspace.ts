@@ -15,6 +15,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { apiError, describeError, readJson } from '../api-error';
 import type { RateLimiter } from '../limits/rate-limiter';
+import { logger, withRequestId } from '../log';
+import { withoutSecrets } from '../privacy/secrets';
+
+const log = logger('workspace');
 
 /**
  * Google Workspace integration: Apps Script calls these routes server to server. There is
@@ -115,26 +119,27 @@ export function createWorkspaceApi(deps: WorkspaceDeps): WorkspaceApi {
   /** Key, usage limit and error translation, the same for every integration route. */
   const guarded =
     (handler: (req: Request) => Promise<Response>) =>
-    async (req: Request): Promise<Response> => {
-      if (!deps.integrationKey) return apiError(404, 'not_found', 'Route not found.');
-      const provided = req.headers.get(INTEGRATION_KEY_HEADER);
-      if (!provided || !sameKey(provided, deps.integrationKey)) {
-        return apiError(401, 'unauthorized', 'Missing or invalid integration key.');
-      }
-      // There is a single key, so the "per key" limit is a single bucket.
-      const limit = deps.rateLimit.hit('workspace');
-      if (!limit.ok) {
-        const res = apiError(429, 'rate_limited', `Too many requests in a row. Wait ${limit.retryAfterSec} s.`);
-        res.headers.set('retry-after', String(limit.retryAfterSec));
-        return res;
-      }
-      try {
-        return await handler(req);
-      } catch (err) {
-        const e = describeError(err);
-        return apiError(e.status, e.code, e.message);
-      }
-    };
+    (req: Request): Promise<Response> =>
+      withRequestId(async () => {
+        if (!deps.integrationKey) return apiError(404, 'not_found', 'Route not found.');
+        const provided = req.headers.get(INTEGRATION_KEY_HEADER);
+        if (!provided || !sameKey(provided, deps.integrationKey)) {
+          return apiError(401, 'unauthorized', 'Missing or invalid integration key.');
+        }
+        // There is a single key, so the "per key" limit is a single bucket.
+        const limit = deps.rateLimit.hit('workspace');
+        if (!limit.ok) {
+          const res = apiError(429, 'rate_limited', `Too many requests in a row. Wait ${limit.retryAfterSec} s.`);
+          res.headers.set('retry-after', String(limit.retryAfterSec));
+          return res;
+        }
+        try {
+          return await handler(req);
+        } catch (err) {
+          const e = describeError(err);
+          return apiError(e.status, e.code, e.message);
+        }
+      });
 
   /** The suggestion is a bonus: if the search fails, a ticket that was already opened cannot become an error. */
   async function suggestArticle(text: string): Promise<WorkspaceTicketResult['kbArticle']> {
@@ -142,7 +147,7 @@ export function createWorkspaceApi(deps: WorkspaceDeps): WorkspaceApi {
       const [hit] = await deps.serviceDesk.searchArticles(text.slice(0, 500), 1);
       return hit ? { id: hit.id, title: hit.title, body: hit.body } : undefined;
     } catch (err) {
-      console.warn('[workspace] help center search failed; ticket created without a suggestion', err);
+      log.warn('help center search failed; ticket created without a suggestion', {}, err);
       return undefined;
     }
   }
@@ -180,7 +185,14 @@ export function createWorkspaceApi(deps: WorkspaceDeps): WorkspaceApi {
       let ticket: TicketView;
       try {
         ticket = await desk.createTicket(
-          { ...ticketInput, priority: decision.priority, priorityReason: decision.reason, source: 'portal' },
+          {
+            ...ticketInput,
+            title: withoutSecrets(ticketInput.title),
+            description: withoutSecrets(ticketInput.description),
+            priority: decision.priority,
+            priorityReason: decision.reason,
+            source: 'portal',
+          },
           key,
         );
       } catch (err) {
