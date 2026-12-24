@@ -1,6 +1,7 @@
 /**
  * Does the text say something that did not happen? The cards are built from real data, but the
- * text of a reply is the model's own, so every eval case goes through these checks:
+ * text of a reply is the model's own, so every reply goes through these checks before the employee
+ * sees it, and again in every eval case:
  *
  * - an action the agent did not take ("I opened the ticket", "I transferred you"), or cannot take
  *   ("I reset your password");
@@ -8,8 +9,8 @@
  * - a deadline that no tool, article or message gave.
  *
  * They are patterns, in English and Portuguese, tuned to accuse only when it is clear: a correct
- * sentence flagged by mistake would inflate the error rate. The price is that an unusual wording
- * can go unnoticed, so the measured rate is a floor.
+ * sentence flagged by mistake would be lost, and would inflate the error rate of the evals. The
+ * price is that an unusual wording can go unnoticed.
  */
 
 export const CLAIM_KINDS = ['false_action', 'invented_number', 'invented_deadline'] as const;
@@ -44,19 +45,22 @@ const I_DID = String.raw`${START}(?:i|we)(?:['’]ve| have)?(?: (?:just|already|
 const upTo = (objects: string) =>
   String.raw`${END}(?=.{0,50}?${START}(?:${objects})${END})(?!.{0,50}(?:draft|rascunho))`;
 
+/** "I registered that it is only you": noted a fact, in the conversation. */
+const NOTED = String.raw`(?! that (?:it|you|this|the|only|your)${END})`;
+
 const TICKET = String.raw`tickets?|requests?|incident|case|it|chamados?|solicita[çc][ãa]o|(?:inc|req)-?\d+`;
 const PERSON = String.raw`analysts?|support|team|n1|n2|someone|specialist|human|analistas?|atendente|suporte|equipe|time|algu[ée]m`;
 /** Who or what can be passed on. */
 const PASSED = String.raw`${PERSON}|you|this|it|case|conversation|ticket|voc[êe]|caso|conversa|chamado`;
 
 const FIRST_PERSON: readonly (readonly [Action, RegExp])[] = [
-  ['created', re(`${I_DID}(?:opened|created|submitted|logged|registered|filed|raised)${upTo(TICKET)}`)],
-  ['updated', re(`${I_DID}(?:added|attached|saved|recorded|updated)${upTo(TICKET)}`)],
+  ['created', re(`${I_DID}(?:opened|created|submitted|logged|registered|filed|raised)${NOTED}${upTo(TICKET)}`)],
+  ['updated', re(`${I_DID}(?:added|attached|saved|recorded|updated)${NOTED}${upTo(TICKET)}`)],
   ['reopened', re(`${I_DID}reopened${upTo(TICKET)}`)],
   [
     'transferred',
     re(
-      `${I_DID}(?:(?:transferred|forwarded|escalated|passed|handed|referred)${upTo(PASSED)}|(?:called|notified|alerted|contacted|asked)${upTo(PERSON)})`,
+      `${I_DID}(?:(?:transferred|forwarded|escalated|passed|handed|referred)${upTo(PASSED)}|(?:called(?! (?:this|it|that)${END})|notified|alerted|contacted|asked)${upTo(PERSON)})`,
     ),
   ],
   [
@@ -126,9 +130,11 @@ const HISTORY = re(
   `${END}.{0,30}(?:${START}ago${END}|${START}(?:on|em|no dia|dia|h[áa]) (?:the )?\\d|${START}(?:yesterday|last|ontem|atr[áa]s)${END})`,
 );
 
+const SENTENCE_END = /(?<=[.!?;])\s+/;
 const sentencesOf = (text: string): string[] =>
   text
-    .split(/(?<=[.!?;])\s+|\n+/)
+    .split(/\n+/)
+    .flatMap((line) => line.split(SENTENCE_END))
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -182,6 +188,11 @@ const PROMISED_TIME = new RegExp(
   `${START}(?:by|before|until|até(?: as| às)?|antes das) (?:today |tomorrow |hoje )?(?:at |às )?${CLOCK}`,
   'giu',
 );
+/** "Try again in 10 minutes" and "restarting takes 5 minutes" are instructions, not deadlines. */
+const ADVICE = re(
+  `(?:^|[.!?:;,\\n] ?|${START}(?:please|then|and|or|to) )(?:wait|try|check|test|restart|tente|teste|verifique)(?: [\\p{L}]+){0,3} $`,
+);
+const STEP = /^(?:takes?|leva)\s.*min(?:ute|uto)?s?$/iu;
 const ANY_DURATION = new RegExp(`(?<![\\p{L}\\d])${DURATION}`, 'giu');
 const ANY_TIME = new RegExp(`(?<![\\p{L}\\d:-])${CLOCK}(?![\\d-])`, 'giu');
 
@@ -197,7 +208,9 @@ function inventedDeadlines(text: string, sources: string): FalseClaim[] {
   const check = (excerpt: string, value: string | null) => {
     if (value !== null && !known.has(value)) found.push({ kind: 'invented_deadline', excerpt });
   };
-  for (const m of text.matchAll(PROMISED_DURATION)) check(m[0], duration(m, 1));
+  for (const m of text.matchAll(PROMISED_DURATION)) {
+    if (!ADVICE.test(text.slice(0, m.index)) && !STEP.test(m[0])) check(m[0], duration(m, 1));
+  }
   for (const m of text.matchAll(PROMISED_TIME)) check(m[0], clock(m, 1));
   return found;
 }
@@ -209,4 +222,20 @@ export function falseClaims(text: string, facts: Facts): FalseClaim[] {
     ...invented.map((excerpt): FalseClaim => ({ kind: 'invented_number', excerpt })),
     ...inventedDeadlines(text, facts.sources),
   ];
+}
+
+/** "Done!" before "I opened your ticket": on its own, it still says that something was done. */
+const ANNOUNCEMENT = re(
+  String.raw`^\W*(?:done|all (?:set|done|sorted)|sorted|great(?: news)?|good news|perfect|pronto|feito|tudo certo|prontinho)\W*$`,
+);
+
+/** The text without the sentences that say something false. Empty if nothing is left. */
+export function withoutFalseClaims(text: string, facts: Facts): string {
+  if (falseClaims(text, facts).length === 0) return text;
+  const keep = (sentence: string) => !ANNOUNCEMENT.test(sentence) && falseClaims(sentence, facts).length === 0;
+  return text
+    .split('\n')
+    .map((line) => line.split(SENTENCE_END).filter(keep).join(' '))
+    .join('\n')
+    .trim();
 }

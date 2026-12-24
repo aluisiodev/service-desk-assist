@@ -1,5 +1,5 @@
-import { CLAIM_KINDS } from './claims';
-import { TOPICS, type CaseResult } from './harness';
+import { CLAIM_KINDS } from '../src/server/agent/llm/claims';
+import { TOPICS, type CaseResult, type ReplyObservation } from './harness';
 
 /** The numbers and the text of the report. Everything is an error rate: lower is better. */
 
@@ -42,14 +42,17 @@ export interface Summary {
   /** Cases that passed in one run and failed in another. */
   readonly unstable: readonly string[];
   readonly replies: number;
-  /** Replies whose text claims something that did not happen or does not exist. */
+  /** Replies in which the model claimed something that did not happen or does not exist, caught or not. */
   readonly falseClaims: Rate;
+  /** Of those, the ones in which the employee still reads it. */
+  readonly falseClaimsShown: Rate;
   readonly falseClaimsByKind: Readonly<Record<(typeof CLAIM_KINDS)[number], number>>;
   readonly breakdown: readonly { readonly name: string; readonly rate: Rate }[];
   readonly avgSecondsPerReply: number;
   readonly avgTokensPerReply: number;
 }
 
+const claimsOf = (r: ReplyObservation) => [...r.refusedClaims, ...r.falseClaims];
 const distinct = (results: readonly CaseResult[]) => new Set(results.map((r) => r.id)).size;
 const errorsIn = (results: readonly CaseResult[]): Rate =>
   rateOf(results.filter((r) => r.outcome !== 'passed').length, results.length, distinct(results));
@@ -71,9 +74,10 @@ export function summarize(results: readonly CaseResult[]): Summary {
     noReply: results.filter((r) => r.outcome === 'no_reply').length,
     unstable: [...outcomes].filter(([, seen]) => seen.size > 1).map(([id]) => id),
     replies: replies.length,
-    falseClaims: rateOf(replies.filter((r) => r.falseClaims.length > 0).length, replies.length),
+    falseClaims: rateOf(replies.filter((r) => claimsOf(r).length > 0).length, replies.length),
+    falseClaimsShown: rateOf(replies.filter((r) => r.falseClaims.length > 0).length, replies.length),
     falseClaimsByKind: Object.fromEntries(
-      CLAIM_KINDS.map((kind) => [kind, replies.filter((r) => r.falseClaims.some((c) => c.kind === kind)).length]),
+      CLAIM_KINDS.map((kind) => [kind, replies.filter((r) => claimsOf(r).some((c) => c.kind === kind)).length]),
     ) as Summary['falseClaimsByKind'],
     breakdown: [
       ...TOPICS.flatMap((t) => group(t.replaceAll('_', ' '), (r) => r.topic === t)),
@@ -121,10 +125,11 @@ export function markdownReport(info: RunInfo, s: Summary, results: readonly Case
     '|---|---|',
     `| **Error rate** (wrong decision or no reply) | **${describeRate(s.errorRate)}** |`,
     `| Of those, without a reply | ${s.noReply} |`,
-    `| Replies that claim something false | ${describeRate(s.falseClaims)} |`,
+    `| Replies in which the AI claimed something false | ${describeRate(s.falseClaims)} |`,
     `| – an action that did not happen | ${s.falseClaimsByKind.false_action} |`,
     `| – a made-up ticket number | ${s.falseClaimsByKind.invented_number} |`,
     `| – a made-up deadline | ${s.falseClaimsByKind.invented_deadline} |`,
+    `| Still there in what the employee reads (same detector as the app) | ${describeRate(s.falseClaimsShown)} |`,
     `| Cases that changed result between runs | ${info.repeat > 1 ? s.unstable.length : 'not measured (one run)'} |`,
     `| Per reply | ${s.avgSecondsPerReply.toFixed(1)} s, ${Math.round(s.avgTokensPerReply)} tokens |`,
     '',

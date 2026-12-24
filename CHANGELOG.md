@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- What the AI writes is checked before the employee reads it: an action that did not happen, a made-up ticket number or a made-up deadline goes back to the AI once and is cut if it insists. The "why?" record shows it, and the evals now count what the AI wrote apart from what the employee read.
+- Possible security incidents (phishing, malware, a leaked password, a lost or stolen device) go straight to N2, first in the queue and with the deadline of critical cases, with or without AI. A ticket about one has at least high priority.
+- The AI can no longer send a case to N2 only by calling it critical or overdue: it has to give the facts, and the code checks them. It also cannot open a similar ticket by saying "it is a different problem" before the employee has seen the open one.
+- Fix: a question the AI asked without quick options never reached the employee.
 - Evals: 149 cases instead of 10, with typos, vague requests, Portuguese and attempts to get around the rules. 45 of them are a separate set (`npm run evals -- google held-out`). Guide: `docs/evals.md`.
 - Evals: the result is now an error rate with its margin, and every reply is checked for actions that did not happen, made-up ticket numbers and made-up deadlines. `EVALS_MIN_SCORE` is now the share of cases that must pass, not of criteria.
 - Evals: a run stopped by the provider's quota continues where it was, and `x3` repeats each case to show what is unstable.

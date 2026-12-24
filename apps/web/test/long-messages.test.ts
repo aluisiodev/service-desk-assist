@@ -4,7 +4,9 @@ import { runInNewContext } from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { wantsAnalyst } from '@/server/agent/analyst-request';
 import { BasicResponder } from '@/server/agent/basic-responder';
+import { withoutFalseClaims } from '@/server/agent/llm/claims';
 import { salvageFinalAnswer } from '@/server/agent/llm/llm-responder';
+import { isSecurityIncident } from '@/server/agent/security-incident';
 import type { AgentContext } from '@/server/agent/types';
 import { isApproval, isCancellation } from '@/server/drafts/text-replies';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
@@ -57,6 +59,14 @@ const TEXTS = [
     'any news ',
     'hi hello ',
     'is it ',
+    'clicked on the link in ',
+    'typed my password a ',
+    'lost my work company laptop ',
+    'computer has been ',
+    'i checked and ',
+    'I have opened the ',
+    'within 1 ',
+    'by 10:00 ',
     'message: "a", confidence: ',
     'confidence: 0.9 reason: ',
   ].flatMap((piece) => [fill(piece), fill(piece, ' xyz')]),
@@ -73,10 +83,20 @@ beforeAll(async () => {
 });
 
 const numbers = createTicketNumbers(['INC-', 'REQ-', '#']);
+const NOTHING_DONE = {
+  created: false,
+  updated: false,
+  reopened: false,
+  transferred: false,
+  numbers: new Set<string>(),
+  sources: '',
+};
 const RULES: Record<string, (text: string) => unknown> = {
   'approving a draft': isApproval,
   'canceling a draft': isCancellation,
   'asking for an analyst': wantsAnalyst,
+  'reporting a security incident': isSecurityIncident,
+  'false claims of the model': (t) => withoutFalseClaims(t, NOTHING_DONE),
   'ticket numbers': (t) => [numbers.find(t), numbers.readComment(t), numbers.isSelection(t), numbers.normalize(t)],
   'similar problems': (t) => [normalizeText(t), textSimilarity(t, `${t} other words`)],
   'the decision written as text by the model': salvageFinalAnswer,

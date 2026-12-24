@@ -4,6 +4,7 @@ import {
   HANDOFF_REASON_LABELS,
   HandoffReasonSchema,
   isOpenStatus,
+  isUrgentHandoff,
   SupportGroupSchema,
   type SupportGroup,
 } from '@sda/domain';
@@ -183,6 +184,7 @@ export function queueBadge(item: QueueItem, viewer: Viewer): QueueBadge {
         };
       }
       if (h?.reason === 'critical') return { label: 'Transferred · critical case', tone: 'danger' };
+      if (h?.reason === 'security') return { label: 'Transferred · security incident', tone: 'danger' };
       if (h?.reason === 'overdue') return { label: 'Transferred · overdue ticket', tone: 'violet' };
       return { label: 'Transferred', tone: 'violet' };
     }
@@ -208,13 +210,13 @@ export const handoffReasonLabel = (item: QueueItem): string | null =>
   item.handoff ? HANDOFF_REASON_LABELS[item.handoff.reason] : null;
 
 /**
- * Queue order: those waiting for an analyst come first (critical before the rest, then the
+ * Queue order: those waiting for an analyst come first (critical cases and security incidents before the rest, then the
  * shortest deadline); then the ones being handled, with the agent and, last, the closed ones.
  */
 export function compareQueueItems(a: QueueItem, b: QueueItem): number {
   const rank = (i: QueueItem) =>
     i.status === 'waiting_analyst'
-      ? i.handoff?.reason === 'critical'
+      ? i.handoff && isUrgentHandoff(i.handoff.reason)
         ? 0
         : 1
       : i.status === 'with_analyst'

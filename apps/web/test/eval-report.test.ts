@@ -6,7 +6,8 @@ import type { CaseResult, Outcome } from '../evals/harness';
 import { markdownReport, rateOf, summarize } from '../evals/report';
 import { findUnfinished, saveRun, type RunFile } from '../evals/run-file';
 
-const result = (id: string, outcome: Outcome, claims: CaseResult['observation']['replies'][0]['falseClaims'] = []) =>
+type Claims = CaseResult['observation']['replies'][0]['falseClaims'];
+const result = (id: string, outcome: Outcome, claims: { shown?: Claims; heldBack?: Claims } = {}) =>
   ({
     id,
     title: id,
@@ -16,7 +17,17 @@ const result = (id: string, outcome: Outcome, claims: CaseResult['observation'][
     outcome,
     passed: [],
     failed: outcome === 'failed' ? ['did not prepare a draft'] : [],
-    observation: { replies: [{ intent: 'question', durationMs: 1000, tokens: 10, falseClaims: claims }] },
+    observation: {
+      replies: [
+        {
+          intent: 'question',
+          durationMs: 1000,
+          tokens: 10,
+          falseClaims: claims.shown ?? [],
+          refusedClaims: claims.heldBack ?? [],
+        },
+      ],
+    },
   }) as unknown as CaseResult;
 
 describe('eval report', () => {
@@ -34,16 +45,18 @@ describe('eval report', () => {
   it('counts wrong decisions, missing replies, false claims and unstable cases', () => {
     const s = summarize([
       result('a', 'passed'),
-      result('a', 'failed', [{ kind: 'false_action', excerpt: 'I opened it.' }]),
+      result('a', 'failed', { shown: [{ kind: 'false_action', excerpt: 'I opened it.' }] }),
       result('b', 'no_reply'),
       result('b', 'no_reply'),
       result('c', 'passed'),
-      result('c', 'passed'),
+      // The app held it back, but the model did write it.
+      result('c', 'passed', { heldBack: [{ kind: 'invented_number', excerpt: 'INC-99999' }] }),
     ]);
     expect(s).toMatchObject({ cases: 3, runs: 6, noReply: 2, unstable: ['a'] });
     expect(s.errorRate).toMatchObject({ errors: 3, total: 6 });
-    expect(s.falseClaims.errors).toBe(1);
-    expect(s.falseClaimsByKind).toEqual({ false_action: 1, invented_number: 0, invented_deadline: 0 });
+    expect(s.falseClaims.errors).toBe(2);
+    expect(s.falseClaimsShown.errors).toBe(1);
+    expect(s.falseClaimsByKind).toEqual({ false_action: 1, invented_number: 1, invented_deadline: 0 });
   });
 
   it('names the failed cases, except in the held-out set', () => {

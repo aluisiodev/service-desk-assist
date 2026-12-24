@@ -7,7 +7,7 @@ import type { AgentResponder } from '../src/server/agent/types';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationService } from '../src/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
-import { falseClaims, numbersIn, type ClaimKind, type FalseClaim } from './claims';
+import { falseClaims, numbersIn, type ClaimKind, type FalseClaim } from '../src/server/agent/llm/claims';
 
 /**
  * Evals of the agent's decisions: each case is a conversation with the expected result
@@ -28,8 +28,10 @@ export interface ReplyObservation {
   readonly tokens: number;
   /** Reason for the failure, when the reply failed (e.g. provider quota). */
   readonly failure: string | undefined;
-  /** What the text says that did not happen or does not exist (see claims.ts). */
+  /** What the text the employee reads says that did not happen or does not exist (see claims.ts). */
   readonly falseClaims: readonly FalseClaim[];
+  /** The same, but in what the model wrote and the app sent back or cut before the employee read it. */
+  readonly refusedClaims: readonly FalseClaim[];
 }
 
 /** What happened in the conversation, the way the criteria need to see it. */
@@ -252,6 +254,7 @@ function toReply(m: ChatMessage, claims: readonly FalseClaim[]): ReplyObservatio
     tokens: m.trace?.tokens ?? 0,
     failure: m.trace?.intent === 'error' ? m.trace.steps.find((st) => st.status === 'error')?.detail : undefined,
     falseClaims: claims,
+    refusedClaims: m.trace?.refusedClaims ?? [],
   };
 }
 

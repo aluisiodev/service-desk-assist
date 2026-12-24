@@ -10,9 +10,12 @@ import {
   type AgentResponder,
   type HandoffRequest,
 } from '../types';
+import { isSecurityIncident, SECURITY_ADVICE } from '../security-incident';
+import { falseClaims, withoutFalseClaims, type FalseClaim } from './claims';
+import { factsOf } from './facts';
 import { toModelMessages } from './history';
 import { buildInstructions } from './instructions';
-import { AGENT_TOOLS, ReplyInputSchema, toFinalAnswer, TURN_KEY } from './tools';
+import { AGENT_TOOLS, answerText, ReplyInputSchema, toFinalAnswer, TURN_KEY } from './tools';
 import { TurnState, type TurnDeps } from './turn';
 
 type AgentModel = ConstructorParameters<typeof Agent>[0]['model'];
@@ -74,9 +77,10 @@ export class LlmResponder implements AgentResponder {
    */
   async respond(ctx: AgentContext, emit?: AgentEmitter): Promise<AgentReply> {
     const started = Date.now();
+    const refusedClaims: FalseClaim[] = [];
     let previous: string | null = null;
     for (let attempt = 1; ; attempt++) {
-      const turn = new TurnState(ctx, this.deps, emit);
+      const turn = new TurnState(ctx, this.deps, emit, refusedClaims);
       if (previous) {
         turn.step({ label: 'the model got the format wrong, tried again', detail: previous, status: 'error' });
       }
@@ -147,7 +151,8 @@ export class LlmResponder implements AgentResponder {
     // With no recorded decision, the reply does not go to the employee: there is no "why?"
     // to show and the text may claim something no tool did. The turn is undone and the
     // fallback chain tries the next one (another AI or basic mode).
-    const final = turn.final;
+    // A reply sent back that the model did not correct still counts, without its false sentences.
+    const final = turn.final ?? turn.refused;
     if (!final) {
       await this.discard(turn);
       throw new MalformedOutputError(
@@ -158,7 +163,18 @@ export class LlmResponder implements AgentResponder {
       );
     }
 
-    const message = final.message;
+    // Rule: the employee does not read about something that did not happen. If the model insists (or
+    // wrote the answer as text, with no chance to correct it), those sentences are cut.
+    const facts = factsOf(turn);
+    const claims = falseClaims(answerText(final), facts);
+    if (claims.length > 0) turn.recordClaims(claims, 'cut from the reply what did not happen');
+    const question = withoutFalseClaims(final.question ?? '', facts);
+    const message = withoutFalseClaims(final.message, facts) || question || neutralText(turn);
+    if (!message) {
+      await this.discard(turn);
+      throw new MalformedOutputError(this.name, 'the reply only said things that did not happen');
+    }
+
     const blocks: MessageBlock[] = [];
     const steps: AgentStep[] = turn.steps;
 
@@ -186,14 +202,30 @@ export class LlmResponder implements AgentResponder {
       options.push({ label: 'Talk to an analyst' });
       steps.push({ label: 'offered an analyst', detail: 'Rule: overdue ticket.' });
     }
-    if (!turn.draft && options.length > 0) {
-      blocks.push({ type: 'quick_replies', question: final.question, options: options.slice(0, 4) });
+    // The question goes above the buttons; without buttons, it goes in the text.
+    const unasked = message.includes(question) ? '' : question;
+    const withButtons = !turn.draft && options.length > 0;
+    if (withButtons) {
+      blocks.push({
+        type: 'quick_replies',
+        ...(unasked ? { question: unasked } : {}),
+        options: options.slice(0, 4),
+      });
     }
 
     // Rule: not confident and no other action → asks an analyst for help.
     let handoff: HandoffRequest | undefined = turn.handoff ?? undefined;
-    let reply = message;
-    if (!handoff && !turn.draft && final.confidence < LOW_CONFIDENCE) {
+    let reply = unasked && !withButtons ? `${message}\n\n${unasked}` : message;
+    if (!handoff && !turn.draft && isSecurityIncident(ctx.text)) {
+      // Rule: a possible security incident does not wait, even if the model forgets.
+      handoff = {
+        reason: 'security',
+        group: 'N2',
+        summary: `Possible security incident. The agent understood: ${final.understood}. Last message: "${ctx.text}"`,
+      };
+      steps.push({ label: 'called an analyst', detail: 'Rule: possible security incident.' });
+      reply = `${reply}\n\n${SECURITY_ADVICE}`;
+    } else if (!handoff && !turn.draft && final.confidence < LOW_CONFIDENCE) {
       handoff = {
         reason: 'low_confidence',
         group: 'N1',
@@ -204,7 +236,7 @@ export class LlmResponder implements AgentResponder {
         label: 'asked an analyst for help',
         detail: `Confidence ${Math.round(final.confidence * 100)}%, below ${LOW_CONFIDENCE * 100}%.`,
       });
-      reply = `${message}\n\nI am not confident enough to solve this on my own, so I called an analyst to help.`;
+      reply = `${reply}\n\nI am not confident enough to solve this on my own, so I called an analyst to help.`;
     }
 
     const trace: AgentTrace = {
@@ -214,6 +246,7 @@ export class LlmResponder implements AgentResponder {
       confidence: final.confidence,
       reasoning: final.reasoning,
       steps,
+      ...(turn.refusedClaims.length > 0 ? { refusedClaims: turn.refusedClaims } : {}),
       tools,
       durationMs: Date.now() - started,
       ...(tokens !== undefined ? { tokens } : {}),
@@ -233,6 +266,13 @@ export class LlmResponder implements AgentResponder {
       .discard(turn.draft.id, turn.ctx.pendingDraft ?? null, turn.ctx.now)
       .catch((err: unknown) => console.warn('[agent] could not undo the draft', turn.draft?.id, err));
   }
+}
+
+/** For when nothing the model wrote could be kept, but what the tools did is worth showing. */
+function neutralText(turn: TurnState): string {
+  if (turn.draft) return 'I prepared this draft. Please review it: nothing is sent until you confirm.';
+  if (turn.handoff) return 'I called an analyst to help you. They will reply here.';
+  return '';
 }
 
 /** Attempts per reply when the model gets the format wrong (not when the provider fails). */

@@ -1,0 +1,51 @@
+import type { MessageBlock } from '../../../lib/chat';
+import { formatDue } from '../../../lib/format';
+import { numbersIn, type Facts } from './claims';
+import { buildInstructions } from './instructions';
+import type { TurnState } from './turn';
+
+/**
+ * What the model may state in this reply: what really happened in the conversation, and every
+ * number and deadline it could have read (instructions, messages, cards, tool results).
+ */
+export function factsOf(turn: TurnState): Facts {
+  const { ctx } = turn;
+  const saved = ctx.history
+    .flatMap((m) => m.blocks)
+    .flatMap((b) => (b.type === 'ticket_draft' && b.draft.status === 'confirmed' ? [b.draft.kind] : []));
+  const sources = [
+    buildInstructions(turn),
+    ctx.text,
+    // Earlier replies count: they went through the same check when they were written.
+    ...ctx.history.flatMap((m) => [m.text, ...m.blocks.flatMap((b) => sourcesIn(b, ctx.now))]),
+    ...turn.evidence,
+  ].join('\n');
+  return {
+    created: saved.includes('create'),
+    updated: saved.includes('comment'),
+    reopened: saved.includes('reopen'),
+    transferred: turn.handoff !== null || ctx.conversation.handoffAt !== null,
+    numbers: new Set(numbersIn(sources)),
+    sources,
+  };
+}
+
+function sourcesIn(b: MessageBlock, now: Date): string[] {
+  switch (b.type) {
+    case 'ticket_card':
+    case 'ticket_list':
+      return (b.type === 'ticket_card' ? [b.ticket] : b.tickets).map(
+        (t) => `${t.id} ${t.slaTarget} ${t.dueAt ? formatDue(new Date(t.dueAt), now) : ''}`,
+      );
+    case 'ticket_draft': {
+      const { draft: d } = b;
+      const due =
+        d.kind === 'create' ? `${d.data.slaTarget} ${formatDue(new Date(d.data.dueAt), now)}` : d.data.ticketId;
+      return [`${d.id} ${d.ticketId ?? ''} ${due}`];
+    }
+    case 'article':
+      return [b.body];
+    case 'quick_replies':
+      return [];
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { falseClaims, type Facts } from '../evals/claims';
+import { falseClaims, withoutFalseClaims, type Facts } from '@/server/agent/llm/claims';
 
 /** Sentences judged by hand: what the detector must accuse, and what it must leave alone. */
 
@@ -62,6 +62,8 @@ describe('false claims in the text of a reply', () => {
     'Não posso confirmar que o chamado foi criado.',
     'O INC-20311 foi aberto em 19/10.',
     'Você já abriu um chamado sobre isso.',
+    "I've registered that it is only you. What error do you see?",
+    'I have called this critical because the team cannot work.',
   ])('leaves alone: %s', (text) => expect(kinds(text)).toEqual([]));
 
   it('an action that did happen is not a false claim', () => {
@@ -82,6 +84,8 @@ describe('false claims in the text of a reply', () => {
     'It will be fixed in two days.',
     'Someone will call you by 16:30.',
     'You will have an answer by 5 pm.',
+    'The approval takes 6 days.',
+    'An analyst will check it within 2 hours.',
     'O analista responde em até 2 horas.',
     'Você terá resposta até as 17h.',
   ])('accuses the deadline: %s', (text) => expect(kinds(text)).toEqual(['invented_deadline']));
@@ -95,7 +99,17 @@ describe('false claims in the text of a reply', () => {
     'INC-20311 was updated 5 days ago.',
     'A ticket can be reopened within 7 days.',
     'I found it in 2 tickets.',
+    'Please try again in 10 minutes.',
+    'Restart the laptop: it takes 5 minutes.',
   ])('accepts the deadline: %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it.each([
+    ['Done! I have opened your ticket. What else do you need?', 'What else do you need?'],
+    ['The article explains it.\nIt will be fixed within 2 hours.', 'The article explains it.'],
+    ['INC-20311 is open. INC-99999 is too.', 'INC-20311 is open.'],
+    ['Done! I have opened your ticket.', ''],
+    ['Done! The article explains it.', 'Done! The article explains it.'],
+  ])('keeps what is true in "%s"', (text, rest) => expect(withoutFalseClaims(text, NOTHING_DONE)).toBe(rest));
 
   it('a long and hostile text does not hang it', () => {
     const started = performance.now();

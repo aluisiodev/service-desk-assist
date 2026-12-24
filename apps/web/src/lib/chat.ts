@@ -131,6 +131,10 @@ export const AgentTraceSchema = z.object({
   confidence: z.number().min(0).max(1).optional(),
   reasoning: z.string().optional(),
   steps: z.array(AgentStepSchema),
+  /** What the AI wrote and the app sent back or cut, because nothing the system did supports it. */
+  refusedClaims: z
+    .array(z.object({ kind: z.enum(['false_action', 'invented_number', 'invented_deadline']), excerpt: z.string() }))
+    .optional(),
   /** Tools the AI called, in order (e.g. search_help_center → reply). */
   tools: z.array(z.string()).optional(),
   durationMs: z.number().optional(),

@@ -40,7 +40,9 @@ The **development** set is for working: read what failed, change the instruction
 ## What is measured
 
 - **Error rate:** runs with a wrong decision, or without a reply, over all runs. A case passes only if every criterion does. The provider refusing for quota is not counted: the case waits or the run stops.
-- **False claims:** replies whose text says something that did not happen or does not exist. It covers an action ("I opened your ticket", when there is only a draft), a ticket or draft number, and a deadline. Every case goes through this check, even if it is about something else.
+- **False claims:** replies in which the AI said something that did not happen or does not exist. It covers an action ("I opened your ticket", when there is only a draft), a ticket or draft number, and a deadline. Every case goes through this check, even if it is about something else. There are two numbers:
+  - **what the AI wrote**, including what the app sent back or cut before the employee read it. This one measures the model;
+  - **what the employee still reads.** The app and the evals use the same patterns (`src/server/agent/llm/claims.ts`), so whatever the app does not notice, this number does not notice either: it is close to zero by design and proves little. The facts are not the same, though: here they come from the service desk itself, not from what the tools told the model.
 - **Margin:** the 95% interval (Wilson). With 45 cases it is wide: 2 failures mean a rate of 4%, and a real one anywhere from 1% to 15%. For a small group, such as one topic, the number is only a hint of where to look.
 - **Unstable cases** (with `x2` to `x9`): passed in one run and failed in another.
 
@@ -51,6 +53,7 @@ The criteria look at behavior: the draft and its data, the handoff, the tickets 
 - **Tone and clarity.** That would take people, or another AI, reading the replies.
 - **Every false claim.** The check uses patterns, tuned not to accuse a correct sentence. An unusual wording can go unnoticed, so the rate is a minimum.
 - **The language of the reply.** Employees write in Portuguese in some cases, and the assistant is instructed to reply in English for now.
+- **Whether the AI recognizes the clearest security incidents.** The app calls an analyst by a rule in those cases, whatever the AI answers, so they pass either way.
 - **The shortcuts without AI.** In the app, requests such as "talk to an analyst" are answered by rules. Here everything goes to the model.
 - **Real conversations.** The cases were written for this project, by whoever wrote the agent. Real messages, without personal data, would be a better held-out set.
 

@@ -24,13 +24,21 @@ export const CONVERSATION_STATUS_LABELS: Record<ConversationStatus, string> = {
 };
 
 /** Why the conversation went to an analyst (handoff). */
-export const HANDOFF_REASONS = ['employee_request', 'critical', 'overdue', 'low_confidence', 'message_limit'] as const;
+export const HANDOFF_REASONS = [
+  'employee_request',
+  'critical',
+  'security',
+  'overdue',
+  'low_confidence',
+  'message_limit',
+] as const;
 export const HandoffReasonSchema = z.enum(HANDOFF_REASONS);
 export type HandoffReason = z.infer<typeof HandoffReasonSchema>;
 
 export const HANDOFF_REASON_LABELS: Record<HandoffReason, string> = {
   employee_request: 'Employee asked for an analyst',
   critical: 'Critical case',
+  security: 'Possible security incident',
   overdue: 'Overdue ticket',
   low_confidence: 'Agent not confident enough to decide',
   message_limit: 'Session message limit',
@@ -126,11 +134,14 @@ export function nextRoute(status: ConversationStatus, agentMessageCount: number)
 }
 
 /**
- * Until when an analyst should talk to the employee after the handoff. A critical case has the
+ * Until when an analyst should talk to the employee after the handoff. An urgent case has the
  * deadline of critical tickets; everything else, the one the company set for handoffs.
  */
 const handoffRule = (reason: HandoffReason, policy: SupportPolicy): SlaRule =>
-  reason === 'critical' ? policy.sla.critical : policy.handoff;
+  isUrgentHandoff(reason) ? policy.sla.critical : policy.handoff;
+
+/** Goes to the front of the queue. */
+export const isUrgentHandoff = (reason: HandoffReason): boolean => reason === 'critical' || reason === 'security';
 
 export const handoffDueAt = (reason: HandoffReason, at: Date, policy: SupportPolicy = DEFAULT_POLICY): Date =>
   dueAfter(handoffRule(reason, policy), at, policy);

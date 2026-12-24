@@ -11,6 +11,7 @@ import type { DraftService } from '../drafts/service';
 import { isApproval } from '../drafts/text-replies';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { wantsAnalyst } from './analyst-request';
+import { isSecurityIncident, SECURITY_ADVICE } from './security-incident';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
@@ -119,7 +120,30 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 2) Asked for an analyst
+      // 2) Possible security incident: does not wait for a question or a button
+      if (isSecurityIncident(ctx.text)) {
+        steps.push({ label: 'prepared the summary for the analyst' });
+        return {
+          messages: [
+            {
+              text: SECURITY_ADVICE,
+              trace: trace({
+                intent: 'security_incident',
+                understood: 'Reports something that may be a security incident.',
+                confidence: 0.8,
+                reasoning: 'Rule: a possible security incident goes straight to N2.',
+              }),
+            },
+          ],
+          handoff: {
+            reason: 'security',
+            group: 'N2',
+            summary: `Possible security incident reported by ${ctx.user.name}: "${ctx.text}"`,
+          },
+        };
+      }
+
+      // 3) Asked for an analyst
       if (wantsAnalyst(ctx.text)) {
         const ticket = await this.lastTicketInContext(ctx, sd);
         const group: SupportGroup = ticket?.sla.overdue ? 'N2' : 'N1';
@@ -149,7 +173,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 3) How to add information to a ticket
+      // 4) How to add information to a ticket
       if (HOW_TO_COMMENT.test(t)) {
         const id = numbers.find(ctx.text);
         return {
@@ -166,7 +190,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 4) Wants to open a ticket (in basic mode, we do not open one through conversation)
+      // 5) Wants to open a ticket (in basic mode, we do not open one through conversation)
       if (WANTS_NEW_TICKET.test(t)) {
         return {
           messages: [
@@ -185,7 +209,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 5) Mentioned a specific ticket
+      // 6) Mentioned a specific ticket
       const id = numbers.find(ctx.text);
       if (id) {
         const ticket = await this.findTicket(sd, id);
@@ -194,7 +218,7 @@ export class BasicResponder implements AgentResponder {
         return { messages: [this.ticketStatusMessage(ticket, trace)] };
       }
 
-      // 6) Wants to know about their own tickets
+      // 7) Wants to know about their own tickets
       if (ASKS_STATUS.test(t) || /\btickets?\b/.test(t)) {
         const tickets = await sd.listTickets({ status: 'open' });
         steps.push({ label: 'checked your tickets', detail: `${tickets.length} open ticket(s).` });
@@ -234,7 +258,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 7) Thanks / decline
+      // 8) Thanks / decline
       const asks = ctx.text.includes('?');
       const wrapsUp = DECLINE.test(t) || THANKS.test(t) || (SOLVED.test(t) && !asks);
       if (ctx.pendingDraft && (wrapsUp || isApproval(ctx.text))) {
@@ -290,7 +314,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 8) Outside the IT scope
+      // 9) Outside the IT scope
       if (OUT_OF_SCOPE.test(t)) {
         return {
           messages: [
@@ -307,7 +331,7 @@ export class BasicResponder implements AgentResponder {
         };
       }
 
-      // 9) Help center
+      // 10) Help center
       const hits = await this.serviceDesk.searchArticles(ctx.text, 1);
       steps.push({
         label: 'searched the help center',

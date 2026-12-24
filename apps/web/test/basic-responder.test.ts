@@ -194,6 +194,53 @@ describe('basic mode (no AI)', () => {
     expect((await r.respond(ctx(text))).handoff).toBeUndefined();
   });
 
+  it.each([
+    'I clicked a link in a strange email and typed my network password there.',
+    'I opened a suspicious attachment',
+    'I think I typed my password into a fake page',
+    'My work laptop was stolen last night.',
+    'Someone stole my phone',
+    'I lost my company laptop on the bus',
+    'I lost my laptop',
+    'My account was hacked!',
+    'My laptop has a virus',
+    'All my files are encrypted and they are asking for ransom',
+    'We found ransomware on the server',
+    'I gave my password to someone on the phone',
+    'Someone logged into my account',
+    'I left my laptop in a taxi',
+  ])('"%s" is a possible security incident: goes straight to N2, with advice', async (text) => {
+    const { r } = await responder();
+    const reply = await r.respond(ctx(text));
+    expect(reply.handoff).toMatchObject({ reason: 'security', group: 'N2' });
+    expect(reply.handoff?.summary).toContain(text);
+    expect(reply.messages[0]!.text).toMatch(/disconnect it from the network/);
+  });
+
+  it.each([
+    'I received a suspicious email, what should I do?',
+    'I have not opened the suspicious email',
+    "I didn't click the phishing link",
+    'I opened Excel and got a strange message',
+    'I opened the portal and a weird page shows up',
+    'I lost my laptop charger',
+    'I lost the computer password',
+    'I lost access to my laptop',
+    'I lost my connection',
+    'My phone was not stolen after all',
+    'I left my laptop at home today',
+    'My colleague has access to my computer',
+    'How do I run a virus scan?',
+    'I need the antivirus to detect malware',
+    'I am home, I caught a virus',
+    'The network is down',
+    'What happens if I click a phishing link?',
+    'I shared my login screen with a new person',
+  ])('"%s" is not a security incident', async (text) => {
+    const { r } = await responder();
+    expect((await r.respond(ctx(text))).handoff).toBeUndefined();
+  });
+
   it('escalating a numbered ticket takes that ticket to the analyst', async () => {
     const { r } = await responder();
     const { handoff } = await r.respond(ctx('Can you escalate INC-20311?'));

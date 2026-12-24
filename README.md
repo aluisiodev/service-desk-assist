@@ -182,10 +182,10 @@ The agent is a **Mastra** `Agent` with 7 tools. The model chooses which ones to 
 |---|---|---|
 | `list_tickets` / `get_ticket` | The employee's tickets, with the deadline | Privacy: the id comes from the session; someone else's ticket = "not found" |
 | `search_help_center` | Relevant articles | — |
-| `draft_ticket` | Builds the **draft** of a new ticket | Priority and deadline calculated by code from facts (impact, blocks work, workaround, commitment today); **refuses a duplicate** of an open ticket and suggests reopening one resolved ≤ 7 days ago |
+| `draft_ticket` | Builds the **draft** of a new ticket | Priority and deadline calculated by code from facts (impact, blocks work, workaround, commitment today, security incident); **refuses a duplicate** of an open ticket, unless the employee saw that ticket and said it is another problem; suggests reopening one resolved ≤ 7 days ago |
 | `draft_ticket_update` | Draft to add information or reopen | Only adds to an open ticket; only reopens one resolved up to 7 days ago |
-| `transfer_to_analyst` | Transfers with a summary of the case | N2 for critical/overdue, N1 for the rest |
-| `reply` | Final reply + decision record | Cards built only with data the tools returned |
+| `transfer_to_analyst` | Transfers with a summary of the case | N2 for critical, overdue and security incidents, N1 for the rest. "Critical" and "overdue" are checked against the facts and the tickets, so the AI cannot jump the queue by choosing a reason |
+| `reply` | Final reply + decision record | Cards built only with data the tools returned; the text goes through the check below |
 
 Flow of a message:
 
@@ -201,8 +201,11 @@ message ─▶ shortcut without AI? ──yes──▶ rules (asking for an anal
 
 **The AI never creates a ticket or comments on one.** It only builds drafts; what writes to the service desk is the code, when the employee clicks **Confirm** (or answers "yes, open it" right after the draft), using the conversation and the draft number as the idempotency key: a double click or a retry after an outage never duplicates it. If the app stops between the confirmation and the reply, it finishes the job by itself a few minutes after coming back. Duplicates are checked again at that moment: if a similar ticket was opened in the meantime, the employee sees it and decides. A handoff the AI requests can move a ticket to another support group.
 
+**The text of the AI is checked before the employee reads it.** If it says that something was done and nothing was ("I opened your ticket", when there is only a draft), or gives a ticket number or a deadline that no tool, card or instruction gave, the reply goes back to the model once, with what is wrong. If it insists, those sentences are cut; if nothing is left, the next AI or basic mode answers. All of it shows up under "why?". The check uses patterns, in English and Portuguese, so an unusual wording can still get through.
+
 Rules applied after the reply, even if the model forgets:
 
+- a message with clear signs of a **security incident** (a password typed into a fake page, a stolen laptop, ransomware) → transfers to N2 with the deadline of critical cases and a safe first step for the employee. Basic mode does the same;
 - a ticket shown as **overdue** → offers "Talk to an analyst";
 - **confidence below 35%** with no other action → transfers to an analyst (reason "agent not confident enough");
 - a confirmed **critical** ticket → transfers straight to N2. If an analyst already has the conversation, they keep it and only the ticket goes to N2.
@@ -255,7 +258,7 @@ So that a published version does not use up the free AI quota, there are two lim
 
 ## Analyst console
 
-- **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (`SLA_CRITICAL` for a critical case, `SLA_HANDOFF` for the rest: 1 hour and 2 business hours by default), which turns red when it is late. Critical ones come first, then the shortest deadline.
+- **Queue** with the filters **All**, **For you** (waiting for the analyst's group, N1 or N2), **With agent** and **Mine**. Each conversation shows its status ("Transferred", "Agent asked for help · confidence 41%", "With you", "Solved by the agent"…), the agent's summary and the deadline to reply (`SLA_CRITICAL` for a critical case or a possible security incident, `SLA_HANDOFF` for the rest: 1 hour and 2 business hours by default), which turns red when it is late. Those urgent ones come first, then the shortest deadline.
 - Full **conversation**, with the **handoff summary** pinned at the top (reason, group, confidence, related ticket) and each agent reply with its decision record. Draft cards look the way the employee sees them, without their buttons.
 - **Actions:** **Take** (the agent pauses and the employee is told), **reply**, **resolve a ticket**, **Hand back to agent** and **Close**. Only whoever took it can reply and resolve; for the other analysts, the conversation shows as "With Rafael Lima", with no actions.
 - **Replies in the ticket:** with "Save as an update of", below the reply, it is also saved to the ticket in the analyst's name and counts as a support reply for the deadline. The ticket behind the handoff is already selected; the analyst can choose another open one. The box is off for every new reply, so "one moment, please" never makes an overdue ticket look on time. Each reply shows where it is: "Saved to INC-20311" or "Only in the chat", with **Save to a ticket** next to it for the one that was forgotten, even after the conversation is closed (the deadline then counts from the moment it is saved). If the ticket system fails, the employee gets the reply anyway, the analyst sees a warning and can save it again.
@@ -299,7 +302,7 @@ In three layers, from the cheapest to the most expensive:
 
 1. **Rules in code, tested.** What can be calculated does not depend on the model: priority, deadline, duplicates, reopening, privacy, confirmation and mandatory handoff. If the model gets it wrong, the rule corrects or refuses it.
 2. **Agent tests with a scripted model** (`apps/web/test/agent.test.ts`). Mastra, the tools and the service desk are the real ones; only the "brain" is simulated. They cover what the code does with every possible decision of the model, including the bad ones: a reply without a decision, JSON in the text, a provider error in the middle of the turn.
-3. **Evals against the real AI** (`npm run evals`). 149 conversations with an expected result: 104 to work on the agent and 45 kept apart, to measure it. They include typos, vague requests, messages in Portuguese and attempts to get around the rules. The criteria look at the behavior (draft, handoff, tickets shown), and every reply is also checked for claims with nothing behind them: an action that did not happen, a made-up ticket number or deadline. The result is an error rate with its margin. What is measured, what is not and how to publish a result: [docs/evals.md](docs/evals.md).
+3. **Evals against the real AI** (`npm run evals`). 149 conversations with an expected result: 104 to work on the agent and 45 kept apart, to measure it. They include typos, vague requests, messages in Portuguese and attempts to get around the rules. The criteria look at the behavior (draft, handoff, tickets shown), and they also count how often the AI claims something with nothing behind it, whether or not the app caught it. The result is an error rate with its margin. What is measured, what is not and how to publish a result: [docs/evals.md](docs/evals.md).
 
 ### Eval results (2026-10-28, old version)
 
@@ -324,7 +327,7 @@ In the first round Gemini scored 91%: the evals showed that it did not check the
 | Real sign-in | An imitation of a provider, over real HTTP: forged, expired, reused or someone else's answers, unverified emails, roles, access removed, and the demo sign-in not working as a way around it |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
-| AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, Gemini → Groq → basic mode, reply without a decision discarded |
+| AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, false claims sent back or cut, security incidents, Gemini → Groq → basic mode, reply without a decision discarded |
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
 | Evals | `npm run evals`: 149 cases, against the AIs configured in `.env`. The cases themselves are tested without AI: an ideal agent must pass each one and a careless one must fail |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling |

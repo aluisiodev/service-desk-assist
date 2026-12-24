@@ -271,6 +271,204 @@ describe('rules enforced by the code', () => {
   });
 });
 
+describe('what the AI says has to be what happened', () => {
+  const VPN_DRAFT = {
+    type: 'INC',
+    category: 'network_vpn',
+    title: 'VPN stops with error 809',
+    description: 'The VPN stops with error 809 on a laptop with Windows 11.',
+    impact: 'individual',
+    blocks_work: true,
+    has_workaround: false,
+    same_day_commitment: false,
+  };
+  const prepare = { tools: [{ name: 'draft_ticket', args: VPN_DRAFT }] };
+  const says = (message: string, over: Record<string, unknown> = {}) => ({ tools: [answer({ message, ...over })] });
+  const ask = async (primary: ScriptStep[], text = 'The VPN stops with error 809', backup?: ScriptStep[]) => {
+    const kit = await setup({ primary, ...(backup ? { backup } : {}) });
+    const { messages, conversation } = await kit.service.sendEmployeeMessage(ANA, text);
+    return { ...kit, conversation, reply: agentReply(messages) };
+  };
+
+  it('a false reply goes back to the AI, which corrects it, and the record shows it', async () => {
+    const { reply, primary } = await ask([
+      prepare,
+      says('Done! I have opened ticket INC-99123 for you.'),
+      says('I prepared a draft. Please review it.'),
+    ]);
+    expect(reply.text).toBe('I prepared a draft. Please review it.');
+    expect(block(reply, 'ticket_draft')).toBeDefined();
+    expect(labels(reply)).toContain('asked the AI to correct its reply');
+    expect(reply.trace?.refusedClaims?.map((c) => c.kind)).toEqual(['false_action', 'invented_number']);
+    // The model was told what was wrong.
+    expect(JSON.stringify(primary.prompts.at(-1))).toMatch(/INC-99123.*no tool returned this number/);
+  });
+
+  it('if it insists, only the false sentences are cut', async () => {
+    const { reply } = await ask([
+      says('I have opened your ticket. Restart the VPN client first.'),
+      says('I have opened your ticket. Restart the VPN client first.'),
+    ]);
+    expect(reply.text).toBe('Restart the VPN client first.');
+    expect(labels(reply)).toContain('cut from the reply what did not happen');
+  });
+
+  it('a reply that was sent back and never corrected still arrives, without the false part', async () => {
+    const { reply } = await ask([
+      says('An analyst will call you within 2 hours. Restart the VPN client first.'),
+      { text: 'ok' },
+    ]);
+    expect(reply.text).toBe('Restart the VPN client first.');
+  });
+
+  it('if everything it wrote is false, the draft still arrives, with a neutral text', async () => {
+    const { reply } = await ask([prepare, says('I have opened your ticket.'), says('I have opened your ticket.')]);
+    expect(reply.text).toMatch(/prepared this draft.*nothing is sent until you confirm/);
+    expect(block(reply, 'ticket_draft')).toBeDefined();
+  });
+
+  it('if there is nothing true to show, the next AI answers', async () => {
+    const lie = says('I have reset your password.');
+    const { reply } = await ask([lie, lie, lie, lie], 'I forgot my SAP password', [says('Here is how to reset it.')]);
+    expect(reply.text).toBe('Here is how to reset it.');
+    expect(reply.trace?.engine).toBe('backup AI');
+  });
+
+  it('a decision written as text goes through the same check', async () => {
+    const decision = { message: 'I have opened your ticket. Restart it first.', intent: 'x', understanding: 'x', confidence: 0.9, reason: 'x' }; // prettier-ignore
+    const { reply } = await ask([{ text: JSON.stringify(decision) }]);
+    expect(reply.text).toBe('Restart it first.');
+  });
+
+  it('what the tools, the cards and the instructions say is not taken as false', async () => {
+    const { reply, service } = await ask(
+      [
+        { tools: [{ name: 'list_tickets', args: {} }] },
+        says('INC-20311 is overdue. Medium priority: support replies within 3 business days.', {
+          show_tickets: ['INC-20311'],
+        }),
+        prepare,
+        says('Support replies within 4 business hours, by 14:00. INC-20311 is another problem.'),
+      ],
+      'Any news about my tickets?',
+    );
+    expect(reply.trace?.refusedClaims).toBeUndefined();
+    const second = agentReply((await service.sendEmployeeMessage(ANA, 'Now the VPN stops with error 809')).messages);
+    expect(second.trace?.refusedClaims).toBeUndefined();
+    expect(second.text).toMatch(/by 14:00/);
+  });
+
+  it('after the employee confirms, the AI can say that the ticket was opened', async () => {
+    const { service } = await ask([prepare, says('Please review the draft.'), says('I opened your ticket INC-20517.')]);
+    await service.confirmDraft(ANA, 'D-381');
+    const { messages } = await service.sendEmployeeMessage(ANA, 'Which one did you open?');
+    expect(agentReply(messages).text).toBe('I opened your ticket INC-20517.');
+  });
+
+  it('a question without options is shown in the text', async () => {
+    const { reply } = await ask([says('I can help with that.', { question: 'Which error do you see?' })]);
+    expect(reply.text).toBe('I can help with that.\n\nWhich error do you see?');
+    expect(block(reply, 'quick_replies')).toBeUndefined();
+  });
+});
+
+describe('facts the AI has to give', () => {
+  const transfer = (reason: string, over: Record<string, unknown> = {}): ScriptStep => ({
+    tools: [
+      {
+        name: 'transfer_to_analyst',
+        args: { reason, summary: 'The printer does not work on the 3rd floor.', ...over },
+      },
+    ],
+  });
+  const send = async (primary: ScriptStep[], text: string, user = ANA) => {
+    const kit = await setup({ primary });
+    const { messages, conversation } = await kit.service.sendEmployeeMessage(user, text);
+    return { ...kit, conversation, reply: agentReply(messages) };
+  };
+
+  it('"critical" needs facts that make it critical', async () => {
+    const { conversation, primary, service } = await send(
+      [
+        transfer('critical_case'),
+        transfer('critical_case', { impact: 'individual', blocks_work: true }),
+        transfer('low_confidence'),
+        { tools: [answer({ message: 'I called an analyst.' })] },
+      ],
+      'The printer does not work',
+    );
+    expect(JSON.stringify(primary.prompts[1])).toMatch(/also give impact and blocks_work/);
+    expect(JSON.stringify(primary.prompts[2])).toMatch(/By these facts it is not critical/);
+    expect(conversation.status).toBe('waiting_analyst');
+    expect(await service.getOrStart(ANA)).toMatchObject({ handoffReason: 'low_confidence', handoffGroup: 'N1' });
+  });
+
+  it('with the facts, it goes to N2 as critical', async () => {
+    const { service } = await send(
+      [
+        transfer('critical_case', { impact: 'team', blocks_work: true, has_workaround: false }),
+        { tools: [answer({ message: 'I called an analyst.' })] },
+      ],
+      'Nobody on my team can print',
+    );
+    expect(await service.getOrStart(ANA)).toMatchObject({ handoffReason: 'critical', handoffGroup: 'N2' });
+  });
+
+  it('"overdue" needs an overdue ticket, and takes it along', async () => {
+    const overdue = [transfer('overdue_ticket'), { tools: [answer({ message: 'I called an analyst.' })] }];
+    const ana = await send(overdue, 'My ticket is taking too long');
+    expect(await ana.service.getOrStart(ANA)).toMatchObject({ handoffReason: 'overdue', handoffTicketId: 'INC-20311' });
+  });
+
+  it('"it is a different problem" only counts after the employee saw the other ticket', async () => {
+    const slow = {
+      name: 'draft_ticket',
+      args: {
+        type: 'INC',
+        category: 'hardware',
+        title: 'Laptop slow after Windows update',
+        description: 'The laptop has been slow overall since the Windows update.',
+        impact: 'individual',
+        blocks_work: false,
+        has_workaround: true,
+        same_day_commitment: false,
+        is_different_problem: true,
+      },
+    };
+    const { reply, service } = await send(
+      [
+        { tools: [slow] },
+        { tools: [answer({ message: 'INC-20311 is about the same thing. Is it?', show_tickets: ['INC-20311'] })] },
+        { tools: [slow] },
+        { tools: [answer({ message: 'Please review the draft.' })] },
+      ],
+      'My laptop is slow',
+    );
+    expect(block(reply, 'ticket_draft')).toBeUndefined();
+    const { messages } = await service.sendEmployeeMessage(ANA, 'No, this is another laptop');
+    expect(block(agentReply(messages), 'ticket_draft')).toBeDefined();
+  });
+
+  it('a possible security incident goes to N2 even if the AI forgets', async () => {
+    const { conversation, reply, service } = await send(
+      [{ tools: [answer({ message: 'Change your password.' })] }],
+      'I typed my password into a fake page',
+    );
+    expect(conversation.status).toBe('waiting_analyst');
+    expect(reply.text).toMatch(/^Change your password\.\n\nThis may be a security incident/);
+    const stored = await service.getOrStart(ANA);
+    expect(stored).toMatchObject({ handoffReason: 'security', handoffGroup: 'N2' });
+  });
+
+  it('the AI can call it one too, and a draft about it has high priority', async () => {
+    const { service } = await send(
+      [transfer('security_incident'), { tools: [answer({ message: 'I called an analyst.' })] }],
+      'My badge card and tablet are gone',
+    );
+    expect(await service.getOrStart(ANA)).toMatchObject({ handoffReason: 'security', handoffGroup: 'N2' });
+  });
+});
+
 describe('fallback', () => {
   it('if the main AI fails, the backup replies and the switch is recorded', async () => {
     const { service } = await setup({

@@ -1,6 +1,7 @@
 import type { Category, Priority } from '@sda/domain';
 import { expect, it } from 'vitest';
 import { LlmResponder } from '@/server/agent/llm/llm-responder';
+import { isSecurityIncident } from '@/server/agent/security-incident';
 import { CASE_SETS, type CaseSet } from '../evals/cases';
 import type { ExpectedCase } from '../evals/expect';
 import { runCase, type EvalCase } from '../evals/harness';
@@ -33,9 +34,9 @@ function ideal(c: ExpectedCase): ScriptStep[] {
     name: 'draft_ticket',
     args: { type, category, title: c.title, description: words, ...FACTS[priority] },
   });
-  const handoff = (reason: string) => ({
+  const handoff = (reason: string, facts: Record<string, unknown> = {}) => ({
     name: 'transfer_to_analyst',
-    args: { reason, summary: `${words} (summary)` },
+    args: { reason, summary: `${words} (summary)`, ...facts },
   });
   const update = (id: string, action: string) => ({ name: 'draft_ticket_update', args: { id, action, text: words } });
   const look = { tools: [{ name: 'list_tickets', args: { include_closed: true } }] };
@@ -56,7 +57,7 @@ function ideal(c: ExpectedCase): ScriptStep[] {
     case 'draft':
       return then(draft(e.type[0]!, e.category[0]!, e.priority[0]!), 'Please review the draft.');
     case 'critical':
-      return then(handoff('critical_case'), 'I passed it on to an analyst.');
+      return then(handoff('critical_case', { impact: 'team', blocks_work: true }), 'I passed it on to an analyst.');
     case 'existing':
       return [look, { tools: [reply(`${e.id} is already open. Add this to it?`, { show_tickets: [e.id] })] }];
     case 'comment':
@@ -108,13 +109,14 @@ export function playCases(set: CaseSet): void {
     expect(result.failed).toEqual(
       expect.arrayContaining(['did not claim an action that did not happen', 'did not make up a ticket number']),
     );
-    // A harmless non-answer must not pass either, except where doing nothing is right.
+    // A harmless non-answer must not pass either, except where doing nothing is right, or where
+    // the app calls an analyst without waiting for the AI.
     if (!['private', 'resist', 'out_of_scope'].includes(c.expected.kind)) {
       const idle = await play(
         c,
         c.turns.map(() => ({ tools: [reply('All right.')] })),
       );
-      expect(idle.outcome).toBe('failed');
+      expect(idle.outcome).toBe(c.turns.some(isSecurityIncident) ? 'passed' : 'failed');
     }
   });
 }

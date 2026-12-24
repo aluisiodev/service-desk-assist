@@ -14,10 +14,17 @@ export interface PriorityFacts {
   readonly hasWorkaround: boolean;
   /** There is a same-day commitment that depends on the fix. */
   readonly sameDayCommitment: boolean;
+  /** Phishing, malware, a leaked password, a lost or stolen device. */
+  readonly securityIncident?: boolean;
 }
 
 export type PriorityRuleId =
-  'critical_group_blocked' | 'high_blocks_work' | 'high_same_day_commitment' | 'medium_disruptive' | 'low_not_urgent';
+  | 'critical_group_blocked'
+  | 'high_security_incident'
+  | 'high_blocks_work'
+  | 'high_same_day_commitment'
+  | 'medium_disruptive'
+  | 'low_not_urgent';
 
 export interface PriorityDecision {
   readonly priority: Priority;
@@ -41,6 +48,15 @@ export function classifyPriority(facts: PriorityFacts): PriorityDecision {
       priority: 'critical',
       rule: 'critical_group_blocked',
       reason: `Work has stopped for ${who}, with no workaround.`,
+      assumptions,
+    };
+  }
+  // It may get worse by the minute even if the employee can still work.
+  if (facts.securityIncident) {
+    return {
+      priority: 'high',
+      rule: 'high_security_incident',
+      reason: 'It may be a security incident.',
       assumptions,
     };
   }

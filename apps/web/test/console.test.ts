@@ -64,6 +64,9 @@ describe('queue: status labels', () => {
     expect(
       queueBadge(item({ status: 'waiting_analyst', handoff: handoff({ reason: 'critical' }) }), RAFAEL_VIEW).tone,
     ).toBe('danger');
+    expect(
+      queueBadge(item({ status: 'waiting_analyst', handoff: handoff({ reason: 'security' }) }), RAFAEL_VIEW),
+    ).toEqual({ label: 'Transferred · security incident', tone: 'danger' });
   });
 
   it('with you / with another analyst, with the agent and closed', () => {
@@ -103,16 +106,21 @@ describe('queue: filters, order and allowed actions', () => {
     expect(all.filter((i) => matchesFilter(i, 'all', RAFAEL_VIEW))).toHaveLength(4);
   });
 
-  it('critical first, then the shortest deadline; closed ones last', () => {
+  it('critical and security first, then the shortest deadline; closed ones last', () => {
     const later = item({
       id: 'later',
       status: 'waiting_analyst',
       handoff: handoff({ dueAt: new Date(NOW.getTime() + 5 * 3600_000).toISOString() }),
     });
     const critical = item({ id: 'crit', status: 'waiting_analyst', handoff: handoff({ reason: 'critical' }) });
+    const security = item({
+      id: 'sec',
+      status: 'waiting_analyst',
+      handoff: handoff({ reason: 'security', dueAt: new Date(NOW.getTime() + 3 * 3600_000).toISOString() }),
+    });
     const closed = item({ id: 'closed', status: 'closed', closedAt: NOW.toISOString() });
-    const sorted = [closed, agent, later, mine, waitingN1, critical].sort(compareQueueItems).map((i) => i.id);
-    expect(sorted).toEqual(['crit', 'w1', 'later', 'm', 'a', 'closed']);
+    const sorted = [closed, agent, later, security, mine, waitingN1, critical].sort(compareQueueItems).map((i) => i.id);
+    expect(sorted).toEqual(['crit', 'sec', 'w1', 'later', 'm', 'a', 'closed']);
   });
 
   it('only the analyst who took it replies; with another analyst, there are no actions', () => {

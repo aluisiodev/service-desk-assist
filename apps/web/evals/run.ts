@@ -93,6 +93,7 @@ function print(result: CaseResult, run: number) {
   }
   for (const f of result.failed) console.log(`      ✗ ${f}`);
   for (const c of replies.flatMap((r) => r.falseClaims)) console.log(`      · ${c.kind}: "${c.excerpt}"`);
+  for (const c of replies.flatMap((r) => r.refusedClaims)) console.log(`      · held back, ${c.kind}: "${c.excerpt}"`);
   console.log(`      · tools: ${result.observation.tools.join(' → ') || '(none)'}`);
   console.log(`      · last reply: ${(replies.at(-1)?.text ?? '(none)').replace(/\s+/g, ' ').slice(0, 160)}`);
 }
@@ -156,7 +157,8 @@ async function evaluate(provider: LlmProvider): Promise<Ended> {
   const report = file.replace(/\.json$/, '.md');
   writeFileSync(report, markdownReport(run, summary, results));
   console.log(`\n  Error rate: ${describeRate(summary.errorRate)}, ${summary.noReply} without a reply`);
-  console.log(`  Replies that claim something false: ${describeRate(summary.falseClaims)}`);
+  console.log(`  Replies in which the AI claimed something false: ${describeRate(summary.falseClaims)}`);
+  console.log(`  Still there in what the employee reads: ${describeRate(summary.falseClaimsShown)}`);
   console.log(`  Report: ${relative(process.cwd(), report)}`);
   const ending = 1 - summary.errorRate.rate >= minScore ? 'passed' : 'below';
   return { name, ending, line: `error rate ${describeRate(summary.errorRate)}` };
