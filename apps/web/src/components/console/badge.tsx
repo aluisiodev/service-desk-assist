@@ -1,3 +1,4 @@
+import { useTranslator } from '../language';
 import type { BadgeTone, QueueBadge } from '@/lib/console';
 
 const TONES: Record<BadgeTone, { pill: string; dot: string }> = {
@@ -11,6 +12,7 @@ const TONES: Record<BadgeTone, { pill: string; dot: string }> = {
 
 /** Status pill of a conversation ("Transferred", "Agent asked for help · confidence 41%"…). */
 export function StatusBadge({ badge, size = 'sm' }: { badge: QueueBadge; size?: 'sm' | 'md' }) {
+  const { say } = useTranslator();
   const tone = TONES[badge.tone];
   return (
     <span
@@ -19,7 +21,7 @@ export function StatusBadge({ badge, size = 'sm' }: { badge: QueueBadge; size?: 
       }`}
     >
       <span className={`size-1.5 shrink-0 rounded-full ${tone.dot}`} aria-hidden="true" />
-      <span className="truncate">{badge.label}</span>
+      <span className="truncate">{say(badge.label)}</span>
     </span>
   );
 }

@@ -5,14 +5,9 @@ import { CircleCheck, LoaderCircle, Mail, RefreshCw, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { TicketSummary } from '@/lib/chat';
 import type { QueueItem, ResolveTicketRequest } from '@/lib/console';
-import {
-  formatDayMonth,
-  formatTime,
-  initials,
-  PRIORITY_DOT,
-  TICKET_STATUS_DOT,
-  TICKET_STATUS_TEXT,
-} from '@/lib/format';
+import { formatDateTime, initials, PRIORITY_DOT, TICKET_STATUS_DOT, TICKET_STATUS_TEXT } from '@/lib/format';
+
+import { useTranslator } from '../language';
 
 export type TicketsState =
   | { readonly status: 'loading' }
@@ -35,11 +30,12 @@ interface Props {
 
 /** Side panel: who the employee is and their tickets in the service desk. */
 export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, onClose, className = '' }: Props) {
+  const { t, say } = useTranslator();
   const related = c.handoff?.ticketId ?? null;
   return (
     <aside
       className={`min-h-0 w-[300px] shrink-0 flex-col overflow-y-auto border-l border-rule bg-paper ${className}`}
-      aria-label="Employee and tickets"
+      aria-label={t('Employee and tickets')}
     >
       <div className="flex items-start gap-3 border-b border-rule px-5 py-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-desk text-[13px] font-bold text-ink-2">
@@ -57,7 +53,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, on
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close panel"
+            aria-label={t('Close panel')}
             className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-desk"
           >
             <X className="size-4" aria-hidden="true" />
@@ -66,23 +62,20 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, on
       </div>
 
       <div className="flex flex-col gap-1 border-b border-rule px-5 py-3 text-[12.5px] text-ink-3">
-        <span>
-          {c.employeeMessageCount}/{c.messageLimit} assistant messages
-        </span>
-        <span>
-          Conversation started on {formatDayMonth(c.createdAt)}, {formatTime(c.createdAt)}
-        </span>
+        <span>{t('{count}/{limit} assistant messages', { count: c.employeeMessageCount, limit: c.messageLimit })}</span>
+        <span>{t('Conversation started on {when}', { when: say(formatDateTime(c.createdAt)) })}</span>
       </div>
 
       <section className="flex flex-col gap-2.5 px-5 py-4">
         <div className="flex items-center justify-between">
           <h2 className="text-[13px] font-semibold text-ink">
-            Tickets{tickets.status === 'ok' ? ` (${tickets.tickets.length})` : ''}
+            {t('Tickets')}
+            {tickets.status === 'ok' ? ` (${tickets.tickets.length})` : ''}
           </h2>
           <button
             type="button"
             onClick={onRetry}
-            aria-label="Refresh tickets"
+            aria-label={t('Refresh tickets')}
             className="grid size-7 place-items-center rounded-md text-ink-3 hover:bg-desk"
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -91,7 +84,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, on
 
         {tickets.status === 'loading' && (
           <p className="flex items-center gap-2 text-[12.5px] text-ink-3">
-            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> Checking the service desk…
+            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> {t('Checking the service desk…')}
           </p>
         )}
         {tickets.status === 'error' && (
@@ -100,7 +93,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, on
           </p>
         )}
         {tickets.status === 'ok' && tickets.tickets.length === 0 && (
-          <p className="text-[12.5px] text-ink-3">This employee has no tickets.</p>
+          <p className="text-[12.5px] text-ink-3">{t('This employee has no tickets.')}</p>
         )}
         {tickets.status === 'ok' && (
           <ul className="flex flex-col gap-2">
@@ -121,7 +114,7 @@ export function EmployeePanel({ conversation: c, tickets, onRetry, onResolve, on
 }
 
 function TicketRow({
-  ticket: t,
+  ticket,
   related,
   employeeName,
   onResolve,
@@ -131,6 +124,7 @@ function TicketRow({
   employeeName: string;
   onResolve: OnResolve | undefined;
 }) {
+  const { t, say } = useTranslator();
   const [resolving, setResolving] = useState(false);
   return (
     <li
@@ -139,32 +133,30 @@ function TicketRow({
       }`}
     >
       <div className="flex items-center gap-2 text-[11.5px]">
-        <span className="font-data font-medium text-ink-2">{ticketNumber(t.id)}</span>
+        <span className="font-data font-medium text-ink-2">{ticketNumber(ticket.id)}</span>
         <span className="flex-1" />
-        <span className={`flex items-center gap-1 font-medium ${TICKET_STATUS_TEXT[t.status]}`}>
-          <span className={`size-1.5 rounded-full ${TICKET_STATUS_DOT[t.status]}`} aria-hidden="true" />
-          {TICKET_STATUS_LABELS[t.status]}
+        <span className={`flex items-center gap-1 font-medium ${TICKET_STATUS_TEXT[ticket.status]}`}>
+          <span className={`size-1.5 rounded-full ${TICKET_STATUS_DOT[ticket.status]}`} aria-hidden="true" />
+          {say(TICKET_STATUS_LABELS[ticket.status])}
         </span>
       </div>
-      <p className="text-[13px] font-medium leading-snug text-ink">{t.title}</p>
+      <p className="text-[13px] font-medium leading-snug text-ink">{ticket.title}</p>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-ink-3">
         <span className="flex items-center gap-1">
-          <span className={`size-1.5 rounded-full ${PRIORITY_DOT[t.priority]}`} aria-hidden="true" />
-          {PRIORITY_LABELS[t.priority]}
+          <span className={`size-1.5 rounded-full ${PRIORITY_DOT[ticket.priority]}`} aria-hidden="true" />
+          {say(PRIORITY_LABELS[ticket.priority])}
         </span>
-        {t.overdue ? (
-          <span className="font-semibold text-danger-text">overdue</span>
-        ) : t.dueAt ? (
-          <span>
-            reply by {formatDayMonth(t.dueAt)}, {formatTime(t.dueAt)}
-          </span>
+        {ticket.overdue ? (
+          <span className="font-semibold text-danger-text">{t('overdue')}</span>
+        ) : ticket.dueAt ? (
+          <span>{t('reply by {when}', { when: say(formatDateTime(ticket.dueAt)) })}</span>
         ) : null}
       </div>
-      {related && <p className="text-[11.5px] font-medium text-violet-text">Related to the handoff</p>}
+      {related && <p className="text-[11.5px] font-medium text-violet-text">{t('Related to the handoff')}</p>}
       {onResolve &&
         (resolving ? (
           <ResolveForm
-            ticketId={t.id}
+            ticketId={ticket.id}
             employeeName={employeeName}
             onResolve={onResolve}
             onClose={() => setResolving(false)}
@@ -173,11 +165,11 @@ function TicketRow({
           <button
             type="button"
             onClick={() => setResolving(true)}
-            aria-label={`Resolve ${ticketNumber(t.id)}`}
+            aria-label={t('Resolve {ticket}', { ticket: ticketNumber(ticket.id) })}
             className="mt-1 flex h-7 items-center gap-1.5 self-start rounded-md border border-ink/12 bg-paper px-2.5 text-[12px] font-semibold text-ink-2 shadow-field hover:bg-desk"
           >
             <CircleCheck className="size-3.5" aria-hidden="true" />
-            Resolve
+            {t('Resolve')}
           </button>
         ))}
     </li>
@@ -196,6 +188,7 @@ function ResolveForm({
   onResolve: OnResolve;
   onClose: () => void;
 }) {
+  const { t } = useTranslator();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -215,14 +208,14 @@ function ResolveForm({
   return (
     <form onSubmit={(e) => void submit(e)} className="mt-1 flex flex-col gap-2">
       <label className="flex flex-col gap-1 text-[12px] text-ink-2">
-        <span>How was it solved? {employeeName.split(' ')[0]} sees this too.</span>
+        <span>{t('How was it solved? {name} sees this too.', { name: employeeName.split(' ')[0]! })}</span>
         <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={3}
           maxLength={1000}
           autoFocus
-          placeholder="Optional"
+          placeholder={t('Optional')}
           className="resize-none rounded-md border border-ink/12 bg-paper px-2.5 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-cta"
         />
       </label>
@@ -238,7 +231,7 @@ function ResolveForm({
           className="flex h-7 items-center gap-1.5 rounded-md bg-cta px-2.5 text-[12px] font-semibold text-white hover:bg-cta-hover disabled:opacity-60"
         >
           {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-          Mark as resolved
+          {t('Mark as resolved')}
         </button>
         <button
           type="button"
@@ -246,7 +239,7 @@ function ResolveForm({
           disabled={busy}
           className="h-7 rounded-md px-2.5 text-[12px] font-medium text-ink-3 hover:bg-desk disabled:opacity-60"
         >
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>

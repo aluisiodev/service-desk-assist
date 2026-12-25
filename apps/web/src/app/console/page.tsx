@@ -2,8 +2,11 @@ import type { Metadata } from 'next';
 import { ConsoleView } from '@/components/console/console-view';
 import { requireUser } from '@/server/auth/session';
 import { container } from '@/server/container';
+import { requestTranslator } from '@/server/language';
 
-export const metadata: Metadata = { title: 'Analyst console' };
+export const generateMetadata = async (): Promise<Metadata> => ({
+  title: (await requestTranslator()).t('Analyst console'),
+});
 
 /** The analyst's conversation queue. */
 export default async function ConsolePage() {

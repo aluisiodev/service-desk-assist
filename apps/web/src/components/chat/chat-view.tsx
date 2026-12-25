@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { AgentStep, ChatMessage, ChatSnapshot, ConversationView } from '@/lib/chat';
 import { ChatApiError, draftAction, fetchSnapshot, sendMessage, startNewConversation } from '@/lib/chat-api';
 import { ChatActionsContext, type ChatActions } from './chat-actions';
+import { useTranslator } from '../language';
 import { TopBar } from '../top-bar';
 import { MessageItem } from './message-item';
 
@@ -31,6 +32,7 @@ interface ChatViewProps {
 }
 
 export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps) {
+  const { t, say } = useTranslator();
   const [conversation, setConversation] = useState<ConversationView>(initial.conversation);
   const [messages, setMessages] = useState<ChatMessage[]>(initial.messages);
   const [pendingText, setPendingText] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
   const withAgent = conversation.status === 'agent';
   const limitReached = withAgent && conversation.employeeMessageCount >= conversation.messageLimit;
   const closed = conversation.status === 'closed';
+  const used = { count: conversation.employeeMessageCount, limit: conversation.messageLimit };
   const canWrite = !sending && !closed;
 
   // Scrolls to the bottom when messages arrive, or when a notice takes some of their space.
@@ -97,7 +100,7 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
         setMessages((cur) => mergeMessages(cur, result.messages));
       } catch (err) {
         if (!saved) setInput(text);
-        setError(err instanceof ChatApiError ? err.message : 'Could not send it. Please try again.');
+        setError(err instanceof ChatApiError ? say(err.message) : t('Could not send it. Please try again.'));
       } finally {
         setPendingText(null);
         setWorking(false);
@@ -105,34 +108,37 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
         inputRef.current?.focus();
       }
     },
-    [canWrite],
+    [canWrite, say, t],
   );
 
-  const runDraftAction = useCallback(async (draftId: string, action: 'confirm' | 'cancel') => {
-    setError(null);
-    setWorking(true);
-    try {
-      const result = await draftAction(draftId, action);
-      setConversation(result.conversation);
-      setMessages((cur) => mergeMessages(cur, result.messages));
-    } catch (err) {
-      setError(err instanceof ChatApiError ? err.message : 'Could not finish it. Please try again.');
-    } finally {
-      setWorking(false);
-    }
-  }, []);
+  const runDraftAction = useCallback(
+    async (draftId: string, action: 'confirm' | 'cancel') => {
+      setError(null);
+      setWorking(true);
+      try {
+        const result = await draftAction(draftId, action);
+        setConversation(result.conversation);
+        setMessages((cur) => mergeMessages(cur, result.messages));
+      } catch (err) {
+        setError(err instanceof ChatApiError ? say(err.message) : t('Could not finish it. Please try again.'));
+      } finally {
+        setWorking(false);
+      }
+    },
+    [say, t],
+  );
 
   const actions: ChatActions = useMemo(
     () => ({
-      send: (t) => void send(t),
+      send: (text) => void send(text),
       draftAction: (id, action) => void runDraftAction(id, action),
       editDraft: () => {
-        setInput('I want to change the draft: ');
+        setInput(t('I want to change the draft: '));
         inputRef.current?.focus();
       },
       busy: working,
     }),
-    [send, runDraftAction, working],
+    [send, runDraftAction, working, t],
   );
 
   // Ctrl/⌘ + Enter confirms the pending draft of the last reply.
@@ -164,7 +170,7 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
       setMessages(snap.messages);
       inputRef.current?.focus();
     } catch (err) {
-      setError(err instanceof ChatApiError ? err.message : 'Could not start a new conversation.');
+      setError(err instanceof ChatApiError ? say(err.message) : t('Could not start a new conversation.'));
     }
   };
 
@@ -211,24 +217,24 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
 
   return (
     <ChatActionsContext.Provider value={actions}>
-      <TopBar here="Support">
+      <TopBar here={t('Support')}>
         <StatusPill conversation={conversation} engine={engine} />
         <button
           type="button"
           onClick={newConversation}
           disabled={sending}
           className="flex h-8 items-center gap-1.5 rounded-lg border border-ink/12 px-2.5 text-[12.5px] font-medium text-ink-2 hover:bg-desk disabled:opacity-50"
-          title="Close this conversation and start another"
+          title={t('Close this conversation and start another')}
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">New conversation</span>
+          <span className="hidden sm:inline">{t('New conversation')}</span>
         </button>
       </TopBar>
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto" aria-live="polite" aria-relevant="additions">
           <div className="mx-auto flex min-h-full w-full max-w-[808px] flex-col justify-end gap-5 px-5 pb-1 pt-7 sm:px-8">
-            {messages.length === 0 && !pendingMessage && <EmptyState onSend={send} />}
+            {messages.length === 0 && !pendingMessage && <EmptyState basic={isBasicMode(engine)} onSend={send} />}
             {messages.map((m, i) => (
               <MessageItem key={m.id} message={m} isLast={i === messages.length - 1 && canWrite} onSend={send} />
             ))}
@@ -250,7 +256,7 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
           )}
           <div className="flex min-h-12 items-end gap-2 rounded-xl border border-ink/12 bg-paper py-1.5 pl-4 pr-1.5 focus-within:border-cta">
             <label htmlFor="composer" className="sr-only">
-              Message
+              {t('Message')}
             </label>
             <textarea
               id="composer"
@@ -263,12 +269,12 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
               disabled={closed}
               placeholder={
                 closed
-                  ? 'Conversation closed.'
+                  ? t('Conversation closed.')
                   : limitReached
-                    ? 'Write and an analyst will continue with you…'
+                    ? t('Write and an analyst will continue with you…')
                     : conversation.status === 'agent'
-                      ? 'Write to the assistant…'
-                      : 'Write to the analyst…'
+                      ? t('Write to the assistant…')
+                      : t('Write to the analyst…')
               }
               className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none focus-visible:outline-none placeholder:text-ink-3 disabled:cursor-not-allowed"
             />
@@ -282,7 +288,7 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
               ) : (
                 <SendHorizontal className="size-3.5" aria-hidden="true" />
               )}
-              Send
+              {t('Send')}
             </button>
           </div>
           {!closed && (
@@ -290,11 +296,11 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
               <DataNotice aiNames={aiNames} privacyUrl={privacyUrl} />
               <p className={`ml-auto ${limitReached ? 'text-warning-text' : 'text-ink-3'}`}>
                 {limitReached
-                  ? 'Assistant limit reached: your next message goes to an analyst'
+                  ? t('Assistant limit reached: your next message goes to an analyst')
                   : withAgent
-                    ? `${conversation.employeeMessageCount}/${conversation.messageLimit} assistant messages in this session`
+                    ? t('{count}/{limit} assistant messages in this session', used)
                     : // With the team, the counter stops and resumes if the conversation goes back to the assistant.
-                      `${conversation.employeeMessageCount}/${conversation.messageLimit} with the assistant · paused while an analyst helps you`}
+                      t('{count}/{limit} with the assistant · paused while an analyst helps you', used)}
               </p>
             </div>
           )}
@@ -306,16 +312,19 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
 
 /** Who reads what the employee writes. Always visible, because it is in the chat that they decide what to write. */
 function DataNotice({ aiNames, privacyUrl }: Pick<ChatViewProps, 'aiNames' | 'privacyUrl'>) {
-  const readers =
-    aiNames.length > 0 ? `An AI (${aiNames.join(', ')}) and the support team read` : 'The support team reads';
+  const { t } = useTranslator();
   return (
     <p className="text-ink-3">
-      {readers} what you write. Do not send passwords.
+      {aiNames.length > 0
+        ? t('An AI ({names}) and the support team read what you write. Do not send passwords.', {
+            names: aiNames.join(', '),
+          })
+        : t('The support team reads what you write. Do not send passwords.')}
       {privacyUrl && (
         <>
           {' '}
           <a href={privacyUrl} target="_blank" rel="noreferrer" className="text-primary-text hover:underline">
-            How your data is used
+            {t('How your data is used')}
           </a>
         </>
       )}
@@ -323,23 +332,26 @@ function DataNotice({ aiNames, privacyUrl }: Pick<ChatViewProps, 'aiNames' | 'pr
   );
 }
 
+const isBasicMode = (engine: string) => engine.includes('no AI');
+
 function StatusPill({ conversation, engine }: { conversation: ConversationView; engine: string }) {
+  const { t, say } = useTranslator();
   if (conversation.status === 'agent') {
-    const basic = engine.includes('no AI');
+    const basic = isBasicMode(engine);
     return (
       <span
         className={`flex items-center gap-[7px] rounded-full px-2.5 py-[5px] text-[12.5px] font-semibold ${basic ? 'bg-warning-soft text-warning-text' : 'bg-success-soft text-success-text'}`}
-        title={`Answering: ${engine}`}
+        title={t('Answering: {engine}', { engine: say(engine) })}
       >
         <span className={`size-[7px] rounded-full ${basic ? 'bg-warning' : 'bg-success'}`} />
-        {basic ? 'Assistant in basic mode' : 'Assistant online'}
+        {basic ? t('Assistant in basic mode') : t('Assistant online')}
       </span>
     );
   }
   return (
     <span className="flex items-center gap-[7px] rounded-full bg-violet-soft px-2.5 py-[5px] text-[12.5px] font-semibold text-violet-text">
       <span className="size-[7px] rounded-full bg-violet" />
-      {CONVERSATION_STATUS_LABELS[conversation.status]}
+      {say(CONVERSATION_STATUS_LABELS[conversation.status])}
     </span>
   );
 }
@@ -351,6 +363,7 @@ function TeamBanner({
   conversation: ConversationView;
   onNewConversation: () => void;
 }) {
+  const { t } = useTranslator();
   if (conversation.status === 'closed') {
     return (
       <div
@@ -358,13 +371,15 @@ function TeamBanner({
         role="status"
       >
         <CircleCheck className="size-4 shrink-0 text-success-text" aria-hidden="true" />
-        <span className="flex-1">This conversation has been closed. If you need anything else, start another one.</span>
+        <span className="flex-1">
+          {t('This conversation has been closed. If you need anything else, start another one.')}
+        </span>
         <button
           type="button"
           onClick={onNewConversation}
           className="h-8 rounded-lg bg-cta px-3 text-[12.5px] font-semibold text-white hover:bg-cta-hover"
         >
-          Start new conversation
+          {t('Start new conversation')}
         </button>
       </div>
     );
@@ -376,7 +391,7 @@ function TeamBanner({
         role="status"
       >
         <Hand className="size-4 shrink-0" aria-hidden="true" />
-        Waiting for an analyst. Service-desk assist is paused; your messages are saved for whoever helps you.
+        {t('Waiting for an analyst. Service-desk assist is paused; your messages are saved for whoever helps you.')}
       </p>
     );
   }
@@ -387,28 +402,31 @@ function TeamBanner({
         role="status"
       >
         <Headset className="size-4 shrink-0" aria-hidden="true" />
-        {conversation.assignedAnalystName ?? 'An analyst'} is helping you.
+        {conversation.assignedAnalystName
+          ? t('{name} is helping you.', { name: conversation.assignedAnalystName })
+          : t('An analyst is helping you.')}
       </p>
     );
   }
   return null;
 }
 
-function EmptyState({ onSend }: { onSend: (t: string) => void }) {
+function EmptyState({ basic, onSend }: { basic: boolean; onSend: (text: string) => void }) {
+  const { t } = useTranslator();
   const suggestions = [
     'What is the status of my tickets?',
     'My VPN shows error 809',
     'What are the service desk hours?',
-  ];
+  ] as const;
   return (
     <div className="flex flex-col items-start gap-4 pb-6">
       <span className="grid size-10 place-items-center rounded-full bg-primary-soft">
         <Bot className="size-5 text-primary-text" aria-hidden="true" />
       </span>
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-[30px] leading-tight tracking-[-0.5px] text-ink">How can I help?</h1>
+        <h1 className="font-display text-[30px] leading-tight tracking-[-0.5px] text-ink">{t('How can I help?')}</h1>
         <p className="text-[14.5px] text-ink-3">
-          Describe the problem in your own words. I check your tickets and the help center.
+          {t('Describe the problem in your own words. I check your tickets and the help center.')}
         </p>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -416,10 +434,11 @@ function EmptyState({ onSend }: { onSend: (t: string) => void }) {
           <button
             key={s}
             type="button"
-            onClick={() => onSend(s)}
+            // The rules of basic mode only read English.
+            onClick={() => onSend(basic ? s : t(s))}
             className="rounded-lg border border-rule bg-paper px-3 py-[7px] text-[13.5px] font-medium text-ink hover:border-primary hover:bg-primary-soft hover:text-primary-text"
           >
-            {s}
+            {t(s)}
           </button>
         ))}
       </div>
@@ -429,6 +448,7 @@ function EmptyState({ onSend }: { onSend: (t: string) => void }) {
 
 /** While the agent works: the actions show up one by one, in real time. */
 function WorkingLine({ steps }: { steps: readonly AgentStep[] }) {
+  const { t, say } = useTranslator();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]" role="status" aria-live="polite">
       <span className="font-semibold text-ink">Service-desk assist</span>
@@ -442,12 +462,12 @@ function WorkingLine({ steps }: { steps: readonly AgentStep[] }) {
           ) : (
             <Check className="size-3" aria-hidden="true" />
           )}
-          {s.label}
+          {say(s.label)}
         </span>
       ))}
       <span className="flex items-center gap-1.5 text-ink-3">
         <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-        {steps.length === 0 ? 'reading your message…' : 'working…'}
+        {steps.length === 0 ? t('reading your message…') : t('working…')}
       </span>
     </div>
   );

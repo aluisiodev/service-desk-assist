@@ -3,9 +3,12 @@ import { notFound } from 'next/navigation';
 import { ConsoleView } from '@/components/console/console-view';
 import { requireUser } from '@/server/auth/session';
 import { container } from '@/server/container';
+import { requestTranslator } from '@/server/language';
 import { ConversationError } from '@/server/conversations/errors';
 
-export const metadata: Metadata = { title: 'Analyst console' };
+export const generateMetadata = async (): Promise<Metadata> => ({
+  title: (await requestTranslator()).t('Analyst console'),
+});
 
 /** A conversation open in the console (direct link, e.g. /console/c_…). */
 export default async function ConsoleConversationPage({ params }: { params: Promise<{ id: string }> }) {

@@ -5,6 +5,7 @@ import { CircleCheck, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatMessage } from '@/lib/chat';
 import { formatTime, initials } from '@/lib/format';
+import { useTranslator } from '../language';
 import { MessageItem } from '../chat/message-item';
 
 /** Saves a reply to a ticket and returns what went wrong, or null. */
@@ -38,6 +39,7 @@ export function ConsoleMessage({
   suggestedTicket: string | null;
   onSave: OnSaveReply;
 }) {
+  const { t } = useTranslator();
   if (m.role === 'employee') {
     return (
       <div className="flex flex-col gap-1.5">
@@ -45,7 +47,7 @@ export function ConsoleMessage({
           <span className="grid size-5 place-items-center rounded-full bg-desk text-[10px] font-bold text-ink-2">
             {initials(m.authorName ?? 'E')}
           </span>
-          <span className="font-semibold text-ink">{m.authorName ?? 'Employee'}</span>
+          <span className="font-semibold text-ink">{m.authorName ?? t('Employee')}</span>
           <span className="text-ink-3">{formatTime(m.createdAt)}</span>
         </p>
         <p
@@ -63,7 +65,7 @@ export function ConsoleMessage({
       <div className="flex flex-col items-end gap-1.5">
         <p className="flex items-center gap-2 text-[12.5px]">
           <span className="text-ink-3">
-            {mine ? 'you' : 'analyst'} · {formatTime(m.createdAt)}
+            {mine ? t('you') : t('analyst')} · {formatTime(m.createdAt)}
           </span>
           <span className="font-semibold text-ink">{m.authorName}</span>
           <span className="grid size-5 place-items-center rounded-full bg-violet-soft text-[10px] font-bold text-violet-text">
@@ -78,7 +80,7 @@ export function ConsoleMessage({
         {savedTo ? (
           <p className="flex items-center gap-1 text-[12px] text-ink-3">
             <CircleCheck className="size-3.5 text-success-text" aria-hidden="true" />
-            Saved to {ticketNumber(savedTo)}
+            {t('Saved to {ticket}', { ticket: ticketNumber(savedTo) })}
           </p>
         ) : (
           mine &&
@@ -108,6 +110,7 @@ function OnlyInChat({
   suggested: string | null;
   onSave: (ticketId: string) => Promise<string | null>;
 }) {
+  const { t } = useTranslator();
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(suggested ?? '');
   const [busy, setBusy] = useState(false);
@@ -122,13 +125,13 @@ function OnlyInChat({
   if (!open) {
     return (
       <p className="flex items-center gap-1.5 text-[12px] text-ink-3">
-        Only in the chat
+        {t('Only in the chat')}
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="font-medium text-primary-text underline-offset-2 hover:underline"
         >
-          Save to a ticket
+          {t('Save to a ticket')}
         </button>
       </p>
     );
@@ -148,7 +151,7 @@ function OnlyInChat({
     >
       <div className="flex max-w-full items-center gap-1.5">
         <select
-          aria-label="Ticket for this reply"
+          aria-label={t('Ticket for this reply')}
           value={chosen}
           onChange={(e) => setChosen(e.target.value)}
           required
@@ -156,11 +159,11 @@ function OnlyInChat({
           className="h-7 min-w-0 max-w-[300px] truncate rounded-md border border-ink/12 bg-paper px-1.5 text-[12px] font-medium text-ink-2"
         >
           <option value="" disabled>
-            choose a ticket
+            {t('choose a ticket')}
           </option>
-          {tickets.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title ? `${ticketNumber(t.id)} · ${t.title}` : ticketNumber(t.id)}
+          {tickets.map(({ id, title }) => (
+            <option key={id} value={id}>
+              {title ? `${ticketNumber(id)} · ${title}` : ticketNumber(id)}
             </option>
           ))}
         </select>
@@ -170,7 +173,7 @@ function OnlyInChat({
           className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-cta px-2.5 font-semibold text-white hover:bg-cta-hover disabled:opacity-60"
         >
           {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-          Save
+          {t('Save')}
         </button>
         <button
           type="button"
@@ -178,7 +181,7 @@ function OnlyInChat({
           disabled={busy}
           className="h-7 shrink-0 rounded-md px-2 font-medium hover:bg-desk disabled:opacity-60"
         >
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
       {error ? (
@@ -186,7 +189,7 @@ function OnlyInChat({
           {error}
         </span>
       ) : (
-        <span>Counts as a support reply for the deadline, from now.</span>
+        <span>{t('Counts as a support reply for the deadline, from now.')}</span>
       )}
     </form>
   );

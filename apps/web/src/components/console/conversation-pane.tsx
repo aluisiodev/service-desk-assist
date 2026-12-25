@@ -26,6 +26,7 @@ import {
 } from '@/lib/console';
 import { formatTime, initials } from '@/lib/format';
 import { ChatActionsContext, type ChatActions } from '../chat/chat-actions';
+import { useTranslator } from '../language';
 import { StatusBadge } from './badge';
 import { ConsoleMessage, type OnSaveReply } from './console-message';
 import { HandoffDue } from './handoff-due';
@@ -73,6 +74,7 @@ export function ConversationPane({
   onBack,
   onTogglePanel,
 }: Props) {
+  const { t } = useTranslator();
   const [expandTraces, setExpandTraces] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const allowed = allowedActions(c, viewer);
@@ -87,12 +89,15 @@ export function ConversationPane({
   }, [c.id, messages.length, c.status, openTickets.length]);
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={`Conversation with ${c.employee.name}`}>
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      aria-label={t('Conversation with {name}', { name: c.employee.name })}
+    >
       <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-rule px-4 py-2.5 sm:px-6">
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back to the queue"
+          aria-label={t('Back to the queue')}
           className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-desk lg:hidden"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -111,28 +116,28 @@ export function ConversationPane({
             type="button"
             onClick={() => setExpandTraces((v) => !v)}
             aria-pressed={expandTraces}
-            aria-label="Decisions"
-            title="Open the decision record of every agent reply"
+            aria-label={t('Decisions')}
+            title={t('Open the decision record of every agent reply')}
             className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium ${
               expandTraces ? 'bg-primary-soft text-primary-text' : 'text-ink-2 hover:bg-desk'
             }`}
           >
             <ListTree className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Decisions</span>
+            <span className="hidden sm:inline">{t('Decisions')}</span>
           </button>
           <button
             type="button"
             onClick={onTogglePanel}
-            aria-label="Tickets"
-            title="Employee and tickets"
+            aria-label={t('Tickets')}
+            title={t('Employee and tickets')}
             className="flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] font-medium text-ink-2 hover:bg-desk min-[1360px]:hidden"
           >
             <PanelRight className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Tickets</span>
+            <span className="hidden sm:inline">{t('Tickets')}</span>
           </button>
           {allowed.return && (
             <ActionButton
-              label="Hand back to agent"
+              label={t('Hand back to agent')}
               icon={<Bot className="size-3.5" aria-hidden="true" />}
               busy={busy === 'return'}
               disabled={busy !== null}
@@ -141,7 +146,7 @@ export function ConversationPane({
           )}
           {allowed.close && (
             <ActionButton
-              label="Close"
+              label={t('Close')}
               icon={<CircleCheck className="size-3.5" aria-hidden="true" />}
               busy={busy === 'close'}
               disabled={busy !== null}
@@ -151,7 +156,7 @@ export function ConversationPane({
           {allowed.assume && (
             <ActionButton
               primary
-              label="Take"
+              label={t('Take')}
               icon={<Hand className="size-3.5" aria-hidden="true" />}
               busy={busy === 'assume'}
               disabled={busy !== null}
@@ -249,6 +254,7 @@ function HandoffSummary({
   now: Date;
   pinned?: boolean;
 }) {
+  const { t, say } = useTranslator();
   const h = c.handoff!;
   const [expanded, setExpanded] = useState(false);
   const long = h.summary.length > 180;
@@ -257,15 +263,15 @@ function HandoffSummary({
       className={`flex flex-col gap-2 ${
         pinned ? '' : 'rounded-2xl border border-violet/30 bg-paper px-[18px] py-4 shadow-card'
       }`}
-      aria-label="Handoff summary"
+      aria-label={t('Handoff summary')}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-3">
         <Sparkles className="size-3.5 text-violet-text" aria-hidden="true" />
-        <span className="font-semibold text-violet-text">Handoff summary</span>
+        <span className="font-semibold text-violet-text">{t('Handoff summary')}</span>
         <span className="size-[3px] rounded-full bg-rule" />
-        <span>{h.group} support</span>
+        <span>{t('{group} support', { group: h.group })}</span>
         <span className="size-[3px] rounded-full bg-rule" />
-        <span>at {formatTime(h.at)}</span>
+        <span>{t('at {time}', { time: formatTime(h.at) })}</span>
         {c.status === 'waiting_analyst' && (
           <>
             <span className="size-[3px] rounded-full bg-rule" />
@@ -274,20 +280,23 @@ function HandoffSummary({
         )}
       </div>
       <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
-        <dt className="text-ink-3">Reason</dt>
+        <dt className="text-ink-3">{t('Reason')}</dt>
         <dd className="font-medium text-ink">
-          {HANDOFF_REASON_LABELS[h.reason]}
+          {say(HANDOFF_REASON_LABELS[h.reason])}
           {h.confidence !== null && h.reason === 'low_confidence' && (
-            <span className="font-normal text-ink-3"> · confidence {Math.round(h.confidence * 100)}%</span>
+            <span className="font-normal text-ink-3">
+              {' '}
+              · {t('confidence {percent}', { percent: `${Math.round(h.confidence * 100)}%` })}
+            </span>
           )}
         </dd>
         {h.ticketId && (
           <>
-            <dt className="text-ink-3">Ticket</dt>
+            <dt className="text-ink-3">{t('Ticket')}</dt>
             <dd className="font-data text-[12.5px] font-medium text-ink">{ticketNumber(h.ticketId)}</dd>
           </>
         )}
-        <dt className="text-ink-3">Case</dt>
+        <dt className="text-ink-3">{t('Case')}</dt>
         <dd className="leading-normal text-ink-2">
           <span className={`whitespace-pre-wrap ${pinned && long && !expanded ? 'line-clamp-2' : ''}`}>
             {h.summary}
@@ -298,7 +307,7 @@ function HandoffSummary({
               onClick={() => setExpanded((v) => !v)}
               className="mt-0.5 text-[12.5px] font-medium text-primary-text hover:underline"
             >
-              {expanded ? 'see less' : 'see full summary'}
+              {expanded ? t('see less') : t('see full summary')}
             </button>
           )}
         </dd>
@@ -327,6 +336,7 @@ function Composer({
   onReply: (text: string, ticketId: string | null) => Promise<boolean>;
 }) {
   const [text, setText] = useState('');
+  const { t } = useTranslator();
   const [chosen, setChosen] = useState<string>();
   /**
    * Off for every new reply. An update counts as a support reply for the deadline of the ticket,
@@ -362,13 +372,15 @@ function Composer({
 
   const notice =
     c.status === 'closed'
-      ? 'Conversation closed.'
+      ? t('Conversation closed.')
       : c.status === 'waiting_analyst'
-        ? 'Take the conversation to reply. In the meantime, Service-desk assist stays paused.'
+        ? t('Take the conversation to reply. In the meantime, Service-desk assist stays paused.')
         : c.status === 'agent'
-          ? 'Service-desk assist is handling it. Take it to talk directly to the employee.'
+          ? t('Service-desk assist is handling it. Take it to talk directly to the employee.')
           : c.assignedAnalystId !== viewer.id
-            ? `${c.assignedAnalystName ?? 'Another analyst'} is handling this conversation.`
+            ? c.assignedAnalystName
+              ? t('{name} is handling this conversation.', { name: c.assignedAnalystName })
+              : t('Another analyst is handling this conversation.')
             : null;
 
   return (
@@ -385,7 +397,7 @@ function Composer({
             className="flex min-h-12 items-end gap-2 rounded-xl border border-ink/12 bg-paper py-1.5 pl-4 pr-1.5 focus-within:border-cta"
           >
             <label htmlFor="analyst-composer" className="sr-only">
-              Reply to {c.employee.name}
+              {t('Reply to {name}', { name: c.employee.name })}
             </label>
             <textarea
               id="analyst-composer"
@@ -395,7 +407,7 @@ function Composer({
               onKeyDown={onKeyDown}
               rows={1}
               maxLength={2000}
-              placeholder={`Reply to ${c.employee.name.split(' ')[0]}…`}
+              placeholder={t('Reply to {name}…', { name: c.employee.name.split(' ')[0]! })}
               className="max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-[14.5px] text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none"
             />
             <button
@@ -408,7 +420,7 @@ function Composer({
               ) : (
                 <SendHorizontal className="size-3.5" aria-hidden="true" />
               )}
-              Send
+              {t('Send')}
             </button>
           </form>
           {options.length > 0 && (
@@ -422,15 +434,15 @@ function Composer({
                     onChange={(e) => setIsUpdate(e.target.checked)}
                     className="size-3.5 accent-cta"
                   />
-                  Save as an update of
+                  {t('Save as an update of')}
                 </label>
                 <select
-                  aria-label="Ticket to update"
+                  aria-label={t('Ticket to update')}
                   value={ticketId ?? ''}
                   onChange={(e) => setChosen(e.target.value)}
                   className="h-7 min-w-0 max-w-[340px] flex-1 truncate rounded-md border border-ink/12 bg-paper px-1.5 text-[12.5px] font-medium text-ink-2"
                 >
-                  {ticketId === null && <option value="">choose a ticket</option>}
+                  {ticketId === null && <option value="">{t('choose a ticket')}</option>}
                   {options.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.title ? `${ticketNumber(o.id)} · ${o.title}` : ticketNumber(o.id)}
@@ -438,7 +450,7 @@ function Composer({
                   ))}
                 </select>
               </div>
-              {isUpdate && ticketId !== null && <span>Counts as a support reply for the deadline.</span>}
+              {isUpdate && ticketId !== null && <span>{t('Counts as a support reply for the deadline.')}</span>}
             </div>
           )}
         </>
@@ -450,7 +462,7 @@ function Composer({
               {nothingSaved && (
                 <span className="font-medium text-warning-text">
                   {' '}
-                  None of your replies is in a ticket. You can still save one above.
+                  {t('None of your replies is in a ticket. You can still save one above.')}
                 </span>
               )}
             </span>

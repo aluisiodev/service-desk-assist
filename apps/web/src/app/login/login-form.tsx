@@ -2,9 +2,11 @@
 
 import { ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react';
 import { useActionState, useId, useState, type ReactNode } from 'react';
+import { useTranslator } from '@/components/language';
 import { login, type LoginState } from './actions';
 
 export function LoginForm({ sampleData }: { sampleData: boolean }) {
+  const { t, say } = useTranslator();
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -18,14 +20,18 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
       aria-describedby={state.error ? ids.error : undefined}
     >
       <div className="flex flex-col gap-[18px]">
-        <Field label="Corporate email" htmlFor={ids.email} error={state.fieldErrors?.email}>
+        <Field
+          label={t('Corporate email')}
+          htmlFor={ids.email}
+          error={state.fieldErrors?.email && say(state.fieldErrors.email)}
+        >
           <Mail className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
           <input
             id={ids.email}
             name="email"
             type="email"
             autoComplete="username"
-            placeholder="first.last@company.com"
+            placeholder={t('first.last@company.com')}
             defaultValue={state.email ?? ''}
             required
             autoFocus
@@ -34,7 +40,11 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
           />
         </Field>
 
-        <Field label="Password" htmlFor={ids.password} error={state.fieldErrors?.password}>
+        <Field
+          label={t('Password')}
+          htmlFor={ids.password}
+          error={state.fieldErrors?.password && say(state.fieldErrors.password)}
+        >
           <LockKeyhole className="size-4 shrink-0 text-ink-3 group-focus-within:text-primary-text" aria-hidden="true" />
           <input
             id={ids.password}
@@ -49,7 +59,7 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             className="grid size-[30px] shrink-0 place-items-center rounded-md text-ink-3 hover:bg-desk"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-label={showPassword ? t('Hide password') : t('Show password')}
           >
             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>
@@ -66,7 +76,7 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
           <span className="grid size-[18px] place-items-center rounded-md border border-ink/20 bg-paper peer-checked:border-cta peer-checked:bg-cta peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cta">
             {remember && <Check className="size-3 text-white" strokeWidth={3} aria-hidden="true" />}
           </span>
-          Keep me signed in on this computer
+          {t('Keep me signed in on this computer')}
         </label>
       </div>
 
@@ -76,7 +86,7 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
           role="alert"
           className="-mt-2 rounded-lg bg-danger-soft px-3.5 py-2.5 text-[13.5px] text-danger-text"
         >
-          {state.error}
+          {say(state.error)}
         </p>
       )}
 
@@ -87,19 +97,19 @@ export function LoginForm({ sampleData }: { sampleData: boolean }) {
       >
         {pending ? (
           <>
-            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> Signing in…
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> {t('Signing in…')}
           </>
         ) : (
           <>
-            Sign in <ArrowRight className="size-4" aria-hidden="true" />
+            {t('Sign in')} <ArrowRight className="size-4" aria-hidden="true" />
           </>
         )}
       </button>
 
       <p className="border-t border-rule pt-4 text-[12.5px] leading-normal text-ink-3">
         {sampleData
-          ? 'Use an email from the sample data (e.g. ana.souza@example.com) and any password.'
-          : 'Anyone who knows an email can enter. Do not use this sign-in with real data.'}
+          ? t('Use an email from the sample data (e.g. ana.souza@example.com) and any password.')
+          : t('Anyone who knows an email can enter. Do not use this sign-in with real data.')}
       </p>
     </form>
   );

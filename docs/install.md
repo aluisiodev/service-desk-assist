@@ -19,7 +19,7 @@ HOLIDAYS=2026-12-25,2027-01-01
 SLA_HIGH='2 business hours'
 ```
 
-To apply a change, run `docker compose up -d` again (`docker compose restart` does not read `.env`) or restart `npm run dev`. The deadlines of open tickets are calculated again with the new rules. The screens are in English only for now.
+To apply a change, run `docker compose up -d` again (`docker compose restart` does not read `.env`) or restart `npm run dev`. The deadlines of open tickets are calculated again with the new rules. The screens are in English and Portuguese: they follow the language of the browser, and each person can change it with the button in the menu. The assistant replies in English for now.
 
 ## Commands
 

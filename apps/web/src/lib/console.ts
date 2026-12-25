@@ -9,6 +9,7 @@ import {
   type SupportGroup,
 } from '@sda/domain';
 import { z } from 'zod';
+import type { ScreenLabel } from './i18n';
 import { ChatMessageSchema, TicketSummarySchema, type ChatMessage, type TicketSummary } from './chat';
 
 /**
@@ -19,12 +20,12 @@ import { ChatMessageSchema, TicketSummarySchema, type ChatMessage, type TicketSu
 export const QUEUE_FILTERS = ['all', 'for_you', 'with_agent', 'mine'] as const;
 export type QueueFilter = (typeof QUEUE_FILTERS)[number];
 
-export const QUEUE_FILTER_LABELS: Record<QueueFilter, string> = {
+export const QUEUE_FILTER_LABELS = {
   all: 'All',
   for_you: 'For you',
   with_agent: 'With agent',
   mine: 'Mine',
-};
+} as const satisfies Record<QueueFilter, ScreenLabel>;
 
 /** Handoff data: why, to whom, how confident and until when to reply. */
 export const HandoffInfoSchema = z.object({

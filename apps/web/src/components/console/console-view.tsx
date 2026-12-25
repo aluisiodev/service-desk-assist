@@ -23,6 +23,8 @@ import {
   saveReply,
   sendAnalystMessage,
 } from '@/lib/console-api';
+import type { Translator } from '@/lib/i18n';
+import { useTranslator } from '../language';
 import { ConversationPane } from './conversation-pane';
 import { EmployeePanel, type TicketsState } from './employee-panel';
 import { QueuePane } from './queue-pane';
@@ -40,7 +42,8 @@ function mergeMessages(current: readonly ChatMessage[], incoming: readonly ChatM
   return [...byId.values()].sort((a, b) => a.seq - b.seq);
 }
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof ChatApiError ? err.message : fallback);
+const messageOf = (err: unknown, say: Translator['say'], fallback: string) =>
+  err instanceof ChatApiError ? say(err.message) : fallback;
 
 interface Props {
   readonly initialItems: readonly QueueItem[];
@@ -51,6 +54,7 @@ interface Props {
 }
 
 export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }: Props) {
+  const { t, say } = useTranslator();
   const [items, setItems] = useState<readonly QueueItem[]>(initialItems);
   const [filter, setFilter] = useState<QueueFilter>(() =>
     initialItems.some((i) => matchesFilter(i, 'for_you', viewer)) ? 'for_you' : 'all',
@@ -120,17 +124,20 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
     return () => clearInterval(timer);
   }, [selectedId, lastSeq, busy]);
 
-  const loadTickets = useCallback(async (id: string, quiet = false) => {
-    if (!quiet) setTickets({ status: 'loading' });
-    try {
-      const loaded = await fetchEmployeeTickets(id);
-      if (selectedRef.current === id) setTickets({ status: 'ok', ...loaded });
-    } catch (err) {
-      if (selectedRef.current === id && !quiet) {
-        setTickets({ status: 'error', message: messageOf(err, 'Could not load the tickets.') });
+  const loadTickets = useCallback(
+    async (id: string, quiet = false) => {
+      if (!quiet) setTickets({ status: 'loading' });
+      try {
+        const loaded = await fetchEmployeeTickets(id);
+        if (selectedRef.current === id) setTickets({ status: 'ok', ...loaded });
+      } catch (err) {
+        if (selectedRef.current === id && !quiet) {
+          setTickets({ status: 'error', message: messageOf(err, say, t('Could not load the tickets.')) });
+        }
       }
-    }
-  }, []);
+    },
+    [say, t],
+  );
 
   useEffect(() => {
     if (!selectedId) return undefined;
@@ -142,8 +149,8 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
   // The tab title shows how many conversations are waiting for the analyst's group.
   const waitingForMe = useMemo(() => items.filter((i) => matchesFilter(i, 'for_you', viewer)).length, [items, viewer]);
   useEffect(() => {
-    document.title = `${waitingForMe > 0 ? `(${waitingForMe}) ` : ''}Analyst console · Service-desk assist`;
-  }, [waitingForMe]);
+    document.title = `${waitingForMe > 0 ? `(${waitingForMe}) ` : ''}${t('Analyst console')} · Service-desk assist`;
+  }, [waitingForMe, t]);
 
   const select = useCallback(
     async (id: string) => {
@@ -162,10 +169,10 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
         setMessages(snap.messages);
         setSavedReplies(snap.savedReplies);
       } catch (err) {
-        setError(messageOf(err, 'Could not open the conversation.'));
+        setError(messageOf(err, say, t('Could not open the conversation.')));
       }
     },
-    [items],
+    [items, say, t],
   );
 
   const back = () => {
@@ -184,7 +191,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       setConversation(snap.conversation);
       setMessages((cur) => mergeMessages(cur, snap.messages));
     } catch (err) {
-      setError(messageOf(err, 'Could not complete the action.'));
+      setError(messageOf(err, say, t('Could not complete the action.')));
       // Another analyst may have changed the conversation: show the current state.
       try {
         const snap = await fetchConversation(selectedId);
@@ -207,12 +214,12 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       const { message, savedTo, ticketWarning } = await sendAnalystMessage(selectedId, text, ticketId);
       setMessages((cur) => mergeMessages(cur, [message]));
       if (savedTo) setSavedReplies((cur) => ({ ...cur, [message.id]: savedTo }));
-      setError(ticketWarning);
+      setError(ticketWarning && say(ticketWarning));
       if (ticketId) void loadTickets(selectedId, true);
       void refreshQueue();
       return true;
     } catch (err) {
-      setError(messageOf(err, 'Could not send the reply.'));
+      setError(messageOf(err, say, t('Could not send the reply.')));
       return false;
     } finally {
       setBusy(null);
@@ -227,7 +234,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       if (selectedRef.current === selectedId) setSavedReplies((cur) => ({ ...cur, [messageId]: saved.ticketId }));
       return null;
     } catch (err) {
-      return messageOf(err, 'Could not save the reply to the ticket.');
+      return messageOf(err, say, t('Could not save the reply to the ticket.'));
     } finally {
       void loadTickets(selectedId, true);
     }
@@ -244,7 +251,7 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
       }
       return null;
     } catch (err) {
-      return messageOf(err, 'Could not resolve the ticket.');
+      return messageOf(err, say, t('Could not resolve the ticket.'));
     } finally {
       // The list shows the real state, also when somebody else had already resolved it.
       await loadTickets(selectedId, true);
@@ -316,8 +323,9 @@ export function ConsoleView({ initialItems, initialSnapshot, viewer, serverNow }
         <div className="hidden flex-1 flex-col items-center justify-center gap-3 bg-desk/40 px-8 text-center lg:flex">
           <MessagesSquare className="size-6 text-ink-3" aria-hidden="true" />
           <p className="max-w-sm text-[14px] text-ink-3">
-            Choose a conversation from the queue. You will see the full history, the reason for the handoff and every
-            decision the agent made.
+            {t(
+              'Choose a conversation from the queue. You will see the full history, the reason for the handoff and every decision the agent made.',
+            )}
           </p>
           {error && <p className="text-[13px] text-danger-text">{error}</p>}
         </div>
