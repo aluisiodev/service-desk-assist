@@ -24,6 +24,7 @@ In three layers, from the cheapest to the most expensive:
 | Google Workspace | The Apps Script code (form and daily robot) runs in Node with imitations of the spreadsheet, the email and the API; the app routes run against the real service desk |
 | Evals | `npm run evals`: 149 cases, against the AIs configured in `.env`. The cases themselves are tested without AI: an ideal agent must pass each one and a careless one must fail |
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling, screens in Portuguese |
+| Load | `npm run load:test`: up to 1,000 simulated people in the chat and the console, without AI: [results and limits](load-test.md). Run by hand, not on GitHub, because the numbers depend on the machine |
 
 In numbers: **1,088 unit and integration tests** (`npm test`) and **23 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 

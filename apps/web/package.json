@@ -18,7 +18,8 @@
     "agent:models": "tsx scripts/list-models.ts",
     "doctor": "tsx --conditions=react-server scripts/doctor.ts",
     "evals": "tsx evals/run.ts",
-    "benchmark:workspace": "tsx scripts/workspace-benchmark.ts"
+    "benchmark:workspace": "tsx scripts/workspace-benchmark.ts",
+    "load:test": "tsx scripts/load-test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.147",

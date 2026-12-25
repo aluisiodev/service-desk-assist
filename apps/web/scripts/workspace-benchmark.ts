@@ -18,6 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
 import { loadGs } from '../../../integrations/google-workspace/test/load-gs';
+import { percentile, PROBLEMS, untilReady, wait } from './benchmark-kit';
 
 const TOTAL = Number(process.argv[2] ?? 100);
 if (!Number.isInteger(TOTAL) || TOTAL < 1 || TOTAL > 100) throw new Error('Choose from 1 to 100 tickets.');
@@ -41,6 +42,7 @@ const env = {
   SERVICE_DESK_DATABASE_URL: deskDatabase,
   SERVICE_DESK_DATABASE_AUTH_TOKEN: '',
   SERVICE_DESK_URL: `http://localhost:${DESK_PORT}`,
+  TICKET_SYSTEM: 'builtin',
   APP_DATABASE_URL: `file:${join(mkdtempSync(join(tmpdir(), 'sda-benchmark-')), 'app.db')}`,
   APP_DATABASE_AUTH_TOKEN: '',
   CHAOS_FAILURE_RATE: String(FAILURE_RATE),
@@ -60,29 +62,6 @@ const policy = loadGs<{
 }>(['src/Mapping.gs'], ['MAX_ATTEMPTS', 'shouldRetry', 'retryDelayMs']);
 
 const PEOPLE = ['ana.souza', 'bruno.tavares', 'carla.mendes', 'diego.ramos', 'elisa.prado'];
-/** Different problems, because the service desk refuses a nearly identical ticket from the same person. */
-const PROBLEMS = [
-  'Printer on the third floor jams',
-  'Webcam shows a black image',
-  'Headset microphone is muted',
-  'Docking station does not charge',
-  'Projector flickers during presentations',
-  'Badge reader rejects my card',
-  'Calendar invitations arrive twice',
-  'Spreadsheet macro stopped working',
-  'Browser extension was blocked',
-  'Antivirus quarantined an installer',
-  'Shared mailbox disappeared',
-  'Meeting room tablet is frozen',
-  'Keyboard types wrong characters',
-  'Backup drive is not recognized',
-  'Digital certificate expired',
-  'Scanner sends blurry files',
-  'Phone extension has no dial tone',
-  'Database report times out',
-  'Wireless mouse disconnects',
-  'License for the design tool ended',
-];
 const ticketNumber = (i: number) => ({
   email: `${PEOPLE[i % PEOPLE.length]}@example.com`,
   type: 'INC',
@@ -94,8 +73,6 @@ const ticketNumber = (i: number) => ({
   hasWorkaround: i % 10 !== 0,
   sameDayCommitment: false,
 });
-
-const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 interface Sent {
   readonly http: number;
@@ -129,21 +106,6 @@ async function countTickets(): Promise<number> {
   return Number(rows[0]!['n']);
 }
 
-async function untilReady(url: string): Promise<void> {
-  for (let i = 0; i < 60; i++) {
-    if (
-      await fetch(url).then(
-        () => true,
-        () => false,
-      )
-    )
-      return;
-    await wait(500);
-  }
-  throw new Error(`${url} did not start.`);
-}
-
-const percentile = (sorted: readonly number[], p: number) => sorted[Math.ceil((p / 100) * sorted.length) - 1]!;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
 
 const children: ChildProcess[] = [];

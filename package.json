@@ -38,6 +38,7 @@
     "test:e2e": "playwright test",
     "evals": "npm run evals -w @sda/web",
     "benchmark:workspace": "npm run benchmark:workspace -w @sda/web --",
+    "load:test": "npm run load:test -w @sda/web --",
     "agent:smoke": "npm run agent:smoke -w @sda/web",
     "agent:models": "npm run agent:models -w @sda/web",
     "format": "prettier --write .",

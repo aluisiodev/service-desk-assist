@@ -33,6 +33,7 @@ To apply a change, run `docker compose up -d` again (`docker compose restart` do
 | `npm run test:e2e` | End-to-end browser tests (Playwright). The first time: `npx playwright install chromium` |
 | `npm run evals` | Evals of the agent's decisions against the real AI (every provider configured in `.env`), with an error rate: [how they work](evals.md) |
 | `npm run benchmark:workspace` | Measures the Google Workspace integration with simulated outages (after `npm run build`) and saves the result to `docs/benchmarks` |
+| `npm run load:test` | Measures how many people the app can serve at the same time (after `npm run build`), with temporary databases and no AI: [how to read it](load-test.md) |
 | `npm run agent:smoke` | Talks to the real AI and shows every decision (manual inspection) |
 | `npm run agent:models` | Lists the models your `.env` keys can use |
 | `npm run typecheck` | Strict type checking in every package |
