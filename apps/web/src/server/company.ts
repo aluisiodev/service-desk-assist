@@ -6,6 +6,7 @@ import {
   type SupportPolicy,
 } from '@sda/domain';
 import { z } from 'zod';
+import { LANGUAGES, type Language } from '../lib/i18n';
 import { DEFAULT_TIME_ZONE } from '../lib/time-zone';
 
 /** What changes from one company to another, read from .env. */
@@ -13,6 +14,8 @@ export interface Company {
   readonly name: string;
   /** Phone or extension of the support team; without it, the screens do not mention a phone. */
   readonly supportPhone: string | undefined;
+  /** Language of the screens until the person chooses another; without it, the browser decides. */
+  readonly language: Language | undefined;
   /** Working hours and deadlines. */
   readonly policy: SupportPolicy;
 }
@@ -76,6 +79,7 @@ export const CompanySchema = z
   .object({
     COMPANY_NAME: text('Example Corp'),
     SUPPORT_PHONE: text(''),
+    DEFAULT_LANGUAGE: text('').pipe(z.enum(['', ...LANGUAGES], 'use en or pt, or leave it empty')),
     TIME_ZONE: timeZone,
     BUSINESS_HOURS: hours,
     BUSINESS_DAYS: workdays,
@@ -89,6 +93,7 @@ export const CompanySchema = z
   .transform((e): Company => ({
     name: e.COMPANY_NAME,
     supportPhone: e.SUPPORT_PHONE || undefined,
+    language: e.DEFAULT_LANGUAGE || undefined,
     policy: supportPolicy(
       { timeZone: e.TIME_ZONE, ...e.BUSINESS_HOURS, workdays: e.BUSINESS_DAYS, holidays: e.HOLIDAYS },
       { critical: e.SLA_CRITICAL, high: e.SLA_HIGH, medium: e.SLA_MEDIUM, low: e.SLA_LOW },

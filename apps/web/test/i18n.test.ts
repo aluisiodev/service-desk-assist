@@ -42,6 +42,12 @@ describe('language of the screens', () => {
     expect(chooseLanguage('pt', 'en-US')).toBe('pt');
     expect(chooseLanguage('xx', 'pt-BR')).toBe('pt');
   });
+
+  it('starts in the language of the company, and the person can still change it', () => {
+    expect(chooseLanguage(undefined, 'en-US', 'pt')).toBe('pt');
+    expect(chooseLanguage(undefined, 'pt-BR', 'en')).toBe('en');
+    expect(chooseLanguage('en', 'pt-BR', 'pt')).toBe('en');
+  });
 });
 
 describe('translations', () => {

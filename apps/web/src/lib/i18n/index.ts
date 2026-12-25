@@ -6,7 +6,7 @@ import { ASSISTANT_PT } from './pt-assistant';
 export const LANGUAGES = ['en', 'pt'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
-/** Chosen with the button on the screens; without it, the language of the browser decides. */
+/** Chosen with the button on the screens; without it, the default of the company or the browser decides. */
 export const LANGUAGE_COOKIE = 'sda_language';
 
 /** Value of <html lang>. */
@@ -14,9 +14,17 @@ export const HTML_LANG: Readonly<Record<Language, string>> = { en: 'en', pt: 'pt
 
 const isLanguage = (value: string | undefined): value is Language => LANGUAGES.some((l) => l === value);
 
-/** The first language of the browser that the screens have: "fr-FR,pt-BR;q=0.8,en;q=0.7" → pt. */
-export function chooseLanguage(chosen: string | undefined, acceptLanguage: string | null): Language {
+/**
+ * What the person chose, then the default of the company, then the first language of the browser that
+ * the screens have: "fr-FR,pt-BR;q=0.8,en;q=0.7" → pt.
+ */
+export function chooseLanguage(
+  chosen: string | undefined,
+  acceptLanguage: string | null,
+  companyDefault?: Language,
+): Language {
   if (isLanguage(chosen)) return chosen;
+  if (companyDefault) return companyDefault;
   const wanted = (acceptLanguage ?? '')
     .split(',')
     .map((part) => {

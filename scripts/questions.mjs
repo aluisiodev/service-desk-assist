@@ -102,6 +102,16 @@ export async function askEverything(t, current) {
     fallback: known('SUPPORT_PHONE'),
     optional: true,
   });
+  const language = await t.choose(
+    'Language of the screens (each person can change it)',
+    [
+      { label: 'The one of the browser of each person', value: 'browser' },
+      { label: 'English', value: 'en' },
+      { label: 'Portuguese (Brazil)', value: 'pt' },
+    ],
+    known('DEFAULT_LANGUAGE', 'browser'),
+  );
+  answers['DEFAULT_LANGUAGE'] = language === 'browser' ? '' : language;
   answers['TIME_ZONE'] = await t.ask({
     text: 'Time zone, such as America/Sao_Paulo',
     fallback: known('TIME_ZONE', Intl.DateTimeFormat().resolvedOptions().timeZone),

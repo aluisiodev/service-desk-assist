@@ -45,6 +45,12 @@ describe('company settings', () => {
     expect(handoffTargetLabel('overdue', policy)).toBe('1 business day');
   });
 
+  it('language of the screens: empty follows the browser', () => {
+    expect(CompanySchema.parse({ DEFAULT_LANGUAGE: '' }).language).toBeUndefined();
+    expect(CompanySchema.parse({ DEFAULT_LANGUAGE: 'pt' }).language).toBe('pt');
+    expect(problems({ DEFAULT_LANGUAGE: 'portuguese' })).toEqual(['DEFAULT_LANGUAGE']);
+  });
+
   it('names the variable that is wrong', () => {
     expect(problems({ TIME_ZONE: 'Mars/Olympus' })).toEqual(['TIME_ZONE']);
     for (const v of ['18-8', '8-25', '8:75-18', 'always'])

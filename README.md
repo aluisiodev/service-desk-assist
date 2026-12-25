@@ -65,7 +65,7 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 ## How far it has been tested
 
-1,187 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
+1,189 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
 
 **With Gemini, the agent decided wrong in 1 of 45 test conversations kept apart (2.2%; margin 0.4% to 11.6%) and claimed nothing false.** Measured on 2026-12-25, [details in docs/evals.md](docs/evals.md#results).
 
