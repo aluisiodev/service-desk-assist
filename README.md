@@ -69,6 +69,8 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 **With Gemini, the agent decided wrong in 1 of 45 test conversations kept apart (2.2%; margin 0.4% to 11.6%) and claimed nothing false.** Measured on 2026-12-25, [details in docs/evals.md](docs/evals.md#results).
 
+**600 people with the chat open and 30 analysts at the same time** got 95% of the answers in up to 58 ms on one machine with 4 CPUs, without AI. The limit is around 800: [load test](docs/load-test.md).
+
 Known limits: the assistant replies in English only (the screens are in English and Portuguese), the chat checks for news every few seconds instead of receiving it at once, and the console has no search or automatic assignment. [All the trade-offs](docs/architecture.md#trade-offs).
 
 ## Documentation
@@ -79,7 +81,7 @@ Known limits: the assistant replies in English only (the screens are in English 
 | Deploy, monitor, back up and update | [Operations](docs/operations.md) |
 | Understand what the agent can do, its limits and its cost | [How the agent decides](docs/agent.md) |
 | Find your way in the code | [Architecture](docs/architecture.md) |
-| See what the tests cover | [Quality](docs/testing.md) and [evals](docs/evals.md) |
+| See what the tests cover | [Quality](docs/testing.md), [evals](docs/evals.md) and [load test](docs/load-test.md) |
 | Change something | [Contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md) |
 
 ## License

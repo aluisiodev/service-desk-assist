@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The screens are now in English and Portuguese (Brazil), for the employee and the analyst. They follow the language of the browser, and a button on the sign-in page and in the menu changes it. The replies of the assistant are still in English.
+- A load test (`npm run load:test`) for the chat, the tickets and the console, with the first results in `docs/load-test.md`.
 
 ## 0.1.0 (2026-12-25)
 
