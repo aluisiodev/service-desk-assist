@@ -2,6 +2,7 @@
 
 import type { ChatMessage } from '@/lib/chat';
 import { formatTime, initials } from '@/lib/format';
+import { useTranslator } from '../language';
 import { Block, QuickReplies } from './blocks';
 import { AgentStatusLine } from './trace-panel';
 
@@ -18,6 +19,7 @@ interface Props {
 const bubbleText = 'whitespace-pre-wrap break-words text-[14.5px] leading-normal';
 
 export function MessageItem({ message: m, isLast, pending = false, onSend, expandTraces = false }: Props) {
+  const { t, say } = useTranslator();
   if (m.role === 'employee') {
     return (
       <div className="flex justify-end">
@@ -35,7 +37,7 @@ export function MessageItem({ message: m, isLast, pending = false, onSend, expan
     return (
       <p className="flex items-center gap-3 text-[12.5px] text-ink-3" role="status">
         <span className="h-px flex-1 bg-rule" />
-        <span className="max-w-[80%] text-center">{m.text}</span>
+        <span className="max-w-[80%] text-center">{say(m.text)}</span>
         <span className="h-px flex-1 bg-rule" />
       </p>
     );
@@ -49,7 +51,9 @@ export function MessageItem({ message: m, isLast, pending = false, onSend, expan
             {initials(m.authorName ?? 'A')}
           </span>
           <span className="font-semibold text-ink">{m.authorName}</span>
-          <span className="text-ink-3">analyst · {formatTime(m.createdAt)}</span>
+          <span className="text-ink-3">
+            {t('analyst')} · {formatTime(m.createdAt)}
+          </span>
         </p>
         <p
           className={`${bubbleText} w-fit max-w-[600px] rounded-[4px_12px_12px_12px] border border-violet/30 bg-violet-soft px-4 py-3 text-ink`}

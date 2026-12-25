@@ -37,6 +37,7 @@ The [architecture](docs/architecture.md) has the map. The most common changes:
 | What the agent can do | `apps/web/src/server/agent/llm/tools.ts` | A test with the scripted model in `apps/web/test/agent.test.ts`, and the [evals](docs/evals.md) |
 | What the agent is told | `apps/web/src/server/agent/llm/instructions.ts` | The evals before and after. Put both results in the pull request |
 | A connector for another system | `packages/ticket-desk`, with [this guide](docs/connectors.md#writing-a-connector) | It has to pass the shared contract tests |
+| A text of a screen | `t('English sentence')` in the component | Its Portuguese in `apps/web/src/lib/i18n/pt.ts`. Notices and errors of the server stay in English there and are translated on the screen |
 | The database of the app | `apps/web/src/server/db/schema.ts` | A new step at the end of the list, never a change to an old one: [how](docs/operations.md#changing-the-database) |
 
 ## Rules that hold everywhere
@@ -47,11 +48,11 @@ The [architecture](docs/architecture.md) has the map. The most common changes:
 - **Someone else's ticket is "not found".**
 - **A regular expression that reads what people write** goes into `apps/web/test/long-messages.test.ts`. A slow one stops the server for everybody.
 - **What people write is never logged.**
-- Everything in the repository is in English.
+- Everything in the repository is in English, except the translations.
 
 ## Good places to start
 
 - A connector for Zammad, Jira Service Management, Freshservice or the system you use.
 - Searching the [knowledge base of GLPI](docs/glpi.md#limits).
-- Screens in other languages.
+- Screens in a third language, next to `apps/web/src/lib/i18n/pt.ts`.
 - A conversation the agent handled badly, as a new [eval case](docs/evals.md).

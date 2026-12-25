@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { logout } from '@/app/login/actions';
 import { initials } from '@/lib/format';
+import type { ScreenLabel } from '@/lib/i18n';
 import { BrandMark } from './brand-mark';
+import { LanguageSwitch, useTranslator } from './language';
 
 interface NavItem {
   readonly href: string;
-  readonly label: string;
+  readonly label: ScreenLabel;
   readonly icon: LucideIcon;
 }
 
@@ -32,7 +34,8 @@ export function AppSidebar({
   variant?: 'employee' | 'analyst';
 }) {
   const pathname = usePathname();
-  const items = NAV[variant];
+  const { t } = useTranslator();
+  const items = NAV[variant].map((item) => ({ ...item, label: t(item.label) }));
 
   return (
     <>
@@ -51,8 +54,13 @@ export function AppSidebar({
           </Link>
         ))}
         <span className="flex-1" />
+        <LanguageSwitch compact className="grid size-9 place-items-center rounded-lg" />
         <form action={logout}>
-          <button type="submit" aria-label="Sign out" className="grid size-9 place-items-center rounded-lg text-ink-3">
+          <button
+            type="submit"
+            aria-label={t('Sign out')}
+            className="grid size-9 place-items-center rounded-lg text-ink-3"
+          >
             <LogOut className="size-4" aria-hidden="true" />
           </button>
         </form>
@@ -63,7 +71,7 @@ export function AppSidebar({
           <span className="text-base font-bold tracking-[-0.2px] text-ink">Service-desk assist</span>
         </div>
 
-        <nav className="mt-[22px] flex flex-col gap-0.5" aria-label="Main">
+        <nav className="mt-[22px] flex flex-col gap-0.5" aria-label={t('Main')}>
           {items.map(({ href, label, icon: Icon }) => {
             const active = pathname.startsWith(href);
             return (
@@ -93,13 +101,14 @@ export function AppSidebar({
             <span className="truncate text-[11.5px] text-ink-3">{email}</span>
           </span>
         </div>
+        <LanguageSwitch className="flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium text-ink-2 hover:bg-desk" />
         <form action={logout}>
           <button
             type="submit"
             className="flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium text-ink-2 hover:bg-desk"
           >
             <LogOut className="size-4 text-ink-3" aria-hidden="true" />
-            Sign out
+            {t('Sign out')}
           </button>
         </form>
       </aside>
