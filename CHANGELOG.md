@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- First result of the evals with a real AI: with Gemini, 1 wrong decision in the 45 cases of the held-out set (2.2%) and no false claim. In `docs/evals.md` and the README.
 - Fix: with GLPI, the deadline counted from the opening even after an analyst answered, so attended tickets looked overdue. It now restarts with each public reply or task of an analyst and each change of status.
 - Fix: with GLPI, a ticket stayed _Pending_ after the employee answered in the chat.
 - Fix: on a phone, the message field left the screen as soon as the conversation was longer than it, and the employee could not write anymore.

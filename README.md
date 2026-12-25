@@ -67,7 +67,7 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 1,064 unit and integration tests and 21 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
 
-**The current version has no score with a real AI yet.** The 149 test conversations are ready, and the result will be in [docs/evals.md](docs/evals.md#results).
+**With Gemini, the agent decided wrong in 1 of 45 test conversations kept apart (2.2%; margin 0.4% to 11.6%) and claimed nothing false.** Measured on 2026-12-25, [details in docs/evals.md](docs/evals.md#results).
 
 Known limits: the screens are in English only, the chat checks for news every few seconds instead of receiving it at once, and the console has no search or automatic assignment. [All the trade-offs](docs/architecture.md#trade-offs).
 
