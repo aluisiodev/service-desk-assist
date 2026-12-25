@@ -77,7 +77,7 @@ export type Topic = (typeof TOPICS)[number];
 export interface EvalCase {
   readonly id: string;
   readonly topic: Topic;
-  /** Language the employee writes in. The product replies in English for now. */
+  /** Language the employee writes in. The AI is told to reply in it. */
   readonly language: Language;
   readonly traits: readonly Trait[];
   readonly title: string;

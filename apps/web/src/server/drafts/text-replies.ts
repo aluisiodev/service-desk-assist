@@ -19,20 +19,42 @@ const APPROVALS = [
     `^(?:${PRAISE} ${GO_ON}|go ahead|please ${GO_ON}|please do|confirm (?:it|that|the ticket)|that (?:is|s) (?:right|correct))(?: (?:and )?${GO_ON})*${POLITE}$`,
   ),
 ];
+const YES_PT = '(?:sim|isso mesmo|claro|ok|okay|confirmo|confirmado|correto|pode ser|pode sim|pode)';
+const PRAISE_PT = '(?:otimo|perfeito|certo|certinho|beleza|exato|exatamente)';
+const AGREE_PT = '(?:esta (?:certo|correto|perfeito|bom|otimo|ok)|e isso(?: mesmo)?)';
+const VERB_PT =
+  '(?:abrir|abre|abra|criar|cria|crie|enviar|envia|envie|mandar|manda|mande|confirmar|confirma|confirme|registrar|registra|registre|seguir|prosseguir)(?: (?:isso|assim|o chamado|o rascunho))?(?: (?:para|pra) mim)?';
+const POLITE_PT = '(?: por favor| obrigad[oa]| valeu)*';
+const APPROVALS_PT = [
+  // "sim", "sim, está certo", "ok, pode enviar", "claro, obrigado"
+  new RegExp(
+    `^${YES_PT}(?: ${YES_PT})?(?: ${PRAISE_PT})?(?: ${AGREE_PT})?(?: (?:e )?(?:(?:pode|por favor) )?${VERB_PT})?${POLITE_PT}$`,
+  ),
+  // "pode abrir", "por favor, envie", "perfeito, pode mandar", "confirma o rascunho", "está certo"
+  new RegExp(
+    `^(?:(?:${PRAISE_PT} )?(?:pode|por favor) ${VERB_PT}|${PRAISE_PT} ${VERB_PT}|(?:confirmar|confirma|confirme)(?: (?:isso|o chamado|o rascunho))?|${AGREE_PT}(?: (?:pode )?${VERB_PT})?)${POLITE_PT}$`,
+  ),
+];
 /** "ok, thanks" and "ok, great" are how people say goodbye. */
 const GOODBYE = /^(?:ok|okay)(?: (?:ok|okay))*(?: (?:great|perfect|right|exactly))?(?: (?:thanks|thank you).*)?$/;
+
+const GOODBYE_PT =
+  /^(?:ok|okay)(?: (?:ok|okay))*(?: (?:otimo|perfeito|certo|certinho|beleza))?(?: (?:muito )?(?:obrigad[oa]|valeu).*)?$/;
 
 export function isApproval(text: string): boolean {
   if (text.includes('?')) return false;
   const normalized = normalizeText(text);
   return (
-    (/^(?:ok|okay)$/.test(normalized) || !GOODBYE.test(normalized)) &&
-    APPROVALS.some((approval) => approval.test(normalized))
+    (/^(?:ok|okay)$/.test(normalized) || !(GOODBYE.test(normalized) || GOODBYE_PT.test(normalized))) &&
+    [...APPROVALS, ...APPROVALS_PT].some((approval) => approval.test(normalized))
   );
 }
 
 const CANCELLATION =
   /^(?:cancel|nevermind|never|forget|discard|drop)(?: (?:cancel|nevermind|never|forget|discard|drop|it|the|draft|that|this|mind|about|please|ticket|thanks))*$/;
+/** "cancela", "pode cancelar o rascunho", "esquece isso", "deixa pra lá" */
+const CANCELLATION_PT =
+  /^(?:(?:pode|quero|por favor) )?(?:(?:cancela|cancelar|cancele|esquece|esqueca|descarta|descartar|descarte)(?: (?:isso|o|esse|este|rascunho|chamado|por|favor|obrigado|obrigada|valeu))*|deixa (?:pra|para) la(?: (?:obrigado|obrigada|valeu))?)$/;
 const MAX_CANCELLATION_WORDS = 6;
 
 /**
@@ -42,5 +64,8 @@ const MAX_CANCELLATION_WORDS = 6;
  */
 export function isCancellation(text: string): boolean {
   const normalized = normalizeText(text);
-  return normalized.split(' ').length <= MAX_CANCELLATION_WORDS && CANCELLATION.test(normalized);
+  return (
+    normalized.split(' ').length <= MAX_CANCELLATION_WORDS &&
+    (CANCELLATION.test(normalized) || CANCELLATION_PT.test(normalized))
+  );
 }

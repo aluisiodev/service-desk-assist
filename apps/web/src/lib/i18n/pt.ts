@@ -107,9 +107,8 @@ export const SCREEN_PT = {
   '{name} is helping you.': '{name} está ajudando você.',
   'An analyst is helping you.': 'Um analista está ajudando você.',
   'How can I help?': 'Como posso ajudar?',
-  // The assistant still replies in English, so whoever reads the screens in Portuguese is told before writing.
   'Describe the problem in your own words. I check your tickets and the help center.':
-    'Descreva o problema com suas palavras. Eu consulto seus chamados e a central de ajuda. Por enquanto, minhas respostas são em inglês.',
+    'Descreva o problema com suas palavras. Eu consulto seus chamados e a central de ajuda.',
   'What is the status of my tickets?': 'Qual é o status dos meus chamados?',
   'My VPN shows error 809': 'Minha VPN mostra o erro 809',
   'What are the service desk hours?': 'Qual é o horário do suporte?',

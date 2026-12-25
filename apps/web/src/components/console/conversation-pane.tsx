@@ -254,7 +254,7 @@ function HandoffSummary({
   now: Date;
   pinned?: boolean;
 }) {
-  const { t, say } = useTranslator();
+  const { t, say, sayEach } = useTranslator();
   const h = c.handoff!;
   const [expanded, setExpanded] = useState(false);
   const long = h.summary.length > 180;
@@ -299,7 +299,7 @@ function HandoffSummary({
         <dt className="text-ink-3">{t('Case')}</dt>
         <dd className="leading-normal text-ink-2">
           <span className={`whitespace-pre-wrap ${pinned && long && !expanded ? 'line-clamp-2' : ''}`}>
-            {h.summary}
+            {sayEach(h.summary)}
           </span>
           {pinned && long && (
             <button

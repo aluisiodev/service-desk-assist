@@ -122,7 +122,7 @@ function QueueRow({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const { say } = useTranslator();
+  const { say, sayEach } = useTranslator();
   const badge = queueBadge(item, viewer);
   const waiting = item.status === 'waiting_analyst';
   return (
@@ -154,7 +154,7 @@ function QueueRow({
         {/* Those waiting for an analyst show the agent's summary; the others, the last thing said. */}
         {(waiting && item.handoff?.summary) || item.preview ? (
           <span className="line-clamp-2 text-[12.5px] leading-snug text-ink-2">
-            {waiting && item.handoff?.summary ? item.handoff.summary : item.preview}
+            {waiting && item.handoff?.summary ? sayEach(item.handoff.summary) : sayEach(item.preview ?? '')}
           </span>
         ) : null}
         {waiting && item.handoff && <HandoffDue handoff={item.handoff} now={now} />}

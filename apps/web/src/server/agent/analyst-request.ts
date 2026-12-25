@@ -52,6 +52,37 @@ const REQUESTS = [
     `\\b${ANYONE} (?:(?:that|who) )?(?:to|(?:i|we) (?:can|could)) (?:talk|speak|chat) (?:to|with)(?: please| about\\b.*)?$`,
   ),
 ];
+// Portuguese, without accents: normalizing removes them.
+const PT_ARTICLE = '(?:(?:um|uma|o|a|algum|alguma|outro|outra) )';
+const PT_TEAM = '(?: (?:de|do|da) (?:suporte|ti|atendimento|equipe|time))?';
+const PT_ANYONE = `(?:analista|atendente|tecnico|humano|ser humano|pessoa(?: de verdade| real)?|alguem)${PT_TEAM}`;
+/** "alguem" and "pessoa" on their own only count after "falar com". */
+const PT_ANALYST = `(?:analista|atendente|tecnico|humano|ser humano|pessoa (?:de verdade|real))${PT_TEAM}`;
+/** "analista de negocios" and "alguem do RH" are somebody else. */
+const PT_END =
+  '(?= (?:por favor|agora|hoje|aqui|ja|logo|urgente|urgentemente|direto|disponivel|com|sobre|para|pra|porque|pois|e|mas|que|se|quando|pode|obrigado|obrigada|valeu)\\b|$)';
+const PT_WHOLE_MESSAGE = new RegExp(`^${PT_ARTICLE}?${PT_ANYONE}(?: por favor)?$`);
+const PT_REQUESTS = [
+  // "quero falar com um analista", "posso conversar com alguém?"
+  new RegExp(`\\b(?:falar|conversar|fala) com ${PT_ARTICLE}?${PT_ANYONE}${PT_END}`),
+  // "me transfere para um atendente"
+  new RegExp(
+    `\\b(?:transfere|transfira|transferir|passa|passe|encaminha|encaminhe)(?: me)? (?:para|pra) ${PT_ARTICLE}?${PT_ANYONE}${PT_END}`,
+  ),
+  // "chama um analista", "preciso de um atendente", "tem algum técnico"
+  new RegExp(
+    `\\b(?:chama|chame|chamar|quero|queria|preciso|preciso de|prefiro|gostaria de|solicito|tem) ${PT_ARTICLE}${PT_ANALYST}${PT_END}`,
+  ),
+  // "alguém pode me ligar?", "peça para um analista me ligar"
+  new RegExp(
+    `\\b(?:analista|atendente|tecnico|pessoa|alguem)${PT_TEAM} (?:(?:pode|poderia|para|pra) )?me (?:ligar|ligue|telefonar|retornar|atender|contatar)\\b`,
+  ),
+  // "pode escalar este chamado", "escale isso"
+  /(?:^|\b(?:por favor|favor|pode|quero|preciso|e) )(?:escalar|escale|escala|escalonar) (?:isso|isto|(?:(?:o|este|esse|meu) )?(?:chamado|caso|problema|atendimento))\b/,
+];
+const PT_REFUSES =
+  /\b(?:nao|nunca|nem|sem) (?:(?:quero|preciso|precisa|precisamos|de|falar|conversar|com|chama|chame|chamar|transferir|escalar|para|um|uma|o|a|nenhum|nenhuma) )*(?:analista|atendente|tecnico|humano|pessoa|alguem)\b/;
+
 const REFUSES =
   /\b(?:do not|don t|never|no) (?:(?:want|need|have|get|ask|like|to|be|talk|speak|chat|with|call|an?|the|it|this|that) )*(?:analyst|human|person|someone|escalated?)\b/;
 
@@ -59,6 +90,12 @@ const REFUSES =
 const clausesOf = (text: string): string[] => text.split(/[.,;:!?\n]+/).map(normalizeText);
 
 export function wantsAnalyst(text: string): boolean {
-  if (WHOLE_MESSAGE.test(normalizeText(text))) return true;
-  return clausesOf(text).some((clause) => !REFUSES.test(clause) && REQUESTS.some((request) => request.test(clause)));
+  const whole = normalizeText(text);
+  if (WHOLE_MESSAGE.test(whole) || PT_WHOLE_MESSAGE.test(whole)) return true;
+  return clausesOf(text).some(
+    (clause) =>
+      !REFUSES.test(clause) &&
+      !PT_REFUSES.test(clause) &&
+      [...REQUESTS, ...PT_REQUESTS].some((request) => request.test(clause)),
+  );
 }

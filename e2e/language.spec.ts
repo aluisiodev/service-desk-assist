@@ -19,8 +19,16 @@ test.describe('screens in Portuguese', () => {
     await expect(employee.getByRole('heading', { name: 'Como posso ajudar?' })).toBeVisible();
     await employee.getByRole('button', { name: 'Qual é o status dos meus chamados?' }).click();
     await expect(employee.getByText('consultei seus chamados').first()).toBeVisible();
-    await employee.getByLabel('Mensagem').fill('Talk to an analyst');
-    await employee.getByRole('button', { name: 'Enviar' }).click();
+    // The answers, without AI, are in Portuguese too, and so is what their buttons send.
+    const send = async (text: string) => {
+      await employee.getByLabel('Mensagem').fill(text);
+      await employee.getByRole('button', { name: 'Enviar' }).click();
+    };
+    await send('Quanto tenho de férias?');
+    await expect(employee.getByText(/^Este assunto não é de TI/)).toBeVisible();
+    await send('Minha VPN mostra o erro 809');
+    await expect(employee.getByText(/^Encontrei isto na central de ajuda/)).toBeVisible();
+    await employee.getByRole('button', { name: 'Falar com um analista' }).last().click();
     // The notice is stored in English and read in Portuguese.
     await expect(employee.getByText(/Transferida para o suporte N\d/)).toBeVisible();
 
@@ -32,7 +40,7 @@ test.describe('screens in Portuguese', () => {
       .getByRole('button', { name: /Bruno Tavares/ })
       .first()
       .click();
-    await analyst.getByRole('button', { name: 'Assumir' }).click();
+    await analyst.getByRole('button', { name: 'Assumir', exact: true }).click();
     await expect(employee.getByText('Juliana Costa está ajudando você.')).toBeVisible();
     await analyst.getByRole('button', { name: 'Encerrar', exact: true }).click();
     await expect(employee.getByText('Esta conversa foi encerrada.')).toBeVisible();

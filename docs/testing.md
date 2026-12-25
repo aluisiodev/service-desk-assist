@@ -17,7 +17,7 @@ In three layers, from the cheapest to the most expensive:
 | Service desk | Tests of the real API with a temporary database: privacy, duplicates, idempotency, reopening, outages |
 | Conversations and console | States, message limit, handoff, take/reply/hand back/close, reply saved to the ticket (also with the system down), resolving a ticket, concurrency between analysts, queue (labels, filters, order) |
 | Real sign-in | An imitation of a provider, over real HTTP: forged, expired, reused or someone else's answers, unverified emails, roles, access removed, and the demo sign-in not working as a way around it |
-| Languages | The language of the browser and the one chosen, the same blanks in both languages, a translation for every label and fixed error, and the notices of a real conversation read in Portuguese |
+| Languages | The language of the browser and the one chosen, the same blanks in both languages, a translation for every label and fixed error, the notices of a real conversation read in Portuguese, and basic mode understanding and answering in Portuguese, with a translation for every sentence it says |
 | Usage limits | Per-minute window, daily quota with day change and restart, switch to basic mode |
 | Basic mode | Replies against the real service desk (no network), including with the system down |
 | AI agent | **Simulated** model with a script: opening a ticket, duplicates, privacy, low confidence, critical case, confirmation by text, false claims sent back or cut, security incidents, Gemini → Groq → basic mode, reply without a decision discarded |
@@ -26,6 +26,6 @@ In three layers, from the cheapest to the most expensive:
 | Browser | `npm run test:e2e` (Playwright, production build): login and roles, chat, "why?", privacy, confirming a draft, reloading without losing the conversation, handoff with two people at the same time (employee and analyst), two analysts competing for the conversation, reply saved to a ticket and the ticket resolved, conversation with an analyst with no per-minute limit and with the counter paused, phone with no horizontal scrolling, screens in Portuguese |
 | Load | `npm run load:test`: up to 1,000 simulated people in the chat and the console, without AI: [results and limits](load-test.md). Run by hand, not on GitHub, because the numbers depend on the machine |
 
-In numbers: **1,088 unit and integration tests** (`npm test`) and **23 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
+In numbers: **1,189 unit and integration tests** (`npm test`) and **23 browser tests** (`npm run test:e2e`). GitHub Actions runs all of them on every push, together with formatting and type checking, with no secrets and no AI keys.
 
 The end-to-end tests run without AI (basic mode), on their own ports (3100 and 4110) and with temporary databases, so they give the same result on any machine. The AI's decisions are left to the agent tests and the evals.

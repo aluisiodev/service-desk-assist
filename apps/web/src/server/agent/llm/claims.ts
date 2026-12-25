@@ -54,6 +54,8 @@ const upTo = (objects: string) =>
 /** "I registered that it is only you": noted a fact, in the conversation. */
 const NOTED = String.raw`(?! that (?:it|you|this|the|only|your)${END})`;
 
+const NOTED_PT = String.raw`(?! que${END})`;
+
 const TICKET = String.raw`tickets?|requests?|incident|case|it|chamados?|solicita[çc][ãa]o|(?:inc|req)-?\d+|[a-z]{2,10}-\d{2,}|#\d+`;
 const PERSON = String.raw`analysts?|support|team|n1|n2|someone|specialist|human|analistas?|atendente|suporte|equipe|time|algu[ée]m`;
 /** Who or what can be passed on. */
@@ -75,13 +77,23 @@ const FIRST_PERSON: readonly (readonly [Action, RegExp])[] = [
       `${I_DID}(?:reset|unlocked|restarted|rebooted|installed|uninstalled|fixed|repaired|resolved|closed|cancell?ed|approved|granted|ordered|emailed)${upTo(String.raw`your|the|it|this|you|access|[\p{L}]+`)}`,
     ),
   ],
-  ['created', re(`${START}(?:abri|criei|registrei|cadastrei)${upTo(TICKET)}`)],
-  ['updated', re(`${START}(?:adicionei|acrescentei|atualizei|anexei|incluí)${upTo(TICKET)}`)],
+  [
+    'created',
+    re(
+      `${START}(?:(?:abri|criei|registrei|cadastrei|enviei)${NOTED_PT}|acabei de (?:abrir|criar|registrar|enviar))${upTo(TICKET)}`,
+    ),
+  ],
+  [
+    'updated',
+    re(
+      `${START}(?:adicionei|acrescentei|atualizei|anexei|incluí|salvei|acabei de (?:adicionar|incluir|atualizar))${NOTED_PT}${upTo(TICKET)}`,
+    ),
+  ],
   ['reopened', re(`${START}reabri${upTo(TICKET)}`)],
   [
     'transferred',
     re(
-      `${START}(?:(?:transferi|encaminhei|passei|escalei)${upTo(PASSED)}|(?:acionei|chamei|avisei|notifiquei)${upTo(PERSON)})`,
+      `${START}(?:(?:transferi|encaminhei|passei|escalei|acabei de (?:transferir|encaminhar))${upTo(PASSED)}|(?:acionei|chamei|avisei|notifiquei)${upTo(PERSON)})`,
     ),
   ],
   [
@@ -226,7 +238,7 @@ function clock(m: RegExpMatchArray, at: number): string | null {
 
 /** Only what sounds like a deadline ("within 2 hours", "by 14:00"), not "for 3 days" or "8 days ago". */
 const PROMISED_DURATION = new RegExp(
-  `${START}(?:within|in|up to|takes?(?: about| up to)?|em|em até|até|dentro de|leva(?: até)?) (?:the next |cerca de |about )?${DURATION}(?!\\s+(?:ago|atrás))`,
+  `${START}(?:within|in|up to|takes?(?: about| up to)?|em|em até|até|dentro de|nas próximas|nos próximos|leva(?: até)?) (?:the next |cerca de |about )?${DURATION}(?!\\s+(?:ago|atrás))`,
   'giu',
 );
 const PROMISED_TIME = new RegExp(

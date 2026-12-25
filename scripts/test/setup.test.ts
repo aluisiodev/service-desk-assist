@@ -75,6 +75,7 @@ describe('npm run setup', () => {
     const { status, output, env } = runSetup([
       "D'Ávila Ltda",
       '4321',
+      '3',
       'Mars/Olympus',
       'Europe/Lisbon',
       '9-17:30',
@@ -94,6 +95,7 @@ describe('npm run setup', () => {
     expect(status).toBe(0);
     expect(output).toContain('Use a name such as America/Sao_Paulo');
     expect(output).toContain('accepts any password');
+    expect(env?.['DEFAULT_LANGUAGE']).toBe('pt');
     expect(configProblems(env as NodeJS.ProcessEnv)).toEqual([]);
     expect(EnvSchema.parse({ ...env, NODE_ENV: 'production' })).toMatchObject({
       TICKET_SYSTEM: 'http',
@@ -107,7 +109,7 @@ describe('npm run setup', () => {
   });
 
   it("asks for the real sign-in with the company's system, and hides the secret the next time", () => {
-    const company = ['Acme', '', 'Europe/Lisbon', '', '2', 'https://tickets.acme.example/api', '', '', ''];
+    const company = ['Acme', '', '3', 'Europe/Lisbon', '', '2', 'https://tickets.acme.example/api', '', '', ''];
     const first = runSetup([
       ...company,
       ...['1', 'my-client-id', 'GOCSPX-verysecret', 'http://it.acme.example', 'https://it.acme.example/', '1'],
@@ -132,7 +134,7 @@ describe('npm run setup', () => {
 
   it('connects GLPI, asking only for the address and the tokens', () => {
     const { status, env } = runSetup([
-      ...['Acme', '', 'America/Sao_Paulo', '', '3', 'https://glpi.acme.example', 'glpi-secret-token', ''],
+      ...['Acme', '', '', 'America/Sao_Paulo', '', '3', 'https://glpi.acme.example', 'glpi-secret-token', ''],
       ...['1', 'my-client-id', 'GOCSPX-verysecret', 'https://it.acme.example', '1'],
     ]);
     expect(status).toBe(0);

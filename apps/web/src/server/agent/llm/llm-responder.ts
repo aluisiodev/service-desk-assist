@@ -208,7 +208,7 @@ export class LlmResponder implements AgentResponder {
       : asksAboutIncident(ctx.text)
         ? 'question about a security incident'
         : null;
-    if (why && !turn.handoff && !options.some((o) => /analyst/i.test(o.label))) {
+    if (why && !turn.handoff && !options.some((o) => /anal(?:yst|ista)/i.test(o.label))) {
       options.splice(3, options.length, { label: 'Talk to an analyst' }); // Only four are shown.
       steps.push({ label: 'offered an analyst', detail: `Rule: ${why}.` });
     }

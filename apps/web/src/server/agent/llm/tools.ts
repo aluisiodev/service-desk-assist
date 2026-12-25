@@ -484,7 +484,11 @@ export const transferToAnalyst = createTool({
 
 /** Fields of the final answer (also used to read the answer when the model writes it as text). */
 export const ReplyInputSchema = z.object({
-  message: z.string().min(1).max(1200).describe('Text for the employee, in English, short and clear, no markdown'),
+  message: z
+    .string()
+    .min(1)
+    .max(1200)
+    .describe('Text for the employee, in their language, short and clear, no markdown'),
   intent: z
     .string()
     .describe(

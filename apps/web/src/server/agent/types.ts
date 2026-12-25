@@ -1,6 +1,7 @@
 import type { HandoffReason, SupportGroup } from '@sda/domain';
 import type { ActorTicketDesk, OnRetry, TicketDesk } from '@sda/ticket-desk';
 import type { AgentStep, AgentTrace, ChatMessage, DraftView, MessageBlock } from '../../lib/chat';
+import type { Language } from '../../lib/i18n';
 import type { SessionUser } from '../auth/sessions';
 import type { Conversation } from '../conversations/repository';
 
@@ -15,6 +16,8 @@ export interface AgentContext {
   /** Conversation history, including the current message (last one). */
   readonly history: readonly ChatMessage[];
   readonly text: string;
+  /** Language of the screens of the employee, for when the message does not say which one to reply in. */
+  readonly language?: Language;
   /** Id of the current message: the base for the idempotency keys of the actions. */
   readonly messageId: string;
   readonly now: Date;

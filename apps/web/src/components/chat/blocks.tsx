@@ -52,7 +52,7 @@ export function QuickReplies({
   interactive: boolean;
   onSend: (text: string) => void;
 }) {
-  const { t } = useTranslator();
+  const { t, say } = useTranslator();
   const numbered = options.length > 1;
   return (
     <div className="flex flex-col gap-3">
@@ -63,7 +63,7 @@ export function QuickReplies({
             key={o.label}
             type="button"
             disabled={!interactive}
-            onClick={() => onSend(o.value ?? o.label)}
+            onClick={() => onSend(say(o.value ?? o.label))}
             className="group flex items-center gap-[7px] rounded-lg border border-rule bg-paper px-3 py-[7px] text-[13.5px] font-medium text-ink transition-colors enabled:hover:border-primary enabled:hover:bg-primary-soft enabled:hover:text-primary-text disabled:cursor-default disabled:opacity-60"
           >
             {numbered && interactive && (
@@ -71,7 +71,7 @@ export function QuickReplies({
                 {i + 1}
               </kbd>
             )}
-            {o.label}
+            {say(o.label)}
           </button>
         ))}
       </div>

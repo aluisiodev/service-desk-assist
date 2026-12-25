@@ -10,7 +10,7 @@ What the [README](../README.md) leaves out: Docker, the rules of your company an
 
 ## Your company's rules
 
-All in `.env`, with no code changes: name, phone, time zone, support hours, days off and the deadline for each priority. For example:
+All in `.env`, with no code changes: name, phone, language, time zone, support hours, days off and the deadline for each priority. For example:
 
 ```bash
 BUSINESS_HOURS=8:30-17:30
@@ -19,7 +19,7 @@ HOLIDAYS=2026-12-25,2027-01-01
 SLA_HIGH='2 business hours'
 ```
 
-To apply a change, run `docker compose up -d` again (`docker compose restart` does not read `.env`) or restart `npm run dev`. The deadlines of open tickets are calculated again with the new rules. The screens are in English and Portuguese: they follow the language of the browser, and each person can change it with the button in the menu. The assistant replies in English for now.
+To apply a change, run `docker compose up -d` again (`docker compose restart` does not read `.env`) or restart `npm run dev`. The deadlines of open tickets are calculated again with the new rules. The screens are in English and Portuguese: they follow the language of the browser or, with `DEFAULT_LANGUAGE=pt` (or `en`), start in that language for everyone. Each person can change it with the button in the menu. The AI replies in the language each person writes in, and basic mode in the language of their screens.
 
 ## Commands
 
