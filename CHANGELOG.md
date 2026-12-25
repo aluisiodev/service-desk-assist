@@ -2,92 +2,49 @@
 
 ## Unreleased
 
-- First result of the evals with a real AI: with Gemini, 1 wrong decision in the 45 cases of the held-out set (2.2%) and no false claim. In `docs/evals.md` and the README.
-- Fix: with GLPI, the deadline counted from the opening even after an analyst answered, so attended tickets looked overdue. It now restarts with each public reply or task of an analyst and each change of status.
-- Fix: with GLPI, a ticket stayed _Pending_ after the employee answered in the chat.
-- Fix: on a phone, the message field left the screen as soon as the conversation was longer than it, and the employee could not write anymore.
-- Fix: the demo sign-in asked for the network password, although it does not check any. It now says not to type a real one. "Forgot my password" and "Privacy and data use" did nothing: the first is gone and the second is a link when `PRIVACY_URL` is set.
-- Fix: a ticket number made up by the AI was only noticed in the INC and REQ formats. It now works with the numbers of the connected system, such as #1234 in GLPI.
-- Fix: with numeric tickets, "it is a different problem" could skip the check for duplicates because the number of the similar ticket was part of another number in the conversation.
-- Tickets with only digits show as #1234, and "ticket 1234" is understood.
-- `npm run usage` shows how much the assistant is used, how fast it answers and the tokens it spends.
-- Node.js 22.13 is now the oldest version (20 no longer gets fixes, and one of the packages already required 22.13). Packages with known security problems were updated.
-- `CONTRIBUTING.md`: how to set up, where things are and where to start.
-- `RETENTION_DAYS` deletes finished conversations after some days, with everything about them. `.env.example` comes with 180; without the variable nothing is deleted, as before. Sessions that ended are now always deleted.
-- `npm run people-data` exports or deletes what the app keeps about one person.
-- The chat says who reads what the employee writes, with the names of the AI services, and `PRIVACY_URL` links to the page of your company.
-- Passwords and card numbers are taken out of what the employee writes, in the chat and in the form, before it is stored or sent to the AI.
-- `npm run doctor` warns about the free plan of Gemini and about conversations kept forever when the ticket system is a real one.
-- New guide about people's data: `docs/privacy.md`.
-- The app updates its own database between versions, one recorded step at a time, and an update that fails changes nothing.
-- `npm run db:backup` and `npm run db:restore` copy the databases, local or on Turso.
-- `GET /api/health` says whether the app can serve people. Docker and `render.yaml` use it instead of the sign-in page.
-- Every log line has the request and the conversation it belongs to, each reply is logged with who answered, the time and the tokens, and `LOG_FORMAT=json` is available. An unexpected error shows the person the code of its log line.
-- Fix: when an AI provider failed, its full error went to the log, with parts of the conversation.
-- New guide to run it day to day: `docs/operations.md`.
-- What the AI writes is checked before the employee reads it: an action that did not happen, a made-up ticket number or a made-up deadline goes back to the AI once and is cut if it insists. The "why?" record shows it, and the evals now count what the AI wrote apart from what the employee read.
-- Possible security incidents (phishing, malware, a leaked password, a lost or stolen device) go straight to N2, first in the queue and with the deadline of critical cases, with or without AI. A ticket about one has at least high priority.
-- Fix: asking about security ("how do I know if my account was hacked?") was treated as an incident and went to N2. It is now answered, with an analyst one click away.
-- Security incidents are also recognized in Portuguese, and the advice matches what happened: it no longer says to disconnect a device when only an account is involved.
-- Fix: "reset the password to Office365" lost the word "Office365", while "minha senha do email é Abc@123" and "password Abc123!" were kept as written.
-- Fix: "I have updated your request" was refused when the AI had really just corrected the draft, which cost one more call to the model.
-- The check of the AI's text also notices "your ticket is now open" when no ticket was opened.
-- The AI can no longer send a case to N2 only by calling it critical or overdue: it has to give the facts, and the code checks them. It also cannot open a similar ticket by saying "it is a different problem" before the employee has seen the open one.
-- Fix: a question the AI asked without quick options never reached the employee.
-- Evals: 149 cases instead of 10, with typos, vague requests, Portuguese and attempts to get around the rules. 45 of them are a separate set (`npm run evals -- google held-out`). Guide: `docs/evals.md`.
-- Evals: the result is now an error rate with its margin, and every reply is checked for actions that did not happen, made-up ticket numbers and made-up deadlines. `EVALS_MIN_SCORE` is now the share of cases that must pass, not of criteria.
-- Evals: a run stopped by the provider's quota continues where it was, and `x3` repeats each case to show what is unstable.
-- Fixes from the first run with a real AI: a license is a software request, a locked account is an incident, an article is shown instead of retold, and "my resolved tickets" brings all of them.
-- Fix: a question in Portuguese found no article, because the articles are in English, and the AI answered with steps of its own. It now searches in English and, with no article, says so.
-- `TICKET_SYSTEM=glpi`: a ready-made connector for GLPI 10 or later, tested with real installations of GLPI 10, 11 and 12. Guide: `docs/glpi.md`. `npm run setup` asks for it and `npm run doctor` checks it.
-- Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider, with the employee and analyst roles from the ticket system. The demo sign-in is still the default. Guide: `docs/sign-in.md`.
-- `SERVICE_DESK_PEOPLE` adds real people to the sample service desk, so they can sign in with their own accounts.
-- `npm run setup` asks how people sign in, and `npm run doctor` checks the provider.
-- Fix: if the app stopped right after the employee confirmed a draft, the draft stayed "confirmed" with no ticket. The app now finishes it by itself after a few minutes, and Confirm works again; there is never a second ticket.
-- When the ticket system does not answer a confirmation, the conversation keeps a record of it for the analyst.
-- `SLA_HANDOFF` sets how long an employee waits for an analyst in the chat (2 business hours by default), and a critical case now follows `SLA_CRITICAL`. Both were fixed before.
-- The employee waits at most one minute for the AI, whatever the number of providers and attempts; then basic mode replies.
-- The console shows which replies are in a ticket and which are only in the chat, and the analyst can save a forgotten one afterwards.
-- Basic mode understands "have an analyst call me", "can someone contact me" and "escalate this".
-- Fix: with a draft waiting, a message with a long code and several words froze the whole server.
-- The analyst can save a reply to the ticket as an update, in their name. Only then does it restart the deadline: "one moment, please" does not make an overdue ticket look on time.
-- Fix: in basic mode, "I need the human resources portal" called an analyst, and "can I have an analyst" or "I need help from a real person" did not. With AI, a sentence about human resources no longer skips it.
-- Fix: resolving a ticket twice with the same request repeated the notice in the chat.
-- The analyst resolves a ticket from the console, saying how it was solved. The employee is told in the chat.
-- New optional connector operation, `resolveTicket` (`resolve` in `TICKET_API_FEATURES`). Without it, the console has no Resolve button.
-- Information written as "INC-123: text" is now a draft to confirm, instead of being saved right away.
-- Fix: a "yes" confirmed a waiting draft even when it answered something else. By text, it only counts right after the draft; the Confirm button always works.
-- Fix: a ticket similar to one opened after the draft was prepared was created anyway. The employee now sees the open ticket and decides.
-- Fix: two first visits at the same time opened two conversations.
-- Basic mode asks whether the problem is solved when it is not sure, and the word "analyst" alone in a sentence no longer calls one.
-- Fix: with a draft waiting, thanks or a goodbye ("great, thanks", "ok, that's all") created the ticket. Only an explicit yes confirms by text now; in basic mode, thanks reminds the employee that the draft was not sent.
-- Fix: a question after a ticket number ("INC-20311: any news?") was saved as a comment on the ticket. It is now answered instead.
-- Fix: basic mode took "still not fixed" as solved.
-- Fix: confirming a critical draft with an analyst already in the conversation returned an error and left the ticket in N1. The ticket now goes to N2 and the analyst keeps the conversation; a conversation waiting in the queue moves to N2 as critical.
-- Fix: a reply the assistant was still generating appeared after an analyst took over. It is now dropped, with any draft it had prepared.
-- Easy install: `npm run setup` asks the questions and writes `.env`, `npm run doctor` checks the AI and the ticket system, and `docker compose up` starts everything.
-- Company name, support phone, time zone, support hours, days off and deadlines are now variables (`COMPANY_NAME`, `TIME_ZONE`, `BUSINESS_HOURS`, `SLA_*`…), with daylight saving time. Without them nothing changes, except that the sample phone extension is no longer shown.
-- Signing in works on pages opened over plain http in production: on a local network and, in Safari, on `http://localhost`. Over HTTPS the session cookie is still secure.
-- Connect any ticket system: the rules (privacy, duplicates, deadlines, no double tickets) moved to a core, `packages/ticket-desk`, and each system is a connector chosen in `TICKET_SYSTEM`.
-- `TICKET_SYSTEM=http`: connects your company's own system through a small HTTP API (`docs/connectors.md`).
-- A real system only starts in production with `ALLOW_DEMO_SIGN_IN=true`, because sign-in still accepts any password. Any email domain can sign in, as long as the person is in the directory.
-- Ticket numbers of any format, not only INC-123 and REQ-123 (`TICKET_NUMBER_PREFIXES`).
-- Shared tests that every connector must pass (`@sda/ticket-desk/contract-tests`).
-- Through the assistant, an analyst now only sees their own tickets; the console still shows everyone's.
-- Your own AI through `.env`: any API in the OpenAI format (`LLM_PROVIDER=custom` and the `LLM_CUSTOM_*` variables). The evals and `agent:smoke` accept it too.
-- Fix: a second transfer of the same ticket in the same conversation (N1, back to the agent, then N2) was ignored by the service desk.
-- Fix: after emptying only the app database, a new ticket could return an old one instead of being created.
-- MIT license.
-- The whole project is now in English: screens, AI replies, sample data, Google form and script, documentation, tests and internal values.
-- Internal values changed (status, priority, category, article ids), so **both databases must be recreated** with `npm run db:reset`, which now also empties the app database (see "Starting over" in `docs/operations.md`).
-- Page addresses changed: `/atendimento` is now `/support` and `/perfil` is now `/profile`.
-- Daily robot in Google Apps Script: sends pending responses again, updates the Dashboard sheet and emails a summary to the analysts (`REPORT_RECIPIENTS` property).
-- Benchmark of the integration with simulated outages (`npm run benchmark:workspace`).
-- GitHub Actions runs formatting, type checking and every test on each push.
-- The Google form must be created again: the questions, options and columns are the contract with `Mapping.gs`.
-- Packages moved to the `@sda/*` scope, and the sample emails to `@example.com` (a domain reserved for examples, RFC 2606).
-- The session cookie has a new name: anyone who was signed in has to sign in again.
-- Next.js 16.5.3 and hono 4.13.28, because of security advisories.
-- New logo: a speech bubble with a check mark.
-- Tickets from Google Forms, with Google Apps Script (`integrations/google-workspace`): routes `/api/integrations/workspace/tickets` and `/report`, turned on by the `WORKSPACE_INTEGRATION_KEY` variable.
-- Fix: simultaneous requests with the same `Idempotency-Key` created more than one ticket.
+Nothing yet.
+
+## 0.1.0 (2026-12-25)
+
+The first release. What it does:
+
+**For the employee**
+
+- A chat in front of the ticket system: it shows the status and deadline of each ticket, answers from the help center, prepares new tickets and updates, and calls an analyst with a summary of the case.
+- Nothing is written to the ticket system without a Confirm. A double click, a retry after an outage or an app that stops halfway never creates a second ticket.
+- Priority, deadlines in business hours, duplicates, reopening (up to 7 days) and who can see each ticket are rules in code, not decisions of the AI.
+- "why?" under each reply shows what was checked, the reason and who answered.
+- Possible security incidents (phishing, malware, a leaked password, a lost or stolen device) go straight to N2 with the deadline of critical cases, in English or Portuguese, with or without AI.
+- Passwords and card numbers are taken out of what the employee writes before it is stored or sent to the AI.
+- Tickets can also come from a Google form, with a confirmation email (`integrations/google-workspace`).
+
+**For the analyst**
+
+- A console with the queue, the reason for each handoff and the employee's tickets. The analyst takes a conversation, replies, saves a reply to the ticket as an update, and resolves the ticket.
+
+**AI**
+
+- A Mastra agent with Gemini, then Groq if it fails. Any API in the OpenAI format works too (`LLM_PROVIDER=custom`), including a model on your own server.
+- What the AI writes is checked before the employee reads it: an action that did not happen, a made-up ticket number or a made-up deadline goes back to the AI once and is cut if it insists.
+- Basic mode, without AI, still finds tickets, searches the help center and calls an analyst when the AI fails, the daily quota runs out or there is no key.
+- Evals: 149 conversations with an expected result, 45 of them kept apart. With Gemini (`gemini-flash-lite-latest`), 1 wrong decision in those 45 (2.2%) and no false claim. Details in `docs/evals.md`.
+
+**Ticket systems and sign-in**
+
+- `TICKET_SYSTEM`: `builtin` (a sample service desk), `glpi` (GLPI 10 or later, tested with new installations of 10, 11 and 12) or `http` (any system, through a small HTTP API). The rules live in a core, and every connector passes the same shared tests.
+- Real sign-in with OpenID Connect (`SIGN_IN=oidc`): Google, Microsoft Entra ID or another provider. The demo sign-in, which accepts any password, is still the default, and a real ticket system refuses to start with it in production.
+
+**Installing and running**
+
+- `npm run setup` asks the questions and writes `.env`, `npm run doctor` checks the AI and the ticket system, and `docker compose up` starts everything.
+- Company name, time zone, support hours, holidays and deadlines are variables in `.env`.
+- The app updates its own database between versions, `npm run db:backup` and `db:restore` copy it, and `GET /api/health` says whether it can serve people.
+- `RETENTION_DAYS` deletes finished conversations, `npm run people-data` exports or deletes what the app keeps about one person, and `npm run usage` shows use, speed and tokens.
+- 1,064 unit and integration tests and 21 browser tests run on every push, without AI.
+
+**Known limits**
+
+- The screens are in English only, and the chat checks for news every few seconds instead of receiving it at once.
+- The console has no search and no automatic assignment.
+- GLPI has not been tested yet in a company that uses it, and its SLAs and knowledge base are not read.
+- Groq, the fallback AI, has not been measured with the current evals.
