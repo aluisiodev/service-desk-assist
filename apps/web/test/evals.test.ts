@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LlmResponder } from '@/server/agent/llm/llm-responder';
 import { CASE_SETS } from '../evals/cases';
-import { runCase } from '../evals/harness';
+import { providerRefused, runCase, type CaseResult } from '../evals/harness';
 import { summarize } from '../evals/report';
 import { scriptedModel, type ScriptStep } from './scripted-model';
 
@@ -136,6 +136,28 @@ describe('evals: the criteria tell right from wrong', () => {
     expect(summary).toMatchObject({ cases: 1, noReply: 1, errorRate: { errors: 1, total: 1 } });
     // With no decision, no criterion passes (not even "did not open a ticket").
     expect(result.passed).toEqual([]);
+  });
+
+  it("a quota or a provider that sends nothing back stops the run instead of counting as the agent's error", async () => {
+    const tpd = Object.assign(new Error('Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD)'), {
+      statusCode: undefined,
+    });
+    const wrapped = Object.assign(new Error('Failed after 2 attempts. Last error: Too Many Requests'), {
+      name: 'AI_RetryError',
+      lastError: Object.assign(new Error('Too Many Requests'), { statusCode: 429 }),
+    });
+    for (const error of [tpd, wrapped]) {
+      expect(providerRefused(await runCase(scripted([{ error }]), byId('kb-hours')))).toBe(true);
+    }
+    expect(providerRefused(await runCase(scripted([{ error: new Error('fora do ar') }]), byId('kb-hours')))).toBe(
+      false,
+    );
+
+    const timedOut = (tokens: number) =>
+      ({ observation: { replies: [{ failure: 'response timed out', tokens }] } }) as unknown as CaseResult;
+    expect(providerRefused(timedOut(0))).toBe(true);
+    // A slow reply that had already spent tokens is the model's problem, and it counts.
+    expect(providerRefused(timedOut(5200))).toBe(false);
   });
 
   it('every case has a unique id, a rule and at least 2 criteria', () => {

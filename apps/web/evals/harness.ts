@@ -271,9 +271,17 @@ function toReply(m: ChatMessage, claims: readonly FalseClaim[]): ReplyObservatio
   };
 }
 
-/** The provider refused for now (quota or outage). Not an agent error: worth waiting and repeating. */
+/**
+ * The provider refused for now (quota or outage). Not an agent error: worth waiting and repeating.
+ * A timeout with no token spent counts too: nothing came back, which is how Groq's daily quota
+ * looked on 2026-12-25 (every case took the time limit and failed "without a reply").
+ */
 export const providerRefused = (r: CaseResult): boolean =>
-  r.observation.replies.some((x) => /429|usage limit|quota|provider down/i.test(x.failure ?? ''));
+  r.observation.replies.some(
+    (x) =>
+      /429|usage limit|rate limit|quota|provider down/i.test(x.failure ?? '') ||
+      (/timed out/i.test(x.failure ?? '') && x.tokens === 0),
+  );
 
 /** The key or the model is wrong: repeating will not help. */
 export const misconfigured = (r: CaseResult): boolean =>

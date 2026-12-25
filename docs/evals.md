@@ -14,7 +14,7 @@ npm run evals -- google fresh       ignores an unfinished run and starts over
 
 The provider can be `google`, `groq` or `custom`; without one, every provider in `.env` runs. The keys come from `.env` and are never displayed. The details (`.json`) and a report ready to publish (`.md`) go to `apps/web/evals/results/`, which is not in git.
 
-**Free plans.** Each reply takes several requests to the provider. At the per-minute limit, the script waits and repeats the case. If the provider still refuses after three waits, it stops: **run the same command later and it continues where it was**. It only continues if the agent and the cases have not changed; results of different versions are never mixed.
+**Free plans.** Each reply takes several requests to the provider. At the per-minute limit, the script waits and repeats the case. A reply that times out without a single token counts as a refusal too, because that is how Groq's daily quota shows up. If the provider still refuses after three waits, it stops: **run the same command later and it continues where it was**. It only continues if the agent and the cases have not changed; results of different versions are never mixed.
 
 ## The cases
 

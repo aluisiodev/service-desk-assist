@@ -310,9 +310,13 @@ export function isMalformedOutput(err: unknown): boolean {
 /** Short message with no sensitive data, for the decision record. */
 function describeError(err: unknown): string {
   if (err && typeof err === 'object') {
-    const e = err as { statusCode?: number; status?: number; name?: string; message?: string };
+    const e = err as { statusCode?: number; status?: number; name?: string; message?: string; lastError?: unknown };
+    // After its own retries, the AI SDK wraps the provider's error ("Failed after 2 attempts…").
+    if (e.lastError) return describeError(e.lastError);
     const status = e.statusCode ?? e.status;
-    if (status === 429) return 'provider usage limit reached (429)';
+    if (status === 429 || /rate limit|tokens per day|requests per day/i.test(e.message ?? '')) {
+      return 'provider usage limit reached (429)';
+    }
     if (status === 401 || status === 403) return `provider key refused (${status})`;
     if (status && status >= 500) return `provider down (${status})`;
     if (e.name?.includes('Timeout')) return 'response timed out';
