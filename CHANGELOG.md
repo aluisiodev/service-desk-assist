@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: when Groq's daily quota ran out, the evals did not stop. Every remaining case counted as an error "without a reply", and the run was marked finished, so the next day started over. A quota wrapped by the AI SDK's retries, or a reply that times out with no token spent, now stops the run, and the same command continues later.
 - The screens are now in English and Portuguese (Brazil), for the employee and the analyst. They follow the language of the browser, and a button on the sign-in page and in the menu changes it. The replies of the assistant are still in English.
 
 ## 0.1.0 (2026-12-25)
