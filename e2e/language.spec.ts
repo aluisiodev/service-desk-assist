@@ -40,7 +40,7 @@ test.describe('screens in Portuguese', () => {
       .getByRole('button', { name: /Bruno Tavares/ })
       .first()
       .click();
-    await analyst.getByRole('button', { name: 'Assumir' }).click();
+    await analyst.getByRole('button', { name: 'Assumir', exact: true }).click();
     await expect(employee.getByText('Juliana Costa está ajudando você.')).toBeVisible();
     await analyst.getByRole('button', { name: 'Encerrar', exact: true }).click();
     await expect(employee.getByText('Esta conversa foi encerrada.')).toBeVisible();
