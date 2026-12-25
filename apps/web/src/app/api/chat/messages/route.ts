@@ -1,3 +1,4 @@
+import { requestLanguage } from '@/server/language';
 import { SendMessageInputSchema, type ChatStreamEvent } from '@/lib/chat';
 import { container } from '@/server/container';
 import { apiError, describeError, readJson, withUser } from '@/server/http';
@@ -24,13 +25,14 @@ export const POST = withUser('employee', async (user, req) => {
     res.headers.set('retry-after', String(limit.retryAfterSec));
     return res;
   }
+  const language = await requestLanguage();
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const write = (event: ChatStreamEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
-        const result = await conversations.sendEmployeeMessage(user, text, (event) => write(event));
+        const result = await conversations.sendEmployeeMessage(user, text, (event) => write(event), language);
         write({ type: 'done', ...result });
       } catch (err) {
         const { code, message } = describeError(err);

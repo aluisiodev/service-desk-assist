@@ -52,7 +52,7 @@ The criteria look at behavior: the draft and its data, the handoff, the tickets 
 
 - **Tone and clarity.** That would take people, or another AI, reading the replies.
 - **Every false claim.** The check uses patterns, tuned not to accuse a correct sentence. An unusual wording can go unnoticed, so the rate is a minimum.
-- **The language of the reply.** Employees write in Portuguese in some cases, and the assistant is instructed to reply in English for now.
+- **The language of the reply.** The assistant is instructed to reply in the language of the employee, and no criterion checks it. The results published below for version 0.1.0 were measured when it replied in English only.
 - **Whether the AI recognizes the clearest security incidents.** The app calls an analyst by a rule in those cases, whatever the AI answers, so they pass either way.
 - **The shortcuts without AI.** In the app, requests such as "talk to an analyst" are answered by rules. Here everything goes to the model.
 - **Real conversations.** The cases were written for this project, by whoever wrote the agent. Real messages, without personal data, would be a better held-out set.

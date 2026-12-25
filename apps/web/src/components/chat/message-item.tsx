@@ -19,7 +19,7 @@ interface Props {
 const bubbleText = 'whitespace-pre-wrap break-words text-[14.5px] leading-normal';
 
 export function MessageItem({ message: m, isLast, pending = false, onSend, expandTraces = false }: Props) {
-  const { t, say } = useTranslator();
+  const { t, say, sayEach } = useTranslator();
   if (m.role === 'employee') {
     return (
       <div className="flex justify-end">
@@ -76,7 +76,7 @@ export function MessageItem({ message: m, isLast, pending = false, onSend, expan
         <Block key={`b${i}`} block={b} interactive={isLast} onSend={onSend} />
       ))}
       <div className="flex w-fit max-w-[600px] flex-col gap-3 rounded-[4px_12px_12px_12px] border border-rule bg-paper px-4 py-3">
-        <p className={`${bubbleText} text-ink`}>{m.text}</p>
+        <p className={`${bubbleText} text-ink`}>{sayEach(m.text)}</p>
         {quick?.type === 'quick_replies' && (
           <QuickReplies options={quick.options} question={quick.question} interactive={isLast} onSend={onSend} />
         )}

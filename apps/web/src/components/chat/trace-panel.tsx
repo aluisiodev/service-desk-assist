@@ -64,7 +64,7 @@ function TraceDetails({ id, trace }: { id: string; trace: AgentTrace }) {
         {trace.understood && (
           <>
             <dt className="text-ink-3">{t('I understood')}</dt>
-            <dd>{trace.understood}</dd>
+            <dd>{say(trace.understood)}</dd>
           </>
         )}
         {trace.intent && (
@@ -87,7 +87,7 @@ function TraceDetails({ id, trace }: { id: string; trace: AgentTrace }) {
         {trace.reasoning && (
           <>
             <dt className="text-ink-3">{t('Why')}</dt>
-            <dd>{trace.reasoning}</dd>
+            <dd>{say(trace.reasoning)}</dd>
           </>
         )}
         {trace.steps.length > 0 && (
@@ -98,7 +98,7 @@ function TraceDetails({ id, trace }: { id: string; trace: AgentTrace }) {
                 {trace.steps.map((s, i) => (
                   <li key={i} className={s.status === 'error' ? 'text-danger-text' : ''}>
                     <span className="font-medium">{say(s.label)}</span>
-                    {s.detail && <span className="text-ink-3"> — {s.detail}</span>}
+                    {s.detail && <span className="text-ink-3"> — {say(s.detail)}</span>}
                   </li>
                 ))}
               </ol>

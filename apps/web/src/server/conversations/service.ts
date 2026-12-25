@@ -1,5 +1,6 @@
 import { analystCanWrite, employeeCanSend, MAX_EMPLOYEE_MESSAGES_PER_SESSION, nextRoute } from '@sda/domain';
 import type { AgentTrace, ChatActionResult, ChatMessage, ChatSnapshot, ConversationView } from '../../lib/chat';
+import type { Language } from '../../lib/i18n';
 import { formatTime } from '../../lib/format';
 import type { AgentEmitter, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from '../agent/types';
 import type { SessionUser } from '../auth/sessions';
@@ -108,9 +109,12 @@ export class ConversationService {
     user: SessionUser,
     text: string,
     onEvent?: (e: SendEvent) => void,
+    language?: Language,
   ): Promise<ChatActionResult> {
     const conversation = await this.getOrStart(user);
-    return withLogFields({ conversation: conversation.id }, () => this.receive(user, conversation, text, onEvent));
+    return withLogFields({ conversation: conversation.id }, () =>
+      this.receive(user, conversation, text, onEvent, language),
+    );
   }
 
   private async receive(
@@ -118,6 +122,7 @@ export class ConversationService {
     start: Conversation,
     rawText: string,
     onEvent?: (e: SendEvent) => void,
+    language?: Language,
   ): Promise<ChatActionResult> {
     let conversation = start;
     // Before it is stored: from here on, nobody sees a password the employee pasted.
@@ -175,6 +180,7 @@ export class ConversationService {
             user,
             history,
             text,
+            ...(language ? { language } : {}),
             messageId: employeeMessage.id,
             now: this.clock(),
             pendingDraft: pending?.view ?? null,

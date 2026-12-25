@@ -1,4 +1,6 @@
+import { PRIORITY_LABELS, TICKET_STATUS_LABELS } from '@sda/domain';
 import { READY_MADE_PT, SCREEN_PT } from './pt';
+import { ASSISTANT_PT } from './pt-assistant';
 
 /** Languages of the screens. English is the default and the language of the code. */
 export const LANGUAGES = ['en', 'pt'] as const;
@@ -41,13 +43,29 @@ export interface Translator {
   readonly t: <S extends ScreenText>(text: S, ...params: Params<S>) => string;
   /** A sentence that came ready (a notice, an error, a label). What is not known stays as it is. */
   readonly say: (text: string) => string;
+  /** A message of the assistant: each paragraph may be ours (translated) or written by the AI (kept). */
+  readonly sayEach: (text: string) => string;
 }
 
 const fill = (text: string, values: Readonly<Record<string, string | number>>): string =>
   text.replace(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
 
+const READY_PT: Readonly<Record<string, string>> = { ...READY_MADE_PT, ...ASSISTANT_PT };
+
+/** Labels that also show up in the middle of a sentence: "medium priority". */
+const inSentence = (labels: Readonly<Record<string, string>>): ReadonlyMap<string, string> =>
+  new Map(Object.values(labels).map((label) => [label.toLowerCase(), READY_PT[label]!.toLowerCase()]));
+const STATUSES = inSentence(TICKET_STATUS_LABELS);
+const PRIORITIES = inSentence(PRIORITY_LABELS);
+
 /** What each name can stand for, so that a sentence is not taken for another one. */
 const PATTERNS: Readonly<Record<string, string>> = {
+  // Not a whole sentence: "With another VPN client, it works." is not about a person.
+  name: '[^\\n!?;]{0,79}[^\\n!?;.,\\s]',
+  status: [...STATUSES.keys()].join('|'),
+  priority: [...PRIORITIES.keys()].join('|'),
+  number: '\\d+(?:\\.\\d+)?',
+  limit: '\\d+%',
   time: '\\d{2}:\\d{2}',
   count: '\\d+',
   percent: '\\d+%',
@@ -58,7 +76,7 @@ const PATTERNS: Readonly<Record<string, string>> = {
   deadline: '\\d+ (?:business )?(?:minute|hour|day)s?',
 };
 
-const TEMPLATES = Object.entries(READY_MADE_PT)
+const TEMPLATES = Object.entries(READY_PT)
   .filter(([english]) => english.includes('{'))
   .map(([english, portuguese]) => {
     // Split keeps the names in the odd positions.
@@ -110,13 +128,15 @@ const dateInPortuguese = (text: string): string =>
   });
 
 function sayInPortuguese(text: string): string {
-  if (Object.hasOwn(READY_MADE_PT, text)) return READY_MADE_PT[text as keyof typeof READY_MADE_PT];
+  if (Object.hasOwn(READY_PT, text)) return READY_PT[text]!;
   for (const { pattern, portuguese } of TEMPLATES) {
     const found = pattern.exec(text)?.groups;
     if (!found) continue;
     const values = { ...found };
     if (values.deadline) values.deadline = deadlineInPortuguese(values.deadline);
     if (values.when) values.when = dateInPortuguese(values.when);
+    if (values.status) values.status = STATUSES.get(values.status)!;
+    if (values.priority) values.priority = PRIORITIES.get(values.priority)!;
     if (values.rest) values.rest = sayInPortuguese(values.rest);
     return fill(portuguese, values);
   }
@@ -124,11 +144,17 @@ function sayInPortuguese(text: string): string {
 }
 
 const TRANSLATORS: Readonly<Record<Language, Translator>> = {
-  en: { language: 'en', t: (text, ...[values]) => (values ? fill(text, values) : text), say: (text) => text },
+  en: {
+    language: 'en',
+    t: (text, ...[values]) => (values ? fill(text, values) : text),
+    say: (text) => text,
+    sayEach: (text) => text,
+  },
   pt: {
     language: 'pt',
     t: (text, ...[values]) => (values ? fill(SCREEN_PT[text], values) : SCREEN_PT[text]),
     say: sayInPortuguese,
+    sayEach: (text) => text.split('\n\n').map(sayInPortuguese).join('\n\n'),
   },
 };
 

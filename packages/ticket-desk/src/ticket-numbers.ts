@@ -17,11 +17,16 @@ const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:#-]{0,63}$/;
 const QUESTION_START =
   /^(?:(?:hi|hello|hey|please) )*(?:any (?:news|updates?|progress|eta)|(?:what|when|where|who|why|how)(?: long| much| soon)? (?:is|are|was|will|would|can|could|do|does|did|has|have|should|s)|(?:is|are|was|has|have|did|does|do|will|would|could|can|should) (?:it|this|that|there|you|i|we|they|someone|somebody|anyone|anybody))\b/;
 
+/** The same in Portuguese. "Quando abro o Excel, trava" is information, so "quando" needs a verb about the ticket. */
+const QUESTION_START_PT =
+  /^(?:(?:oi|ola|bom dia|boa tarde|boa noite|por favor) )*(?:(?:tem )?(?:alguma|algum) (?:novidade|noticia|atualizacao|previsao|retorno|progresso|prazo)|tem (?:novidade|noticia|previsao|prazo|retorno)|quando (?:vai|vao|sera|fica|sai|voces)|qual (?:e|o|a)|quem (?:esta|vai|pode)|como (?:esta|anda|ficou|vai) (?:o|a|isso|esse|este|meu)|cade)\b/;
+
 /** Only asks, so there is no information to save in the ticket. */
 const isQuestion = (text: string): boolean =>
-  text
-    .split(/(?<=[.!?])\s+/)
-    .every((sentence) => sentence.endsWith('?') || QUESTION_START.test(normalizeText(sentence)));
+  text.split(/(?<=[.!?])\s+/).every((sentence) => {
+    const start = normalizeText(sentence);
+    return sentence.endsWith('?') || QUESTION_START.test(start) || QUESTION_START_PT.test(start);
+  });
 
 /** Recognizes the ticket numbers of the connected system in what the employee writes. */
 export interface TicketNumbers {

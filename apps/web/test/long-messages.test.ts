@@ -9,6 +9,8 @@ import { salvageFinalAnswer } from '@/server/agent/llm/llm-responder';
 import { isSecurityIncident } from '@/server/agent/security-incident';
 import type { AgentContext } from '@/server/agent/types';
 import { isApproval, isCancellation } from '@/server/drafts/text-replies';
+import { translator } from '@/lib/i18n';
+import { englishTerms } from '@/server/agent/search-terms';
 import { withoutSecrets } from '@/server/privacy/secrets';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from './helpers';
 
@@ -74,6 +76,20 @@ const TEXTS = [
     'I have opened the ',
     'within 1 ',
     'by 10:00 ',
+    'sim ',
+    'pode ',
+    'sim pode abrir ',
+    'ok obrigado ',
+    'por favor ',
+    'cancela isso ',
+    'isso resolveu ',
+    'muito obrigado ',
+    'nao quero falar com um ',
+    'falar com um atendente de ',
+    'quando vai ',
+    'como adiciono mais ',
+    'abri o chamado ',
+    'acabei de ',
     'message: "a", confidence: ',
     'confidence: 0.9 reason: ',
   ].flatMap((piece) => [fill(piece), fill(piece, ' xyz')]),
@@ -100,7 +116,13 @@ const NOTHING_DONE = {
   findTicketNumbers: numbers.findAll,
   sources: '',
 };
+const { say, sayEach } = translator('pt');
 const RULES: Record<string, (text: string) => unknown> = {
+  'reading a message in Portuguese': (t) => [
+    sayEach(t),
+    say(`Ana Souza asked to talk to an analyst. INC-1 (${t}), resolved, low priority. Last messages: ${t}`),
+    englishTerms(t),
+  ],
   'approving a draft': isApproval,
   'canceling a draft': isCancellation,
   'asking for an analyst': wantsAnalyst,

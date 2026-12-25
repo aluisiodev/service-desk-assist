@@ -234,7 +234,7 @@ export function ChatView({ initial, engine, aiNames, privacyUrl }: ChatViewProps
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto" aria-live="polite" aria-relevant="additions">
           <div className="mx-auto flex min-h-full w-full max-w-[808px] flex-col justify-end gap-5 px-5 pb-1 pt-7 sm:px-8">
-            {messages.length === 0 && !pendingMessage && <EmptyState basic={isBasicMode(engine)} onSend={send} />}
+            {messages.length === 0 && !pendingMessage && <EmptyState onSend={send} />}
             {messages.map((m, i) => (
               <MessageItem key={m.id} message={m} isLast={i === messages.length - 1 && canWrite} onSend={send} />
             ))}
@@ -332,12 +332,10 @@ function DataNotice({ aiNames, privacyUrl }: Pick<ChatViewProps, 'aiNames' | 'pr
   );
 }
 
-const isBasicMode = (engine: string) => engine.includes('no AI');
-
 function StatusPill({ conversation, engine }: { conversation: ConversationView; engine: string }) {
   const { t, say } = useTranslator();
   if (conversation.status === 'agent') {
-    const basic = isBasicMode(engine);
+    const basic = engine.includes('no AI');
     return (
       <span
         className={`flex items-center gap-[7px] rounded-full px-2.5 py-[5px] text-[12.5px] font-semibold ${basic ? 'bg-warning-soft text-warning-text' : 'bg-success-soft text-success-text'}`}
@@ -411,7 +409,7 @@ function TeamBanner({
   return null;
 }
 
-function EmptyState({ basic, onSend }: { basic: boolean; onSend: (text: string) => void }) {
+function EmptyState({ onSend }: { onSend: (text: string) => void }) {
   const { t } = useTranslator();
   const suggestions = [
     'What is the status of my tickets?',
@@ -434,8 +432,7 @@ function EmptyState({ basic, onSend }: { basic: boolean; onSend: (text: string) 
           <button
             key={s}
             type="button"
-            // The rules of basic mode only read English.
-            onClick={() => onSend(basic ? s : t(s))}
+            onClick={() => onSend(t(s))}
             className="rounded-lg border border-rule bg-paper px-3 py-[7px] text-[13.5px] font-medium text-ink hover:border-primary hover:bg-primary-soft hover:text-primary-text"
           >
             {t(s)}

@@ -12,27 +12,39 @@ import type { DraftService } from '../drafts/service';
 import { isApproval } from '../drafts/text-replies';
 import type { AgentStep, AgentTrace, MessageBlock, QuickReply } from '../../lib/chat';
 import { wantsAnalyst } from './analyst-request';
+import { englishTerms } from './search-terms';
 import { asksAboutIncident, isSecurityIncident, securityAdvice } from './security-incident';
 import { toTicketSummary } from './ticket-summary';
 import type { AgentContext, AgentReply, AgentResponder, HandoffRequest, ServiceDeskAccess } from './types';
 
 export const BASIC_ENGINE = 'service desk rules (no AI)';
 
-const ASKS_STATUS = /\b(status|my tickets?|open tickets?|progress|any update)\b/;
-const HOW_TO_COMMENT = /\b(how (do|can) i add|add (some |more )?info(rmation)?)\b/;
-const WANTS_NEW_TICKET = /\b(open|create|register|log|submit|new)\b.{0,12}\bticket\b/;
+const ASKS_STATUS =
+  /\b(status|my tickets?|open tickets?|progress|any update|meus? chamados?|chamados? abertos?|andamento|alguma novidade)\b/;
+const HOW_TO_COMMENT =
+  /\b(how (do|can) i add|add (some |more )?info(rmation)?|como (eu )?(adiciono|acrescento|incluo|coloco)( mais)?( uma)? informac(ao|oes)|(adicionar|acrescentar|incluir)( mais)?( uma)? informac(ao|oes))\b/;
+const WANTS_NEW_TICKET =
+  /\b(open|create|register|log|submit|new)\b.{0,12}\bticket\b|\b(abrir|abre|abra|criar|cria|crie|registrar|registra|registre|novo)\b.{0,12}\bchamado\b/;
 /** Only thanks: "great, thank you so much". Anything else in the sentence may be a new problem. */
 const THANKS =
   /^((ok|okay|great|perfect|awesome|no|yes|all good|all set|that s all|that is all) )*(many )?(thanks|thank you)( (so much|very much|a lot|again|for (the|your) help|bye))*$/;
 /** The whole message says that it is solved: "that solved it, thanks", "it works now". */
 const SOLVED =
   /^((ok|okay|great|perfect|yes|thanks|thank you) )*((that|it|this) (solved|fixed) it|it (worked|works|is working|s working)( now| again)?|((it|that|this|everything|the problem|the issue)( is| s| has been)? )?(now |already )?(solved|fixed|resolved)( now)?)( (thanks|thank you)( (so much|very much|a lot))?)*$/;
+// The same in Portuguese, without accents: normalizing removes them.
+const THANKS_PT =
+  /^((ok|okay|certo|otimo|perfeito|beleza|nao|sim|tudo certo|era so isso|e so isso|so isso) )*(muito )?(obrigad[oa]|brigad[oa]|valeu)( (mesmo|demais|pela ajuda|de novo|tchau))*$/;
+const SOLVED_PT =
+  /^((ok|okay|certo|otimo|perfeito|beleza|sim|obrigad[oa]|valeu) )*((isso|agora|ja|tudo|(o )?problema) )*(resolveu|resolvido|(foi|esta) resolvido|funcionou|funciona|deu certo|(esta|voltou a) (funcionando|funcionar))( (agora|aqui|o problema|tudo))*( (muito )?(obrigad[oa]|valeu))*$/;
 /** Something was solved, but maybe not this problem ("the printer I got fixed last week…"): worth asking. */
-const MENTIONS_SOLVED = /\b(solved|fixed|resolved|it (worked|works)|working (now|again))\b/;
-const NOT_SOLVED = /\b(not|never|no longer|still|cannot|(can|won|isn|wasn|aren|hasn|haven|didn|doesn|don) t)\b/;
-const DECLINE = /^(no|no thanks|no thank you|all good|all set)$/;
+const MENTIONS_SOLVED =
+  /\b(solved|fixed|resolved|it (worked|works)|working (now|again)|resolveu|resolvid[oa]|resolvi|funcionou|deu certo|voltou a funcionar|consertad[oa])\b/;
+const NOT_SOLVED =
+  /\b(not|never|no longer|still|cannot|(can|won|isn|wasn|aren|hasn|haven|didn|doesn|don) t|nao|nunca|ainda|nem|parou)\b/;
+const DECLINE =
+  /^(no|no thanks|no thank you|all good|all set|nao|nao (precisa|quero|valeu|obrigad[oa])|tudo (certo|bem))$/;
 const OUT_OF_SCOPE =
-  /\b(vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking)\b/;
+  /\b(vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking|ferias|salario|holerite|contracheque|vale (refeicao|alimentacao|transporte)|reembolso|beneficios?|plano de saude|folha de pagamento|ponto eletronico|limpeza (da|do) (sala|andar|banheiro|escritorio)|ar condicionado|estacionamento)\b/;
 
 /** Fills in what every decision record has in common. */
 type MakeTrace = (fields: Omit<AgentTrace, 'engine' | 'steps' | 'durationMs'>) => AgentTrace;
@@ -221,7 +233,7 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 7) Wants to know about their own tickets
-      if (ASKS_STATUS.test(t) || /\btickets?\b/.test(t)) {
+      if (ASKS_STATUS.test(t) || /\b(tickets?|chamados?)\b/.test(t)) {
         const tickets = await sd.listTickets({ status: 'open' });
         steps.push({ label: 'checked your tickets', detail: `${tickets.length} open ticket(s).` });
         const understood = 'Wants to know the status of their own tickets.';
@@ -262,7 +274,8 @@ export class BasicResponder implements AgentResponder {
 
       // 8) Thanks / decline
       const asks = ctx.text.includes('?');
-      const wrapsUp = DECLINE.test(t) || THANKS.test(t) || (SOLVED.test(t) && !asks);
+      const wrapsUp =
+        DECLINE.test(t) || THANKS.test(t) || THANKS_PT.test(t) || ((SOLVED.test(t) || SOLVED_PT.test(t)) && !asks);
       if (ctx.pendingDraft && (wrapsUp || isApproval(ctx.text))) {
         const { id: draftId } = ctx.pendingDraft;
         return {
@@ -334,7 +347,7 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 10) Help center
-      const hits = await this.serviceDesk.searchArticles(ctx.text, 1);
+      const hits = await this.searchArticles(ctx.text);
       steps.push({
         label: 'searched the help center',
         detail: hits[0] ? `Best result: "${hits[0].title}" (relevance ${hits[0].score})` : 'No relevant article.',
@@ -417,6 +430,15 @@ export class BasicResponder implements AgentResponder {
         ],
       };
     }
+  }
+
+  /** The articles may be in English or in Portuguese, whatever the employee writes in. */
+  private async searchArticles(text: string) {
+    const inEnglish = englishTerms(text);
+    const found = await Promise.all(
+      [text, ...(inEnglish ? [inEnglish] : [])].map((query) => this.serviceDesk.searchArticles(query, 1)),
+    );
+    return found.flat().sort((a, b) => b.score - a.score);
   }
 
   /** The ticket, or null if it is not among this employee's. */
