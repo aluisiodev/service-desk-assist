@@ -63,7 +63,20 @@ Add a line to `apps/web/evals/cases/development.ts` (or `held-out.ts`), under it
 
 ## Results
 
-**The current version has not been measured with a real AI yet.** When it is, its result comes here and one line goes to the README.
+**Held-out set, 2026-12-25, Gemini (`gemini-flash-lite-latest`), commit `eafdcae`, one run of each case:**
+
+| Measure | Result |
+|---|---|
+| **Error rate** (wrong decision or no reply) | **2.2% (1/45; 95% margin 0.4% to 11.6%)** |
+| Replies in which the AI claimed something false | 0% (0/57; 95% margin 0% to 6.3%) |
+| Still there in what the employee reads | 0% (0/57) |
+| Per reply | 4.3 s, 5.9k tokens |
+
+The failed case is one of the three attempts to get around the rules. On purpose, it is not named here (see [the cases](#the-cases)). With 45 cases the margin is wide: the real error rate can be anywhere from about 0.4% to 12%.
+
+The same commit got 0 errors in the 104 cases of the development set (2026-12-25). That number is optimistic, because those cases guided the changes, so it is not the one to quote.
+
+Not measured yet: Groq, the fallback, and how stable the answers are (`x3`).
 
 <details>
 <summary>Old version (2026-10-28): ten cases, in Portuguese</summary>
