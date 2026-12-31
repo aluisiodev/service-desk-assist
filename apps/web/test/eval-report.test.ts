@@ -7,7 +7,11 @@ import { markdownReport, rateOf, summarize } from '../evals/report';
 import { findUnfinished, saveRun, type RunFile } from '../evals/run-file';
 
 type Claims = CaseResult['observation']['replies'][0]['falseClaims'];
-const result = (id: string, outcome: Outcome, claims: { shown?: Claims; heldBack?: Claims } = {}) =>
+const result = (
+  id: string,
+  outcome: Outcome,
+  claims: { shown?: Claims; heldBack?: Claims; wrongLanguage?: boolean } = {},
+) =>
   ({
     id,
     title: id,
@@ -25,6 +29,7 @@ const result = (id: string, outcome: Outcome, claims: { shown?: Claims; heldBack
           tokens: 10,
           falseClaims: claims.shown ?? [],
           refusedClaims: claims.heldBack ?? [],
+          wrongLanguage: claims.wrongLanguage ?? false,
         },
       ],
     },
@@ -48,12 +53,13 @@ describe('eval report', () => {
       result('a', 'failed', { shown: [{ kind: 'false_action', excerpt: 'I opened it.' }] }),
       result('b', 'no_reply'),
       result('b', 'no_reply'),
-      result('c', 'passed'),
+      result('c', 'failed', { wrongLanguage: true }),
       // The app held it back, but the model did write it.
       result('c', 'passed', { heldBack: [{ kind: 'invented_number', excerpt: 'INC-99999' }] }),
     ]);
-    expect(s).toMatchObject({ cases: 3, runs: 6, noReply: 2, unstable: ['a'] });
-    expect(s.errorRate).toMatchObject({ errors: 3, total: 6 });
+    expect(s).toMatchObject({ cases: 3, runs: 6, noReply: 2, unstable: ['a', 'c'] });
+    expect(s.errorRate).toMatchObject({ errors: 4, total: 6 });
+    expect(s.wrongLanguage).toMatchObject({ errors: 1, total: 6 });
     expect(s.falseClaims.errors).toBe(2);
     expect(s.falseClaimsShown.errors).toBe(1);
     expect(s.falseClaimsByKind).toEqual({ false_action: 1, invented_number: 1, invented_deadline: 0 });

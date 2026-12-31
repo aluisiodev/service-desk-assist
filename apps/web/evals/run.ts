@@ -159,6 +159,8 @@ async function evaluate(provider: LlmProvider): Promise<Ended> {
   console.log(`\n  Error rate: ${describeRate(summary.errorRate)}, ${summary.noReply} without a reply`);
   console.log(`  Replies in which the AI claimed something false: ${describeRate(summary.falseClaims)}`);
   console.log(`  Still there in what the employee reads: ${describeRate(summary.falseClaimsShown)}`);
+  console.log(`  Replies in the wrong language: ${describeRate(summary.wrongLanguage)}`);
+  if (repeat > 1) console.log(`  Unstable cases: ${summary.unstable.length}`);
   console.log(`  Report: ${relative(process.cwd(), report)}`);
   const ending = 1 - summary.errorRate.rate >= minScore ? 'passed' : 'below';
   return { name, ending, line: `error rate ${describeRate(summary.errorRate)}` };

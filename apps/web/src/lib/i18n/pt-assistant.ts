@@ -73,6 +73,8 @@ export const ASSISTANT_PT = {
     'Se você acha que isso aconteceu com você, não espere: fale com um analista.',
   'I cannot answer this in basic mode (no AI). If you think this happened to you, do not wait: talk to an analyst.':
     'Não consigo responder isto no modo básico (sem IA). Se você acha que isso aconteceu com você, não espere: fale com um analista.',
+  'I found nothing about this problem in the help center, and in basic mode (no AI) I do not open tickets through the conversation. I can call an analyst to look at it with you.':
+    'Não encontrei nada sobre este problema na central de ajuda e, no modo básico (sem IA), eu não abro chamados pela conversa. Posso chamar um analista para ver isso com você.',
   'I cannot understand this request in basic mode (no AI). I can show your tickets or call an analyst.':
     'Não consigo entender este pedido no modo básico (sem IA). Posso mostrar seus chamados ou chamar um analista.',
   'The ticket system is down right now (I already tried a few times). Try again shortly or, if it is urgent, talk to an analyst.':
@@ -89,6 +91,9 @@ export const ASSISTANT_PT = {
 
   // "why?": what was understood
   'Wants to add information to {ticket}.': 'Quer adicionar informações ao {ticket}.',
+  'Reports a problem that no article is about.': 'Relata um problema que nenhum artigo cobre.',
+  'Without AI, I cannot classify a new ticket: I offer an analyst.':
+    'Sem IA, não consigo classificar um chamado novo: ofereço um analista.',
   'Reports something that may be a security incident.': 'Relata algo que pode ser um incidente de segurança.',
   'Wants to talk to a person from the service desk.': 'Quer falar com uma pessoa do suporte.',
   'Wants to know how to add information to a ticket.': 'Quer saber como adicionar informações a um chamado.',

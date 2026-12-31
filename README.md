@@ -65,7 +65,7 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 ## How far it has been tested
 
-1,191 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
+1,289 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
 
 **In 45 test conversations kept apart, the agent made no wrong decision with Gemini (margin 0% to 7.9%) and 17 with Groq, the backup (37.8%; margin 25.1% to 52.4%).** Both with the same version of the agent, in December 2026: [details](docs/evals.md#results).
 

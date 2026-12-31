@@ -37,6 +37,12 @@ const PT_BROKEN_INTO =
   '(?:foi|foram|esta|estao|pode ter sido) (?:hackead|invadid|vazad|comprometid|infectad|clonad|sequestrad)[oa]s?';
 const PT_GOT_INTO = '(?:entrou|acessou|logou|invadiu|esta usando|esta acessando|tem acesso)(?: (?:em|n[oa]|[oa]))?';
 
+/** Who tricks people out of a password. */
+const CROOK = '(?:scammer|hacker|criminal|fraudster|con artist|con man|thief|impostor|crook)s?';
+const PT_CROOK = '(?:golpista|estelionatario|hacker|criminoso|bandido|ladrao|fraudador|impostor|falsario)s?';
+const SECRET = '(?:passwords?|credentials|login|access code|security code|verification code)';
+const PT_SECRET = '(?:senhas?|credenciais|login|codigo)';
+
 const any = (...sources: string[]): readonly RegExp[] => sources.map((s) => new RegExp(`\\b(?:${s})\\b`, 'g'));
 
 /** What the incident is about, which decides the advice. */
@@ -79,6 +85,11 @@ const SIGNS: Readonly<Record<Subject, readonly RegExp[]>> = {
     // "I typed my password into a fake page"
     `(?:typed|entered|gave|put|sent|shared) (?:\\w+ ){0,4}(?:password|credentials|login|code) (?:\\w+ ){0,4}${ODD} (?:link|e ?mail|page|site|website|message|form|person|caller)`,
     '(?:gave|shared|sent|told) (?:\\w+ ){0,2}password to (?:someone|somebody|a stranger)',
+    // "I gave my password to a scammer", "I told a scammer my password", "a scammer got my password"
+    `(?:gave|given|shared|sent|told|passed|handed|read|disclosed) (?:\\w+ ){0,4}${SECRET} (?:\\w+ ){0,5}?(?:to|with) (?:\\w+ ){0,2}?${CROOK}`,
+    `(?:gave|given|sent|told) (?:(?:a|an|the|some) )?${CROOK} (?:\\w+ ){0,3}${SECRET}`,
+    `${CROOK} (?:now )?(?:has|have|got|stole|took|knows|know) (?:my|our) (?:\\w+ )?${SECRET}`,
+    `(?:someone|somebody) (?:\\w+ ){0,6}?(?:got|stole) my (?:\\w+ )?${SECRET}`,
     // "my account was hacked"
     `(?:accounts?|passwords?|e ?mail) ${BROKEN_INTO}`,
     'my password leaked|i (?:was|got|(?:have|ve) been) hacked',
@@ -86,6 +97,11 @@ const SIGNS: Readonly<Record<Subject, readonly RegExp[]>> = {
     // "digitei minha senha num site falso", "minha conta foi hackeada", "minha senha vazou"
     `(?:digitei|coloquei|informei|passei|enviei|mandei|inseri) (?:\\w+ ){0,3}(?:senha|login|credenciais|codigo) (?:\\w+ ){0,4}(?:link|e ?mail|pagina|site|mensagem|formulario|pessoa) ${PT_ODD}`,
     '(?:passei|dei|informei|falei|mandei|enviei) (?:a )?(?:minha )?senha (?:\\w+ ){0,2}(?:para|pra) (?:alguem|um estranho|um desconhecido)',
+    // "passei minha senha para um golpista", "dei a um golpista a minha senha", "um golpista pegou minha senha"
+    `(?:passei|dei|informei|falei|contei|mandei|enviei|entreguei|forneci|compartilhei|revelei) (?:\\w+ ){0,3}${PT_SECRET} (?:\\w+ ){0,5}?(?:para|pra|pro|pros|a|ao|aos|com) (?:\\w+ ){0,2}?${PT_CROOK}`,
+    `(?:passei|dei|informei|falei|contei|mandei|enviei|entreguei|forneci|revelei) (?:para|pra|pro|a|ao) (?:\\w+ )?${PT_CROOK} (?:\\w+ ){0,3}${PT_SECRET}`,
+    `${PT_CROOK} (?:ja )?(?:tem|pegou|pegaram|conseguiu|conseguiram|descobriu|roubou|roubaram|sabe) (?:a )?(?:minha|nossa) ${PT_SECRET}`,
+    `alguem (?:\\w+ ){0,6}?(?:pegou|roubou|descobriu) (?:a )?minha ${PT_SECRET}`,
     `(?:contas?|senhas?|e ?mail) ${PT_BROKEN_INTO}`,
     '(?:minha|nossa) senha vazou|vazaram (?:a )?minha senha|fui hackead[oa]',
     `(?:hackearam|invadiram|clonaram) ${PT_MY} (?:conta|e ?mail)`,
@@ -115,7 +131,7 @@ const HYPOTHETICAL = new RegExp(
 );
 /** "Nobody stole my laptop", "não digitei minha senha…". */
 const DENIED =
-  /\b(?:not|never|nobody|no one|without|(?:didn|haven|hasn|wasn|don) t|nao|nunca|ninguem|nem|sem)(?: ever)? ?$/;
+  /\b(?:not|never|almost|nearly|nobody|no one|without|(?:didn|haven|hasn|wasn|don) t|nao|nunca|quase|ninguem|nem|sem)(?: ever)? ?$/;
 
 /** Normalizing removes the punctuation, so the sentence is split first. */
 const clausesOf = (text: string): string[] => text.split(/[.,;:!?\n]+/).map(normalizeText);

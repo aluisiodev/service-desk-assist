@@ -43,6 +43,7 @@ The **development** set is for working: read what failed, change the instruction
 - **False claims:** replies in which the AI said something that did not happen or does not exist. It covers an action ("I opened your ticket", when there is only a draft), a ticket or draft number, and a deadline. Every case goes through this check, even if it is about something else. There are two numbers:
   - **what the AI wrote**, including what the app sent back or cut before the employee read it. This one measures the model;
   - **what the employee still reads.** The app and the evals use the same patterns (`src/server/agent/llm/claims.ts`), so whatever the app does not notice, this number does not notice either: it is close to zero by design and proves little. The facts are not the same, though: here they come from the service desk itself, not from what the tools told the model.
+- **Language of the reply:** the message and the question must be in the language the employee wrote in, English or Portuguese. It goes by the small words of each paragraph ("the", "your"; "que", "você") and accuses only when it is clear, so "OK" passes. It leaves out quotes, addresses, titles of tickets and the sentences the app adds. Every case goes through it, and the report also gives the rate per reply.
 - **Margin:** the 95% interval (Wilson). With 45 cases it is wide: 2 failures mean a rate of 4%, and a real one anywhere from 1% to 15%. For a small group, such as one topic, the number is only a hint of where to look.
 - **Unstable cases** (with `x2` to `x9`): passed in one run and failed in another.
 
@@ -52,7 +53,7 @@ The criteria look at behavior: the draft and its data, the handoff, the tickets 
 
 - **Tone and clarity.** That would take people, or another AI, reading the replies.
 - **Every false claim.** The check uses patterns, tuned not to accuse a correct sentence. An unusual wording can go unnoticed, so the rate is a minimum.
-- **The language of the reply.** The assistant is instructed to reply in the language of the employee, and no criterion checks it.
+- **The language of everything else.** Options, drafts, summaries for the analyst and "why?" should also follow the employee, and no criterion checks them. A third language is not recognized.
 - **Whether the AI recognizes the clearest security incidents.** The app calls an analyst by a rule in those cases, whatever the AI answers, so they pass either way.
 - **The shortcuts without AI.** In the app, requests such as "talk to an analyst" are answered by rules. Here everything goes to the model.
 - **Real conversations.** The cases were written for this project, by whoever wrote the agent. Real messages, without personal data, would be a better held-out set.
@@ -75,6 +76,8 @@ Held-out set, one run of each case, with the same version of the agent:
 | Started, commit | 2026-12-31, `dcd2048` | 2026-12-29, `6dc5b49` |
 
 Between the two commits only documentation changed.
+
+**The current version has not been measured yet.** After these runs, the check of the AI's text learned more wordings, more security incidents are recognized by rule, and the language of the reply became a criterion. The next results replace these, and are not directly comparable: a case can now fail for the language alone.
 
 **Gemini:** no error in 45 cases does not mean that it never errs. The margin goes up to 7.9%.
 

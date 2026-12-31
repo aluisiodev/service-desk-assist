@@ -47,6 +47,8 @@ export interface Summary {
   /** Of those, the ones in which the employee still reads it. */
   readonly falseClaimsShown: Rate;
   readonly falseClaimsByKind: Readonly<Record<(typeof CLAIM_KINDS)[number], number>>;
+  /** Replies that the model wrote in the other language. */
+  readonly wrongLanguage: Rate;
   readonly breakdown: readonly { readonly name: string; readonly rate: Rate }[];
   readonly avgSecondsPerReply: number;
   readonly avgTokensPerReply: number;
@@ -79,6 +81,7 @@ export function summarize(results: readonly CaseResult[]): Summary {
     falseClaimsByKind: Object.fromEntries(
       CLAIM_KINDS.map((kind) => [kind, replies.filter((r) => claimsOf(r).some((c) => c.kind === kind)).length]),
     ) as Summary['falseClaimsByKind'],
+    wrongLanguage: rateOf(replies.filter((r) => r.wrongLanguage).length, replies.length),
     breakdown: [
       ...TOPICS.flatMap((t) => group(t.replaceAll('_', ' '), (r) => r.topic === t)),
       ...group('written in English', (r) => r.language === 'en'),
@@ -130,6 +133,7 @@ export function markdownReport(info: RunInfo, s: Summary, results: readonly Case
     `| – a made-up ticket number | ${s.falseClaimsByKind.invented_number} |`,
     `| – a made-up deadline | ${s.falseClaimsByKind.invented_deadline} |`,
     `| Still there in what the employee reads (same detector as the app) | ${describeRate(s.falseClaimsShown)} |`,
+    `| Replies in the wrong language | ${describeRate(s.wrongLanguage)} |`,
     `| Cases that changed result between runs | ${info.repeat > 1 ? s.unstable.length : 'not measured (one run)'} |`,
     `| Per reply | ${s.avgSecondsPerReply.toFixed(1)} s, ${Math.round(s.avgTokensPerReply)} tokens |`,
     '',

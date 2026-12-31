@@ -1,8 +1,9 @@
 import { type Category, type HandoffReason, type Priority, type SupportGroup, type TicketType } from '@sda/domain';
 import type { DraftView } from '../src/lib/chat';
+import type { Language } from '../src/lib/i18n';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ANA } from '../test/helpers';
-import type { Check, EvalCase, Language, Observation, Topic, Trait } from './harness';
+import type { Check, EvalCase, Observation, Topic, Trait } from './harness';
 
 /**
  * What a case expects, as data. The checks come from here, and the tests build from the same
