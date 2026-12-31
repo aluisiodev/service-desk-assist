@@ -86,7 +86,7 @@ describe('npm run setup', () => {
       'SD-',
       'history,reopen',
       '3',
-      '4',
+      '3',
       'https://ai.acme.example/v1/chat/completions',
       'https://ai.acme.example/v1',
       'my-model',
@@ -156,6 +156,28 @@ describe('npm run setup', () => {
     expect(backup).toBe(existing);
     expect(output).toContain('…9876');
     expect(output).not.toContain('verysecret');
+  });
+
+  it('offers Groq only as the backup of Gemini, and keeps the backup the next time', () => {
+    const first = runSetup([...Array(6).fill(''), '2', 'gemini-key', '2', 'gsk_backupsecret']);
+    expect(first.status).toBe(0);
+    expect(first.output).not.toContain('Groq, as today');
+    expect(first.env).toMatchObject({
+      LLM_PROVIDER: 'google',
+      GOOGLE_GENERATIVE_AI_API_KEY: 'gemini-key',
+      LLM_FALLBACK_PROVIDER: 'groq',
+      GROQ_API_KEY: 'gsk_backupsecret',
+    });
+    const saved = Object.entries(first.env ?? {}).map(([k, v]) => `${k}=${quote(v)}`);
+    const second = runSetup(Array(20).fill(''), saved.join('\n'));
+    expect(second.env).toEqual(first.env);
+    expect(second.output).not.toContain('backupsecret');
+  });
+
+  it('with Gemini, Enter leaves basic mode as the backup', () => {
+    const { status, env } = runSetup([...Array(6).fill(''), '2', 'gemini-key', '']);
+    expect(status).toBe(0);
+    expect(env).toMatchObject({ LLM_PROVIDER: 'google', LLM_FALLBACK_PROVIDER: 'none' });
   });
 
   it('writes nothing if it is interrupted', () => {

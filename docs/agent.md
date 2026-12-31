@@ -63,7 +63,7 @@ The conversations go to the provider you choose, with names and descriptions of 
 ## Choice of model
 
 - **Gemini Flash-Lite (Google) as the main one:** Google's models integrate well with other services and have a free plan, enough to try the project. It is also good at tool calling and fast (1 to 4 s per reply in the tests).
-- **Groq (`openai/gpt-oss-120b`) as the backup:** also free, very fast and from another vendor, so an outage or a used-up quota at Google does not take support down. In the tests it was less reliable at tool calling; it is a best-effort fallback, protected by the validation described above.
+- **Groq (`openai/gpt-oss-120b`) as the backup:** also free, very fast and from another vendor, so an outage or a used-up quota at Google does not take support down. It is a best-effort fallback, protected by the validation described above, and not recommended as the main AI: it decided wrong in 17 of the 45 test conversations kept apart (37.8%), 9 of them without a reply ([results](evals.md#results)). With only a Groq key in `.env`, Groq answers everything, so add a Gemini key or your own AI. `npm run setup` offers it only as the backup of Gemini.
 - Both can be swapped in `.env` without touching the code (`npm run agent:models` shows what your key can see).
 
 ## Cost per conversation

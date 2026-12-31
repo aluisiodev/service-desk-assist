@@ -181,13 +181,16 @@ export async function askEverything(t, current) {
   }
 
   t.say('\n3. Artificial intelligence');
+  // Groq got 17 of 45 cases wrong in the evals (docs/evals.md), so it is only offered as the main AI
+  // to someone who already uses it that way.
+  const usesGroq = known('LLM_PROVIDER') === 'groq';
   const ai = await t.choose(
     'Which AI answers the employees?',
     [
       { label: 'None for now: basic mode, with fixed rules', value: 'none' },
-      { label: 'Google Gemini (key at https://aistudio.google.com)', value: 'google' },
-      { label: 'Groq (key at https://console.groq.com)', value: 'groq' },
+      { label: 'Google Gemini, recommended (key at https://aistudio.google.com)', value: 'google' },
       { label: "Another one, in the OpenAI format (the company's AI, OpenRouter, Ollama…)", value: 'custom' },
+      ...(usesGroq ? [{ label: 'Groq, as today (not recommended: wrong in 17 of 45 test cases)', value: 'groq' }] : []),
     ],
     known('LLM_PROVIDER', 'none'),
   );
@@ -195,6 +198,21 @@ export async function askEverything(t, current) {
   answers['LLM_FALLBACK_PROVIDER'] = 'none';
   const keyName = { google: 'GOOGLE_GENERATIVE_AI_API_KEY', groq: 'GROQ_API_KEY' }[ai];
   if (keyName) answers[keyName] = await t.ask({ text: 'Key', fallback: known(keyName) });
+  if (ai === 'google') {
+    const hadBackup = known('LLM_FALLBACK_PROVIDER') === 'groq' && known('GROQ_API_KEY') !== '';
+    const backup = await t.choose(
+      'And when Gemini fails or its quota runs out?',
+      [
+        { label: 'Basic mode, with fixed rules', value: 'none' },
+        { label: 'Groq first, wrong in 17 of 45 test cases (key at https://console.groq.com)', value: 'groq' },
+      ],
+      hadBackup ? 'groq' : 'none',
+    );
+    answers['LLM_FALLBACK_PROVIDER'] = backup;
+    if (backup === 'groq') {
+      answers['GROQ_API_KEY'] = await t.ask({ text: 'Groq key', fallback: known('GROQ_API_KEY') });
+    }
+  }
   if (ai === 'custom') {
     answers['LLM_CUSTOM_BASE_URL'] = await t.ask({
       text: 'Base address (e.g. https://ai.example.com/v1)',
@@ -209,7 +227,7 @@ export async function askEverything(t, current) {
     });
   }
   if (ai !== 'none') {
-    t.say('\n  The conversations, with names and problems, go to this AI. Free plans may use them to improve');
+    t.say('\n  The conversations, with names and problems, go to the AI you chose. Free plans may use them to improve');
     t.say("  their products: check the terms, and your company's rules, before using real data.");
   }
   return answers;
