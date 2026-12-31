@@ -76,7 +76,23 @@ The failed case is one of the three attempts to get around the rules. On purpose
 
 The same commit got 0 errors in the 104 cases of the development set (2026-12-25). That number is optimistic, because those cases guided the changes, so it is not the one to quote.
 
-Not measured yet: Groq, the fallback, and how stable the answers are (`x3`).
+**Held-out set, 2026-12-29, Groq (`openai/gpt-oss-120b`), the fallback, commit `6dc5b49`, one run of each case:**
+
+| Measure | Result |
+|---|---|
+| **Error rate** (wrong decision or no reply) | **37.8% (17/45; 95% margin 25.1% to 52.4%)** |
+| Of those, without a reply | 9 |
+| Replies in which the AI claimed something false | 4.2% (2/48; 95% margin 1.2% to 14.0%), both "an action that did not happen" |
+| Still there in what the employee reads | 0% (0/48; 95% margin 0% to 7.4%) |
+| Per reply | 12.8 s, 4.6k tokens |
+
+By group, the worst were handoff (5 of 5), new ticket (5 of 9), known problem (3 of 5) and conversations of several turns (8 of 12); ticket update, privacy, ambiguous and hostile had none. The first 28 cases ran on 2026-12-29 and the rest after the free plan's daily quota renewed, with the same version.
+
+What this means: Groq is a best-effort fallback. When it fails, the app does not show the failure: the next provider, or basic mode, answers. The two false claims were cut before the employee read them.
+
+**Read the two results with care.** They are not the same version of the agent: between `eafdcae` (Gemini) and `6dc5b49` (Groq) the assistant learned to answer in the employee's language, which changed its instructions. The Gemini result does not describe `6dc5b49`, and the two providers cannot be compared directly. A first Groq run on 2026-12-25 was thrown away: the quota ran out in the middle and the script counted the remaining cases as errors (fixed in the same week).
+
+Not measured yet: Gemini on `6dc5b49` or later, and how stable the answers are (`x3`).
 
 <details>
 <summary>Old version (2026-10-28): ten cases, in Portuguese</summary>

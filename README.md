@@ -67,7 +67,7 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 1,189 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
 
-**With Gemini, the agent decided wrong in 1 of 45 test conversations kept apart (2.2%; margin 0.4% to 11.6%) and claimed nothing false.** Measured on 2026-12-25, [details in docs/evals.md](docs/evals.md#results).
+**In 45 test conversations kept apart, the agent decided wrong in 1 with Gemini (2.2%; margin 0.4% to 11.6%) and in 17 with Groq, the fallback (37.8%; margin 25% to 52%).** The two runs are from different versions of the agent: see [docs/evals.md](docs/evals.md#results).
 
 **600 people with the chat open and 30 analysts at the same time** got 95% of the answers in up to 58 ms on one machine with 4 CPUs, without AI. The limit is around 800: [load test](docs/load-test.md).
 

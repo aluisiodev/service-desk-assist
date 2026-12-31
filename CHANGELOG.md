@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Evals: first result for Groq, the fallback: 17 wrong decisions in the 45 cases of the held-out set (37.8%). The two published results are from different versions of the agent. In `docs/evals.md`.
 - Fix: when Groq's daily quota ran out, the evals did not stop. Every remaining case counted as an error "without a reply", and the run was marked finished, so the next day started over. A quota wrapped by the AI SDK's retries, or a reply that times out with no token spent, now stops the run, and the same command continues later.
 - The screens are now in English and Portuguese (Brazil), for the employee and the analyst. They follow the language of the browser, and a button on the sign-in page and in the menu changes it. `DEFAULT_LANGUAGE` starts everyone in the language of the company, whatever the browser says.
 - The assistant converses in Portuguese too. The AI replies in the language of the employee's message, and basic mode understands requests in both languages and answers in the language of the screens. The published eval score was measured before this, with replies in English.
