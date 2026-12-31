@@ -38,7 +38,7 @@ Open http://localhost:3000 and sign in with one of these emails and **any passwo
 | Rafael Lima (N2 analyst) | rafael.lima@example.com | Critical and overdue cases arrive here |
 | Juliana Costa (N1 analyst) | juliana.costa@example.com | The other requests for an analyst arrive here |
 
-To turn on the AI agent, put a free Gemini key (`GOOGLE_GENERATIVE_AI_API_KEY`) or Groq key (`GROQ_API_KEY`) in `.env` and start it again. Any API in the OpenAI format [works too](docs/agent.md#using-your-own-ai).
+To turn on the AI agent, put a free Gemini key (`GOOGLE_GENERATIVE_AI_API_KEY`) in `.env` and start it again. Any API in the OpenAI format [works too](docs/agent.md#using-your-own-ai). A Groq key (`GROQ_API_KEY`) is optional, as a backup for when Gemini fails: on its own it is [not recommended](docs/agent.md#choice-of-model).
 
 ## Use it in your company
 
@@ -65,7 +65,7 @@ Tickets can also come from a [Google form](integrations/google-workspace/README.
 
 ## How far it has been tested
 
-1,189 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
+1,191 unit and integration tests and 23 browser tests run on every push, without AI. The GLPI connector was tested on new installations of GLPI 10, 11 and 12, not yet on one in use by a company.
 
 **In 45 test conversations kept apart, the agent decided wrong in 1 with Gemini (2.2%; margin 0.4% to 11.6%) and in 17 with Groq, the fallback (37.8%; margin 25% to 52%).** The two runs are from different versions of the agent: see [docs/evals.md](docs/evals.md#results).
 
