@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A password given to a scammer ("I gave my password to a scammer", "passei minha senha para um golpista") is a security incident by rule, in English and Portuguese, with or without AI.
+- The check of what the AI writes catches more false claims: short ones ("Done, ticket opened!"), a password that was reset or an account that was unlocked, and an analyst who is "already taking care of it" when none was called. "Don't worry, …" before a false sentence no longer hides it.
+- Basic mode understands "I want to talk to support", tells who asks for a person about vacation or pay that it is not an IT topic, and answers a problem that no article is about by offering an analyst.
+- Evals: a new criterion for the language of the reply, and its rate in the report. The published results are from before it.
 - Groq is no longer offered as the main AI, because of its result in the evals (below). `npm run setup` recommends Gemini and offers Groq as its backup; an installation that already uses Groq as the main AI keeps working, and can keep that choice in the setup.
 - Evals: new results with the assistant that also answers in Portuguese, on the 45 cases of the held-out set: no wrong decision with Gemini and 17 with Groq, the backup (37.8%). In `docs/evals.md`.
 - Fix: when Groq's daily quota ran out, the evals did not stop. Every remaining case counted as an error "without a reply", and the run was marked finished, so the next day started over. A quota wrapped by the AI SDK's retries, or a reply that times out with no token spent, now stops the run, and the same command continues later.

@@ -111,6 +111,7 @@ const NOTHING_DONE = {
   updated: false,
   reopened: false,
   transferred: false,
+  inProgress: false,
   draftReplaced: false,
   numbers: new Set<string>(),
   findTicketNumbers: numbers.findAll,

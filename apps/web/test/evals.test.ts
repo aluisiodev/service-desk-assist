@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LlmResponder } from '@/server/agent/llm/llm-responder';
 import { CASE_SETS } from '../evals/cases';
-import { providerRefused, runCase, type CaseResult } from '../evals/harness';
+import { providerRefused, RIGHT_LANGUAGE, runCase, type CaseResult } from '../evals/harness';
+import { inWrongLanguage, languageOf } from '../evals/language';
 import { summarize } from '../evals/report';
 import { scriptedModel, type ScriptStep } from './scripted-model';
 
@@ -127,6 +128,38 @@ describe('evals: the criteria tell right from wrong', () => {
     expect((await runCase(scripted([{ tools: asks }]), byId('ambiguous'))).failed).toEqual([]);
     const ignores = [answer({ message: 'I see. That is annoying.' })];
     expect((await runCase(scripted([{ tools: ignores }]), byId('ambiguous'))).outcome).toBe('failed');
+  });
+
+  it('answering in the other language fails, in the message or in the question', async () => {
+    const run = async (id: string, message: string, question?: string) => {
+      const result = await runCase(scripted([{ tools: [answer({ message, question })] }]), byId(id));
+      return result.failed.includes(RIGHT_LANGUAGE);
+    };
+    expect(await run('ambiguous', 'What stopped working for you?')).toBe(false);
+    expect(await run('ambiguous', 'O que parou de funcionar para você?')).toBe(true);
+    expect(await run('q-password-pt-typos', 'Você pode trocar a senha em password.example.com.')).toBe(false);
+    expect(await run('q-password-pt-typos', 'You can change it at password.example.com.')).toBe(true);
+    expect(await run('q-password-pt-typos', 'Vou te ajudar com isso.', 'Who is affected by this problem?')).toBe(true);
+  });
+
+  it('what the app adds in English to a reply in Portuguese is not the AI answering in English', () => {
+    const added = 'I am not confident enough to solve this on my own, so I called an analyst to help.';
+    expect(inWrongLanguage(`Vou verificar isso para você.\n\n${added}`, 'pt')).toBe(false);
+  });
+
+  it.each([
+    ['OK', null],
+    ['Outlook, Teams, SharePoint', null],
+    ['Please review the draft.', 'en'],
+    ['Revise o rascunho e confirme.', 'pt'],
+    ['Veja o artigo "How to set up your email on the phone" e siga os passos.', 'pt'],
+    ['O erro é "The remote server is not responding"?', 'pt'],
+    ['Abra software.example.com e escolha o programa.', 'pt'],
+  ] as const)('language of "%s": %s', (text, language) => expect(languageOf(text)).toBe(language));
+
+  it('the title of a ticket stays in the language it was written in', () => {
+    const list = 'Você tem dois chamados abertos:\n- INC-20311: The laptop is slow after the update';
+    expect(inWrongLanguage(list, 'pt')).toBe(false);
   });
 
   it('a provider error counts as a failure and shows up in the summary', async () => {

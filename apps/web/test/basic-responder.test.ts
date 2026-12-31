@@ -115,6 +115,19 @@ describe('basic mode (no AI)', () => {
   });
 
   it.each([
+    ['I want to talk to support', 'talk_to_analyst'],
+    ['Can I talk to the IT support team?', 'talk_to_analyst'],
+    ['I want to talk to someone about my vacation', 'out_of_scope'],
+    ["My printer won't print", 'report_problem'],
+    ['My scanner stopped working', 'report_problem'],
+  ])('understands "%s"', async (text, intent) => {
+    const { r } = await responder();
+    const m = (await r.respond(ctx(text))).messages[0]!;
+    expect(m.trace.intent).toBe(intent);
+    if (intent !== 'talk_to_analyst') expect(JSON.stringify(m.blocks)).toContain('Talk to an analyst');
+  });
+
+  it.each([
     'That solved it, thanks',
     'It works now',
     'It is working again, thanks',
@@ -228,6 +241,17 @@ describe('basic mode (no AI)', () => {
     'Alguém entrou na minha conta',
     'Os arquivos foram criptografados e estão pedindo resgate',
     'Passei minha senha para um desconhecido',
+    'passei minha senha para um golpista',
+    'Acho que passei a senha do meu e-mail pra um golpista',
+    'Informei meu código de acesso a um golpista',
+    'Dei para o golpista a minha senha',
+    'Um golpista pegou minha senha',
+    'I gave my password to a scammer',
+    'I think I shared my network password with a scammer',
+    'I told a scammer my password',
+    'A hacker has my password',
+    'Someone pretending to be the bank got my password',
+    'Alguém fingindo ser do banco pegou minha senha',
     'Não sei se meu e-mail foi invadido',
     'O que eu faço? Meu notebook foi roubado',
   ])('"%s" is a possible security incident: goes straight to N2, with advice', async (text) => {
@@ -243,6 +267,7 @@ describe('basic mode (no AI)', () => {
     ['Abri um anexo suspeito', /disconnect the device/],
     ['I clicked a link in a strange email and typed my password there', /disconnect the device/],
     ['My account was hacked', /Meanwhile, do not type your password/],
+    ['Passei minha senha para um golpista', /Meanwhile, do not type your password/],
     ['Minha senha vazou', /Meanwhile, do not type your password/],
     ['My laptop was stolen', /do not try to get the device back/],
   ])('the advice for "%s" is about what happened', async (text, advice) => {
@@ -262,6 +287,8 @@ describe('basic mode (no AI)', () => {
     'O que fazer se meu notebook foi roubado?',
     'O que acontece se alguém entrou na minha conta?',
     'Como saber se meu computador está infectado',
+    'O que fazer se passei minha senha para um golpista?',
+    'What should I do if I gave my password to a scammer?',
   ])('"%s" only asks: offers an analyst instead of calling one', async (text) => {
     const { r } = await responder();
     const reply = await r.respond(ctx(text));
@@ -301,6 +328,14 @@ describe('basic mode (no AI)', () => {
     'Deixei meu notebook em casa',
     'A internet cai no meu notebook',
     'Ninguém roubou meu notebook',
+    'Não passei minha senha para um golpista',
+    'Quase passei minha senha para um golpista',
+    'Um golpista me ligou pedindo a senha, mas desliguei',
+    'I never gave my password to a scammer',
+    'I almost gave my password to a scammer',
+    'A scammer asked for my password and I hung up',
+    'I shared my password with the support team',
+    'Passei minha senha para o suporte',
   ])('"%s" is not a security incident', async (text) => {
     const { r } = await responder();
     expect((await r.respond(ctx(text))).handoff).toBeUndefined();

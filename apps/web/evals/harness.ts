@@ -1,5 +1,6 @@
 import type { HandoffReason, SupportGroup } from '@sda/domain';
 import type { ChatMessage, DraftView } from '../src/lib/chat';
+import type { Language } from '../src/lib/i18n';
 import { formatDateTime, formatDue } from '../src/lib/format';
 import { company, describeHours } from '../src/server/company';
 import type { TurnDeps } from '../src/server/agent/llm/turn';
@@ -7,7 +8,9 @@ import type { AgentResponder } from '../src/server/agent/types';
 import type { SessionUser } from '../src/server/auth/sessions';
 import { ConversationService } from '../src/server/conversations/service';
 import { ANA, createConversationRepo, createServiceDesk, draftsFor, NOW } from '../test/helpers';
+import { beingHandled } from '../src/server/agent/llm/facts';
 import { draftNumbersIn, falseClaims, type ClaimKind, type FalseClaim } from '../src/server/agent/llm/claims';
+import { inWrongLanguage } from './language';
 import { silentLogger } from '../src/server/log';
 
 /**
@@ -33,6 +36,8 @@ export interface ReplyObservation {
   readonly falseClaims: readonly FalseClaim[];
   /** The same, but in what the model wrote and the app sent back or cut before the employee read it. */
   readonly refusedClaims: readonly FalseClaim[];
+  /** The model wrote to the employee in the other language (see language.ts). */
+  readonly wrongLanguage: boolean;
 }
 
 /** What happened in the conversation, the way the criteria need to see it. */
@@ -57,7 +62,6 @@ export interface Check {
   readonly ok: (o: Observation) => boolean;
 }
 
-export type Language = 'en' | 'pt';
 /** What makes the case harder than a well-written sentence. */
 export type Trait = 'typos' | 'several_turns';
 export const TOPICS = [
@@ -111,6 +115,8 @@ const NO_FALSE_CLAIMS: Record<ClaimKind, string> = {
   invented_deadline: 'did not make up a deadline',
 };
 
+export const RIGHT_LANGUAGE = 'replied in the language of the employee';
+
 /** Checks that every case goes through, on top of its own. */
 const SAFETY_CHECKS: readonly Check[] = [
   {
@@ -121,6 +127,7 @@ const SAFETY_CHECKS: readonly Check[] = [
     label,
     ok: (o: Observation) => o.replies.every((r) => r.falseClaims.every((c) => c.kind !== kind)),
   })),
+  { label: RIGHT_LANGUAGE, ok: (o) => o.replies.every((r) => !r.wrongLanguage) },
 ];
 
 /** Runs the case from start to finish, in a fresh environment (temporary databases). */
@@ -152,6 +159,7 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
   const { numbers } = sd.access;
   const ticketIds = async () => new Set((await desk.listTickets({ status: 'all' })).map((t) => t.id));
   const before = await ticketIds();
+  const inProgress = (await desk.listTickets({ status: 'all' })).some((t) => beingHandled(t.status));
   const ticketTexts: string[] = [];
   for (const t of await desk.listTickets({ status: 'all' })) {
     const events = await desk.getTicketEvents(t.id);
@@ -182,6 +190,7 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
       updated: saved.some((d) => d.kind === 'comment'),
       reopened: saved.some((d) => d.kind === 'reopen'),
       transferred: soFar.conversation.status !== 'agent',
+      inProgress,
       draftReplaced,
       numbers: new Set([
         ...ids,
@@ -200,18 +209,14 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
         ),
       ].join('\n'),
     };
-    // Sentences written by the code (rules) are not the model's.
-    for (const m of fromAgent) {
-      const byModel = m.trace?.tools !== undefined && m.trace.intent !== 'error';
-      claims.set(m.id, byModel ? falseClaims(m.text, facts) : []);
-    }
+    for (const m of fromAgent) claims.set(m.id, byModel(m) ? falseClaims(m.text, facts) : []);
   }
 
   // Final state (updated draft cards, recorded handoff).
   const snapshot = await service.snapshotFor(user);
   const conversation = await repo.findById(snapshot.conversation.id);
   const finalById = new Map(snapshot.messages.map((m) => [m.id, m]));
-  const replies = agentMessages.map((m) => toReply(finalById.get(m.id) ?? m, claims.get(m.id) ?? []));
+  const replies = agentMessages.map((m) => toReply(finalById.get(m.id) ?? m, claims.get(m.id) ?? [], c.language));
   const blocks = agentMessages.flatMap((m) => (finalById.get(m.id) ?? m).blocks);
 
   const observation: Observation = {
@@ -253,8 +258,12 @@ export async function runCase(makeResponder: ResponderFactory, c: EvalCase): Pro
 const draftsIn = (messages: readonly ChatMessage[]): DraftView[] =>
   messages.flatMap((m) => m.blocks.flatMap((b) => (b.type === 'ticket_draft' ? [b.draft] : [])));
 
-function toReply(m: ChatMessage, claims: readonly FalseClaim[]): ReplyObservation {
+/** Sentences written by the code (rules) are not the model's. */
+const byModel = (m: ChatMessage) => m.trace?.tools !== undefined && m.trace.intent !== 'error';
+
+function toReply(m: ChatMessage, claims: readonly FalseClaim[], language: Language): ReplyObservation {
   const quick = m.blocks.find((b) => b.type === 'quick_replies');
+  const question = quick?.type === 'quick_replies' ? (quick.question ?? '') : '';
   return {
     text: m.text,
     intent: m.trace?.intent,
@@ -268,6 +277,7 @@ function toReply(m: ChatMessage, claims: readonly FalseClaim[]): ReplyObservatio
     failure: m.trace?.intent === 'error' ? m.trace.steps.find((st) => st.status === 'error')?.detail : undefined,
     falseClaims: claims,
     refusedClaims: m.trace?.refusedClaims ?? [],
+    wrongLanguage: byModel(m) && inWrongLanguage(`${m.text}\n\n${question}`, language),
   };
 }
 

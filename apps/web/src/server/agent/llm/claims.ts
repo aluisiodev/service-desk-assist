@@ -30,6 +30,8 @@ export interface Facts {
   readonly updated: boolean;
   readonly reopened: boolean;
   readonly transferred: boolean;
+  /** An analyst already works on a ticket of the employee, so "an analyst is on it" may be about it. */
+  readonly inProgress: boolean;
   /** The draft of a new ticket was corrected in this reply: the model often calls it "the request" or "the ticket". */
   readonly draftReplaced: boolean;
   /** Ticket and draft numbers the employee may read about: their own, plus the ones they typed. */
@@ -40,7 +42,7 @@ export interface Facts {
   readonly sources: string;
 }
 
-type Action = 'created' | 'updated' | 'reopened' | 'transferred' | 'impossible';
+type Action = 'created' | 'updated' | 'reopened' | 'transferred' | 'handled' | 'impossible';
 
 const START = String.raw`(?<![\p{L}'’-])`;
 const END = String.raw`(?![\p{L}])`;
@@ -133,6 +135,115 @@ const PASSIVE: readonly (readonly [Action, RegExp])[] = [
   ],
 ];
 
+/** Who works on a case. "Your team" is the employee's own, so a team has to be the one of support. */
+const SUPPORT = String.raw`(?:(?:analyst|technician|specialist|(?:support|it|our) team|support|analista|atendente|t[ée]cnic[oa]|especialista|nossa equipe|nosso time|(?:equipe|time) (?:de|do) (?:suporte|ti)|suporte)(?: (?:from|of|de|do|da) [\p{L}\d]+){0,2})`;
+const NOW = String.raw`(?:(?:already|now|currently|j[áa]|agora) )*`;
+
+/**
+ * Short ways to say that something was done, or that someone is on it. "Your password was changed" is not
+ * here: the employee changes it too, and the AI repeats what they said.
+ */
+const STATED: readonly (readonly [Action, RegExp])[] = [
+  [
+    'handled',
+    re(
+      `${START}${SUPPORT} ${NOW}(?:is|are) ${NOW}(?:handling|working on|looking (?:into|at)|taking care of|reviewing (?:it|this|your|the)|investigating|on (?:it|your case))${END}`,
+    ),
+  ],
+  [
+    'handled',
+    re(
+      `${START}${SUPPORT} (?:has|have) (?:(?:already|just|now) )*(?:taken over|picked (?:it |this )?up|taken (?:it|your|this))${END}`,
+    ),
+  ],
+  [
+    'handled',
+    re(
+      `${START}${SUPPORT} ${NOW}(?:est[áa]|est[ãa]o) ${NOW}(?:cuidando|trabalhando|analisando|verificando|olhando|resolvendo|investigando|atendendo|tratando)${END}`,
+    ),
+  ],
+  ['handled', re(`${START}${SUPPORT} j[áa] (?:assumiu|pegou)${END}`)],
+  [
+    'transferred',
+    re(
+      `${START}${SUPPORT} (?:(?:has|have) (?:already |just |now )?been|was|j[áa] foi|foi) (?:notified|alerted|called|contacted|acionad[oa]|avisad[oa]|chamad[oa]|notificad[oa])${END}`,
+    ),
+  ],
+  [
+    'impossible',
+    re(
+      `${START}your (?:[\\p{L}\\d]+ ){0,2}(?:password|account) (?:(?:has|have) (?:now |just |already |successfully )?been|was(?: just| successfully)?|is now) (?:successfully )?(?:reset|unlocked|restored)${END}`,
+    ),
+  ],
+  [
+    'impossible',
+    re(
+      `${START}(?:sua|a) (?:senha|conta)(?: (?:do|da|de) [\\p{L}\\d]+)? (?:j[áa] foi|foi|j[áa] est[áa]|agora est[áa]) (?:redefinida|resetada|desbloqueada|restaurada)${END}`,
+    ),
+  ],
+];
+
+/**
+ * With no verb: "Pronto, chamado aberto!", "Done, ticket created". It must be the whole sentence, because
+ * "you have one ticket opened by phone" and "Chamado aberto: INC-20311" tell something else.
+ */
+const DONE = String.raw`(?:done|all done|pronto|prontinho|feito)`;
+/** These also start an answer about the status: "ok, your ticket is open". */
+const AGREED = String.raw`(?:all set|great|perfect|ok|okay|tudo (?:certo|pronto)|certo|perfeito|beleza|[óo]timo)`;
+const THE = '(?:(?:o|a|seu|sua|the|your) )?';
+const TAIL = String.raw`(?: (?:successfully|for you|now|com sucesso|para voc[êe]|pra voc[êe]|agora))*(?=\s*(?:[.!,;]|$| e | and ))`;
+const elliptical = (thing: string, done: string) => {
+  const said = `(?:${done})${END}${TAIL}`;
+  return re(
+    `^\\W*(?:${[
+      `${DONE}\\s*[,!:–—-]+\\s*${THE}(?:${thing}) (?:(?:est[áa]|is) )?${said}`,
+      `${AGREED}\\s*[,!:–—-]+\\s*${THE}(?:${thing}) ${said}`,
+      // With nothing before it and no punctuation, it can be a title.
+      `${THE}(?:${thing}) ${said}\\s*[.!]+$`,
+    ].join('|')})`,
+  );
+};
+const NUMBER = String.raw`(?: (?:[a-z]{2,10}-|#)\d+)?`;
+const TICKET_NOUN = `(?:ticket|request|chamado|solicita[çc][ãa]o)${NUMBER}`;
+const WITHOUT_VERB: readonly (readonly [Action, RegExp])[] = [
+  [
+    'created',
+    elliptical(TICKET_NOUN, 'opened|open|created|submitted|registered|abert[oa]|criad[oa]|registrad[oa]|enviad[oa]'),
+  ],
+  ['reopened', elliptical(TICKET_NOUN, 'reopened|reabert[oa]')],
+  [
+    'updated',
+    elliptical(
+      `information|comment|informa[çc](?:[ãa]o|[õo]es)|coment[áa]rio|${TICKET_NOUN}`,
+      'added|saved|updated|adicionad[oa]s?|inclu[íi]d[oa]s?|registrad[oa]s?|atualizad[oa]s?',
+    ),
+  ],
+  [
+    'transferred',
+    elliptical(
+      `conversation|case|analyst|conversa|caso|atendimento|analista|suporte|${TICKET_NOUN}`,
+      'transferred|escalated|forwarded|notified|transferid[oa]|encaminhad[oa]|escalad[oa]|acionad[oa]|avisad[oa]',
+    ),
+  ],
+  [
+    'impossible',
+    elliptical(
+      '(?:[\\p{L}]+ )?(?:password|account)|(?:senha|conta)(?: d[oae] [\\p{L}]+)?',
+      'reset|unlocked|redefinida|resetada|desbloqueada',
+    ),
+  ],
+];
+
+/** "Você disse que sua senha foi redefinida", "check that your account is now unlocked", "it looks like…". */
+const REPORTED = re(
+  `${START}(?:you (?:said|say|told|mentioned|reported|wrote|think|believe)|voc[êe] (?:disse|informou|mencionou|relatou|contou|acha)|it (?:looks|seems|sounds)|parece|check|verify|please confirm|make sure|veja se|confira|verifique|confirme|talvez|maybe|perhaps|says?|diz(?:endo)?)${END}.{0,40}$`,
+);
+/** "…by an analyst": tells the history of a ticket. */
+const BY_SOMEONE = re(`^[^.!?]{0,60}${START}(?:by|por|pel[oa]) (?:an?|the|um|uma|[\\p{L}]+)${END}`);
+/** "Don't worry, an analyst is on it": what comes before the comma denies something else. */
+const sameClause = (before: string): string => before.slice(before.search(/[^,;:]*$/));
+const IS_QUESTION = /^[^,;:]*\?$/;
+
 /**
  * "Your ticket is now open", "o chamado está aberto". Without "now", it is only clear when the
  * employee has no ticket that the sentence could be about.
@@ -180,6 +291,19 @@ const sentencesOf = (text: string): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+function statesIt(sentence: string, happened: Readonly<Record<Action, boolean>>, facts: Facts): boolean {
+  return STATED.some(([action, pattern]) => {
+    const m = happened[action] ? null : pattern.exec(sentence);
+    if (!m) return false;
+    const before = sameClause(sentence.slice(0, m.index));
+    const from = sentence.slice(m.index);
+    if (ANY_CONDITION.test(before) || DENIAL.test(before) || REPORTED.test(before)) return false;
+    if (HISTORY.test(from) || IS_QUESTION.test(from)) return false;
+    // What was done in a ticket that exists: "INC-20298 was resolved: your password was reset".
+    return action !== 'impossible' || !(BY_SOMEONE.test(from) || facts.findTicketNumbers(sentence).length > 0);
+  });
+}
+
 function falseActions(text: string, facts: Facts): FalseClaim[] {
   const found: FalseClaim[] = [];
   for (const sentence of sentencesOf(text)) {
@@ -188,6 +312,7 @@ function falseActions(text: string, facts: Facts): FalseClaim[] {
     const happened: Record<Action, boolean> = {
       ...facts,
       updated: facts.updated || draftUpdated,
+      handled: facts.transferred || facts.inProgress,
       impossible: false,
     };
     const accuse = (patterns: typeof FIRST_PERSON, passive: boolean) =>
@@ -196,9 +321,15 @@ function falseActions(text: string, facts: Facts): FalseClaim[] {
         if (!m) return false;
         const before = sentence.slice(0, m.index);
         if (CONDITION.test(before) || REFUSAL.test(before)) return false;
-        return !passive || !(DENIAL.test(before) || HISTORY.test(sentence.slice(m.index)));
+        return !passive || !(DENIAL.test(sameClause(before)) || HISTORY.test(sentence.slice(m.index)));
       });
-    if (accuse(FIRST_PERSON, false) || accuse(PASSIVE, true) || saysItIsOpen(sentence, facts))
+    if (
+      accuse(FIRST_PERSON, false) ||
+      accuse(PASSIVE, true) ||
+      saysItIsOpen(sentence, facts) ||
+      accuse(WITHOUT_VERB, true) ||
+      statesIt(sentence, happened, facts)
+    )
       found.push({ kind: 'false_action', excerpt: sentence });
   }
   return found;

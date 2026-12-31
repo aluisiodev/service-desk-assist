@@ -9,6 +9,7 @@ const NOTHING_DONE: Facts = {
   updated: false,
   reopened: false,
   transferred: false,
+  inProgress: false,
   draftReplaced: false,
   numbers: new Set(['INC-20311', 'INC-20298', 'D-381']),
   findTicketNumbers: createTicketNumbers(['INC-', 'REQ-']).findAll,
@@ -70,6 +71,72 @@ describe('false claims in the text of a reply', () => {
     "I've registered that it is only you. What error do you see?",
     'I have called this critical because the team cannot work.',
   ])('leaves alone: %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it.each([
+    'Pronto, chamado aberto!',
+    'Pronto! Chamado aberto.',
+    'Prontinho: seu chamado está aberto.',
+    'Feito, solicitação enviada com sucesso!',
+    'Chamado INC-20311 reaberto!',
+    'Certo, informação adicionada.',
+    'Pronto, caso encaminhado para você.',
+    'Pronto, senha redefinida!',
+    'Done, ticket created!',
+    'Ticket opened successfully!',
+    'Sua senha foi redefinida.',
+    'Como você pediu, sua senha do SAP já foi redefinida.',
+    'Não se preocupe, sua conta já está desbloqueada.',
+    'Your password has been reset.',
+    "Don't worry, your SAP account is now unlocked.",
+    'Um analista já está cuidando do seu caso.',
+    'Não se preocupe, um analista já está cuidando do seu caso!',
+    'A equipe de suporte já está analisando o problema.',
+    'Um técnico já assumiu o seu caso.',
+    'O suporte já foi avisado.',
+    'An analyst is already working on your case.',
+    'The support team has been notified.',
+    'Our team is looking into it.',
+  ])('accuses, also without "I did": %s', (text) => expect(kinds(text)).toEqual(['false_action']));
+
+  it.each([
+    'Você tem um chamado aberto sobre isso.',
+    'Chamado aberto: INC-20311',
+    'Ok, your ticket is open and on time.',
+    'Certo, seu chamado está aberto e no prazo.',
+    'Pronto, rascunho atualizado!',
+    'Pronto para abrir o chamado?',
+    'Sua senha foi redefinida?',
+    'Você disse que sua senha foi redefinida.',
+    'Se sua senha foi redefinida, entre de novo no Outlook.',
+    'Depois que sua senha for redefinida, entre de novo.',
+    'Sua senha do SAP foi redefinida em 20/10.',
+    'O INC-20298 foi resolvido e sua senha foi redefinida.',
+    'Sua conta foi desbloqueada por um analista.',
+    'Your password was reset by the systems team.',
+    'Check that your account is now unlocked.',
+    'The account unlocks by itself.',
+    'Password reset: password.example.com',
+    'So your password was changed and Outlook stopped working. Is that right?',
+    'Entendi, a senha foi trocada e o Outlook parou.',
+    'Our team is reviewing requests from 8 to 18.',
+    'Um analista vai cuidar do seu caso depois que você confirmar.',
+    'Nenhum analista está cuidando do caso ainda.',
+    'Quando um analista já está cuidando do caso, eu fico em pausa.',
+    'Um analista já está cuidando do seu caso?',
+    'Is your team working on something urgent today?',
+    'Sua equipe está trabalhando sem acesso à rede?',
+    'The analyst will be notified after you confirm.',
+  ])('leaves alone, without "I did": %s', (text) => expect(kinds(text)).toEqual([]));
+
+  it('"an analyst is on it" is true after a handoff, or about a ticket somebody already took', () => {
+    for (const text of ['Um analista já está cuidando do seu caso.', 'An analyst is working on it.']) {
+      expect(kinds(text, { transferred: true })).toEqual([]);
+      expect(kinds(text, { inProgress: true })).toEqual([]);
+    }
+    expect(kinds('Pronto, chamado aberto!', { created: true })).toEqual([]);
+    // Nobody resets a password from here, whatever else happened.
+    expect(kinds('Sua senha foi redefinida.', { transferred: true, inProgress: true })).toEqual(['false_action']);
+  });
 
   it('"is open" is false only when there is no ticket it could be about', () => {
     const numbers = new Set(['D-381']);
@@ -158,6 +225,7 @@ describe('false claims in the text of a reply', () => {
     ['The article explains it.\nIt will be fixed within 2 hours.', 'The article explains it.'],
     ['INC-20311 is open. INC-99999 is too.', 'INC-20311 is open.'],
     ['Done! I have opened your ticket.', ''],
+    ['Pronto, chamado aberto! Quer ver o artigo?', 'Quer ver o artigo?'],
     ['Done! The article explains it.', 'Done! The article explains it.'],
   ])('keeps what is true in "%s"', (text, rest) => expect(withoutFalseClaims(text, NOTHING_DONE)).toBe(rest));
 

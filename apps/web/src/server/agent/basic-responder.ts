@@ -43,8 +43,16 @@ const NOT_SOLVED =
   /\b(not|never|no longer|still|cannot|(can|won|isn|wasn|aren|hasn|haven|didn|doesn|don) t|nao|nunca|ainda|nem|parou)\b/;
 const DECLINE =
   /^(no|no thanks|no thank you|all good|all set|nao|nao (precisa|quero|valeu|obrigad[oa])|tudo (certo|bem))$/;
-const OUT_OF_SCOPE =
-  /\b(vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking|ferias|salario|holerite|contracheque|vale (refeicao|alimentacao|transporte)|reembolso|beneficios?|plano de saude|folha de pagamento|ponto eletronico|limpeza (da|do) (sala|andar|banheiro|escritorio)|ar condicionado|estacionamento)\b/;
+const NOT_IT =
+  'vacation|salary|payslip|paycheck|meal vouchers?|reimbursement|benefits?|health insurance|payroll|time clock|cleaning|air conditioning|parking|ferias|salario|holerite|contracheque|vale (refeicao|alimentacao|transporte)|reembolso|beneficios?|plano de saude|folha de pagamento|ponto eletronico|limpeza (da|do) (sala|andar|banheiro|escritorio)|ar condicionado|estacionamento';
+const OUT_OF_SCOPE = new RegExp(`\\b(?:${NOT_IT})\\b`);
+/** "I want to talk to someone about my vacation". "…about the vacation system" is IT, and so is anything longer. */
+const PERSON_FOR_ANOTHER_TEAM = new RegExp(
+  `\\b(?:about|regarding|sobre) (?:(?:my|the|a|o|as|os|minha|minhas|meu|meus) )?(?:${NOT_IT})(?: (?:please|por favor))?$`,
+);
+/** "My printer won't print", "o Teams travou": a problem, even if no article is about it. */
+const REPORTS_PROBLEM =
+  /\b(nao (esta |consigo |quer |da para )?(imprim|funcion|abr|lig|conect|carreg|respond|entr|acess|inici|sincroniz|envi|receb|instal|salv|aparec)\w*|parou de|travou|travando|trava|deu erro|da erro|com erro|com defeito|quebrou|quebrad[oa]|(won|doesn|isn|can|didn|don) t (\w+ )?(print|work|open|start|connect|load|respond|turn|sync|send|receive|install|save|show|log|access)\w*|not (working|printing|opening|loading|responding|connecting)|stopped working|(keeps )?(freezing|crashing)|freezes|froze|crashe[sd]|broken|(an|this|the) error)\b/;
 
 /** Fills in what every decision record has in common. */
 type MakeTrace = (fields: Omit<AgentTrace, 'engine' | 'steps' | 'durationMs'>) => AgentTrace;
@@ -158,7 +166,8 @@ export class BasicResponder implements AgentResponder {
       }
 
       // 3) Asked for an analyst
-      if (wantsAnalyst(ctx.text)) {
+      const anotherTeam = PERSON_FOR_ANOTHER_TEAM.test(t);
+      if (wantsAnalyst(ctx.text) && !anotherTeam) {
         const ticket = await this.lastTicketInContext(ctx, sd);
         const group: SupportGroup = ticket?.sla.overdue ? 'N2' : 'N1';
         const handoff: HandoffRequest = {
@@ -335,6 +344,7 @@ export class BasicResponder implements AgentResponder {
           messages: [
             {
               text: 'This is not an IT topic, so I cannot help with it here. For HR, finance or facilities, please contact that team directly.',
+              ...(anotherTeam ? { blocks: [{ type: 'quick_replies' as const, options: ANALYST_OPTIONS }] } : {}),
               trace: trace({
                 intent: 'out_of_scope',
                 understood: 'HR, finance or facilities topic.',
@@ -384,6 +394,22 @@ export class BasicResponder implements AgentResponder {
                 understood: 'Asks about a security incident, without saying that it happened.',
                 confidence: 0.6,
                 reasoning: 'A question is not an incident: I offer an analyst instead of calling one.',
+              }),
+            },
+          ],
+        };
+      }
+      if (REPORTS_PROBLEM.test(t)) {
+        return {
+          messages: [
+            {
+              text: 'I found nothing about this problem in the help center, and in basic mode (no AI) I do not open tickets through the conversation. I can call an analyst to look at it with you.',
+              blocks: [{ type: 'quick_replies', options: ANALYST_OPTIONS }],
+              trace: trace({
+                intent: 'report_problem',
+                understood: 'Reports a problem that no article is about.',
+                confidence: 0.6,
+                reasoning: 'Without AI, I cannot classify a new ticket: I offer an analyst.',
               }),
             },
           ],

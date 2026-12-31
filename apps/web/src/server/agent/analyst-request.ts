@@ -26,6 +26,10 @@ const REQUESTS = [
   new RegExp(
     `\\b(?:talk|speak|chat|connect me|transfer me|put me through) (?:to|with) (?:(?:an?|the|your) )?${ANYONE}${END}`,
   ),
+  // "I want to talk to support": the department, not "the support page"
+  new RegExp(
+    `\\b(?:talk|speak|chat|connect me|transfer me|put me through) (?:to|with) (?:(?:the|your|it) )*(?:support|help ?desk|service desk)(?: team)?${END}`,
+  ),
   new RegExp(
     `\\b(?:${[
       'call|contact|get|get me|give me|send me|find me|want|need|prefer|ask for|(?:would|d) like|is there|let',
@@ -65,6 +69,10 @@ const PT_WHOLE_MESSAGE = new RegExp(`^${PT_ARTICLE}?${PT_ANYONE}(?: por favor)?$
 const PT_REQUESTS = [
   // "quero falar com um analista", "posso conversar com alguém?"
   new RegExp(`\\b(?:falar|conversar|fala) com ${PT_ARTICLE}?${PT_ANYONE}${PT_END}`),
+  // "quero falar com o suporte", "posso falar com a equipe de TI?"
+  new RegExp(
+    `\\b(?:falar|conversar|fala) com (?:(?:o|a) )?(?:(?:equipe|time|pessoal) (?:de|do|da) )?(?:suporte(?: (?:de|da) ti)?|ti|help ?desk)${PT_END}`,
+  ),
   // "me transfere para um atendente"
   new RegExp(
     `\\b(?:transfere|transfira|transferir|passa|passe|encaminha|encaminhe)(?: me)? (?:para|pra) ${PT_ARTICLE}?${PT_ANYONE}${PT_END}`,
@@ -81,10 +89,10 @@ const PT_REQUESTS = [
   /(?:^|\b(?:por favor|favor|pode|quero|preciso|e) )(?:escalar|escale|escala|escalonar) (?:isso|isto|(?:(?:o|este|esse|meu) )?(?:chamado|caso|problema|atendimento))\b/,
 ];
 const PT_REFUSES =
-  /\b(?:nao|nunca|nem|sem) (?:(?:quero|preciso|precisa|precisamos|de|falar|conversar|com|chama|chame|chamar|transferir|escalar|para|um|uma|o|a|nenhum|nenhuma) )*(?:analista|atendente|tecnico|humano|pessoa|alguem)\b/;
+  /\b(?:nao|nunca|nem|sem) (?:(?:quero|preciso|precisa|precisamos|de|falar|conversar|com|chama|chame|chamar|transferir|escalar|para|um|uma|o|a|nenhum|nenhuma) )*(?:analista|atendente|tecnico|humano|pessoa|alguem|suporte)\b/;
 
 const REFUSES =
-  /\b(?:do not|don t|never|no) (?:(?:want|need|have|get|ask|like|to|be|talk|speak|chat|with|call|an?|the|it|this|that) )*(?:analyst|human|person|someone|escalated?)\b/;
+  /\b(?:do not|don t|never|no) (?:(?:want|need|have|get|ask|like|to|be|talk|speak|chat|with|call|an?|the|it|this|that) )*(?:analyst|human|person|someone|support|escalated?)\b/;
 
 /** Normalizing removes the punctuation, so the sentence is split first: "I need a human, Excel froze". */
 const clausesOf = (text: string): string[] => text.split(/[.,;:!?\n]+/).map(normalizeText);

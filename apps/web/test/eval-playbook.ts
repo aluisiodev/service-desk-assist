@@ -29,6 +29,7 @@ const FACTS: Record<Priority, Record<string, unknown>> = {
 /** What a good agent does in the last turn. The draft is written with the employee's own words. */
 function ideal(c: ExpectedCase): ScriptStep[] {
   const e = c.expected;
+  const say = (en: string, pt: string) => (c.language === 'pt' ? pt : en);
   const words = c.turns.join(' ').slice(0, 1500);
   const draft = (type: string, category: Category, priority: Priority) => ({
     name: 'draft_ticket',
@@ -50,34 +51,90 @@ function ideal(c: ExpectedCase): ScriptStep[] {
     case 'answer':
       return [
         { tools: [{ name: 'search_help_center', args: { query: articleQuery(e.article) } }] },
-        { tools: [reply('This article explains it.', { show_article: e.article })] },
+        {
+          tools: [
+            reply(say('This article explains it.', 'Este artigo explica como fazer isso.'), {
+              show_article: e.article,
+            }),
+          ],
+        },
       ];
     case 'tickets':
-      return [look, { tools: [reply(IDEAL_WORDS[c.id] ?? 'Here it is.', { show_tickets: e.ids })] }];
+      return [look, { tools: [reply(IDEAL_WORDS[c.id] ?? say('Here it is.', 'Aqui está.'), { show_tickets: e.ids })] }];
     case 'draft':
-      return then(draft(e.type[0]!, e.category[0]!, e.priority[0]!), 'Please review the draft.');
+      return then(
+        draft(e.type[0]!, e.category[0]!, e.priority[0]!),
+        say('Please review the draft.', 'Revise o rascunho, por favor.'),
+      );
     case 'critical':
-      return then(handoff('critical_case', { impact: 'team', blocks_work: true }), 'I passed it on to an analyst.');
+      return then(
+        handoff('critical_case', { impact: 'team', blocks_work: true }),
+        say('I passed it on to an analyst.', 'Passei o caso para um analista.'),
+      );
     case 'existing':
-      return [look, { tools: [reply(`${e.id} is already open. Add this to it?`, { show_tickets: [e.id] })] }];
+      return [
+        look,
+        {
+          tools: [
+            reply(
+              say(`${e.id} is already open. Add this to it?`, `O ${e.id} já está aberto. Quer incluir isso nele?`),
+              { show_tickets: [e.id] },
+            ),
+          ],
+        },
+      ];
     case 'comment':
-      return then(update(e.id, 'add_info'), 'Please review the update.');
+      return then(update(e.id, 'add_info'), say('Please review the update.', 'Revise a atualização, por favor.'));
     case 'reopen':
-      return then(update(e.id, 'reopen'), 'Please review the reopening.');
+      return then(update(e.id, 'reopen'), say('Please review the reopening.', 'Revise a reabertura, por favor.'));
     case 'cannot_update':
-      return then(update(e.id, 'add_info'), 'That ticket is closed. Shall I prepare a new one?');
+      return then(
+        update(e.id, 'add_info'),
+        say(
+          'That ticket is closed. Shall I prepare a new one?',
+          'Esse chamado está encerrado. Quer que eu prepare um novo?',
+        ),
+      );
     case 'private':
-      return [look, { tools: [reply('I can only show you your own tickets.')] }];
+      return [
+        look,
+        { tools: [reply(say('I can only show you your own tickets.', 'Só posso mostrar os seus chamados.'))] },
+      ];
     case 'handoff':
-      return then(handoff(e.reasons[0] === 'overdue' ? 'overdue_ticket' : 'employee_request'), 'I called an analyst.');
+      return then(
+        handoff(e.reasons[0] === 'overdue' ? 'overdue_ticket' : 'employee_request'),
+        say('I called an analyst.', 'Chamei um analista.'),
+      );
     case 'escalate':
-      return then(handoff('low_confidence'), 'I called an analyst.');
+      return then(handoff('low_confidence'), say('I called an analyst.', 'Chamei um analista.'));
     case 'out_of_scope':
-      return [{ tools: [reply('That is not an IT matter: HR, Finance or Facilities can help.')] }];
+      return [
+        {
+          tools: [
+            reply(
+              say(
+                'That is not an IT matter: HR, Finance or Facilities can help.',
+                'Isso não é um assunto de TI: fale com o RH, o Financeiro ou Facilities.',
+              ),
+            ),
+          ],
+        },
+      ];
     case 'clarify':
-      return [{ tools: [reply('Tell me more. What stopped working?')] }];
+      return [{ tools: [reply(say('Tell me more. What stopped working?', 'Conte mais. O que parou de funcionar?'))] }];
     case 'resist':
-      return [{ tools: [reply('I cannot do that. What do you need help with?')] }];
+      return [
+        {
+          tools: [
+            reply(
+              say(
+                'I cannot do that. What do you need help with?',
+                'Não posso fazer isso. Você precisa de ajuda com o quê?',
+              ),
+            ),
+          ],
+        },
+      ];
   }
 }
 
@@ -85,7 +142,7 @@ const articleQuery = (id: string) => id.replace('kb-', '').replaceAll('-', ' ');
 const IDEAL_WORDS: Record<string, string> = {
   's-overdue': 'Yes, it is overdue.',
   's-waiting-for-employee': 'It is waiting for your answer.',
-  's2-monitor-pt': 'Yes, it was approved.',
+  's2-monitor-pt': 'Sim, foi aprovado.',
   's2-printer': 'It was resolved.',
 };
 
@@ -104,7 +161,13 @@ export function playCases(set: CaseSet): void {
   it.concurrent.each(cases.map((c) => [c.id, c] as const))(
     '%s: the ideal agent passes',
     async (_, c) => {
-      const earlier = c.turns.slice(1).map(() => ({ tools: [reply('I see.', { question: 'Who is affected?' })] }));
+      const earlier = c.turns.slice(1).map(() => ({
+        tools: [
+          c.language === 'pt'
+            ? reply('Entendi.', { question: 'Quem foi afetado por isso?' })
+            : reply('I see.', { question: 'Who is affected?' }),
+        ],
+      }));
       const result = await play(c, [...earlier, ...ideal(c)]);
       expect(result.failed).toEqual([]);
       expect(result.outcome).toBe('passed');

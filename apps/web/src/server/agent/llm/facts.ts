@@ -1,4 +1,4 @@
-import { ticketNumber } from '@sda/domain';
+import { isOpenStatus, ticketNumber, type TicketStatus } from '@sda/domain';
 import type { MessageBlock } from '../../../lib/chat';
 import { formatDue } from '../../../lib/format';
 import { draftNumbersIn, type Facts } from './claims';
@@ -27,12 +27,20 @@ export function factsOf(turn: TurnState): Facts {
     updated: saved.includes('comment'),
     reopened: saved.includes('reopen'),
     transferred: turn.handoff !== null || ctx.conversation.handoffAt !== null,
+    inProgress:
+      [...turn.tickets.values()].some((t) => beingHandled(t.status)) ||
+      ctx.history.flatMap((m) => m.blocks).some((b) => shownTickets(b).some((t) => beingHandled(t.status))),
     draftReplaced: turn.draft?.kind === 'create' && ctx.pendingDraft?.kind === 'create',
     numbers: new Set([...findTicketNumbers(sources), ...draftNumbersIn(sources)]),
     findTicketNumbers,
     sources,
   };
 }
+
+/** An analyst already took the ticket. */
+export const beingHandled = (status: TicketStatus): boolean => isOpenStatus(status) && status !== 'awaiting_analyst';
+const shownTickets = (b: MessageBlock) =>
+  b.type === 'ticket_card' ? [b.ticket] : b.type === 'ticket_list' ? b.tickets : [];
 
 function sourcesIn(b: MessageBlock, now: Date): string[] {
   switch (b.type) {
