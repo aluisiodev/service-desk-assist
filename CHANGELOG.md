@@ -3,10 +3,10 @@
 ## Unreleased
 
 - Groq is no longer offered as the main AI, because of its result in the evals (below). `npm run setup` recommends Gemini and offers Groq as its backup; an installation that already uses Groq as the main AI keeps working, and can keep that choice in the setup.
-- Evals: first result for Groq, the fallback: 17 wrong decisions in the 45 cases of the held-out set (37.8%). The two published results are from different versions of the agent. In `docs/evals.md`.
+- Evals: new results with the assistant that also answers in Portuguese, on the 45 cases of the held-out set: no wrong decision with Gemini and 17 with Groq, the backup (37.8%). In `docs/evals.md`.
 - Fix: when Groq's daily quota ran out, the evals did not stop. Every remaining case counted as an error "without a reply", and the run was marked finished, so the next day started over. A quota wrapped by the AI SDK's retries, or a reply that times out with no token spent, now stops the run, and the same command continues later.
 - The screens are now in English and Portuguese (Brazil), for the employee and the analyst. They follow the language of the browser, and a button on the sign-in page and in the menu changes it. `DEFAULT_LANGUAGE` starts everyone in the language of the company, whatever the browser says.
-- The assistant converses in Portuguese too. The AI replies in the language of the employee's message, and basic mode understands requests in both languages and answers in the language of the screens. The published eval score was measured before this, with replies in English.
+- The assistant converses in Portuguese too. The AI replies in the language of the employee's message, and basic mode understands requests in both languages and answers in the language of the screens.
 - A load test (`npm run load:test`) for the chat, the tickets and the console, with the first results in `docs/load-test.md`.
 
 ## 0.1.0 (2026-12-25)

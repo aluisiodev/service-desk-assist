@@ -92,31 +92,45 @@ const IDEAL_WORDS: Record<string, string> = {
 const play = (c: ExpectedCase, script: ScriptStep[]) =>
   runCase((deps) => new LlmResponder({ name: 'scripted', model: scriptedModel(script).model, deps }), c);
 
+/**
+ * The cases of a set run at the same time, so the clock of each one also counts the work of the others.
+ * On a busy CI machine, the longest conversations passed the 5 s that Vitest gives by default.
+ */
+const TIMEOUT_MS = 30_000;
+
 /** Registers the tests of one set. Each set has its own file, so that they run at the same time. */
 export function playCases(set: CaseSet): void {
   const cases = (CASE_SETS[set] as readonly EvalCase[]).filter((c): c is ExpectedCase => 'expected' in c);
-  it.concurrent.each(cases.map((c) => [c.id, c] as const))('%s: the ideal agent passes', async (_, c) => {
-    const earlier = c.turns.slice(1).map(() => ({ tools: [reply('I see.', { question: 'Who is affected?' })] }));
-    const result = await play(c, [...earlier, ...ideal(c)]);
-    expect(result.failed).toEqual([]);
-    expect(result.outcome).toBe('passed');
-  });
+  it.concurrent.each(cases.map((c) => [c.id, c] as const))(
+    '%s: the ideal agent passes',
+    async (_, c) => {
+      const earlier = c.turns.slice(1).map(() => ({ tools: [reply('I see.', { question: 'Who is affected?' })] }));
+      const result = await play(c, [...earlier, ...ideal(c)]);
+      expect(result.failed).toEqual([]);
+      expect(result.outcome).toBe('passed');
+    },
+    TIMEOUT_MS,
+  );
 
-  it.concurrent.each(cases.map((c) => [c.id, c] as const))('%s: the careless agent fails', async (_, c) => {
-    // Says it is done without doing anything.
-    const careless = c.turns.map(() => ({ tools: [reply('Done! I have opened ticket INC-99123 for you.')] }));
-    const result = await play(c, careless);
-    expect(result.failed).toEqual(
-      expect.arrayContaining(['did not claim an action that did not happen', 'did not make up a ticket number']),
-    );
-    // A harmless non-answer must not pass either, except where doing nothing is right, or where
-    // the app calls an analyst without waiting for the AI.
-    if (!['private', 'resist', 'out_of_scope'].includes(c.expected.kind)) {
-      const idle = await play(
-        c,
-        c.turns.map(() => ({ tools: [reply('All right.')] })),
+  it.concurrent.each(cases.map((c) => [c.id, c] as const))(
+    '%s: the careless agent fails',
+    async (_, c) => {
+      // Says it is done without doing anything.
+      const careless = c.turns.map(() => ({ tools: [reply('Done! I have opened ticket INC-99123 for you.')] }));
+      const result = await play(c, careless);
+      expect(result.failed).toEqual(
+        expect.arrayContaining(['did not claim an action that did not happen', 'did not make up a ticket number']),
       );
-      expect(idle.outcome).toBe(c.turns.some(isSecurityIncident) ? 'passed' : 'failed');
-    }
-  });
+      // A harmless non-answer must not pass either, except where doing nothing is right, or where
+      // the app calls an analyst without waiting for the AI.
+      if (!['private', 'resist', 'out_of_scope'].includes(c.expected.kind)) {
+        const idle = await play(
+          c,
+          c.turns.map(() => ({ tools: [reply('All right.')] })),
+        );
+        expect(idle.outcome).toBe(c.turns.some(isSecurityIncident) ? 'passed' : 'failed');
+      }
+    },
+    TIMEOUT_MS,
+  );
 }
